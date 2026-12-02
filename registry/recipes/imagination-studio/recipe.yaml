@@ -1,0 +1,37 @@
+name: "Imagination Studio"
+slug: imagination-studio
+version: "4.4.0"
+description: "EXPERIMENTAL: a local film studio. Plan a film, generate pictures, video with sound, voices and music, then cut it together. Runs on a custom local build of Imagination Studio v4.4.0 by keys and Wasserman Productions, powered by TensorFold."
+author: "keys and Wasserman Productions"
+source: "community"
+website: "https://github.com/drowzeys/Imagination-Studio-by-keys-Wasserman"
+upstream: "https://github.com/drowzeys/Imagination-Studio-by-keys-Wasserman"
+category: video-gen
+categories:
+  - video-gen
+  - multi-modal
+tags:
+  - video
+  - film
+  - minimax
+  - tensorfold
+icon: "\U0001F3AC"
+requirements:
+  min_memory_gb: 80
+  recommended_memory_gb: 121
+  disk_gb: 430
+  cuda_compute: "12.1"
+ui:
+  type: web
+  # Port inside the container; served at /run/imagination-studio/.
+  port: 7870
+  proxy: true
+  path: "/"
+  health_path: "/"
+docker:
+  build: true
+  build_time_minutes: 240
+  gpu: true
+status: experimental
+release_date: "2026-11"
+requires_hf_token: true

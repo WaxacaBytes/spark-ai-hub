@@ -25,10 +25,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import aiohttp
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 
 from daemon.routers import containers
+from daemon.services import proxy_service
 from daemon.services import (
     favorites_service,
     audio_service, decision_service, image_service, link_service, lora_service, media_store,
@@ -690,6 +692,33 @@ TOOLS = [
 ]
 _TOOL_NAMES = {t["name"] for t in TOOLS}
 
+# Imagination Studio ships its own MCP tools. While the app runs, the Hub lists
+# them and forwards the calls, so every client gets them from this one /mcp
+# with nothing to configure; when it is stopped they are simply not listed.
+STUDIO = "imagination-studio"
+_STUDIO_CALL_SECONDS = 900  # wait_for_jobs may block for ten minutes
+
+INSTRUCTIONS += (
+    "\n\nImagination Studio, a local film studio, adds its own tools here while it runs "
+    "(queue_clip, queue_still, queue_voice, queue_song, rough_cut and more): call studio_state "
+    "first. If they are missing, start it with start_model (model \"imagination-studio\") and "
+    "reconnect. Its results are paths in its Library; the user opens one at "
+    "<Hub address>/run/imagination-studio/files/<path>.")
+
+
+async def _studio(method: str, params: dict | None = None, timeout: float = 5) -> dict | None:
+    """One JSON-RPC call to the running Studio; None when it is not up."""
+    url = f"{proxy_service.internal_url(STUDIO)}/mcp"
+    body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout)) as session:
+            async with session.post(url, json=body, headers=proxy_service.probe_headers()) as r:
+                if r.status != 200:
+                    return None
+                return (await r.json(content_type=None)).get("result")
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+        return None
+
 
 def _result(msg_id: Any, result: dict) -> dict:
     return {"jsonrpc": "2.0", "id": msg_id, "result": result}
@@ -945,7 +974,7 @@ READY_POLL_SECONDS = 2
 _start_lock = asyncio.Lock()
 
 
-MCP_APPS = {web_service.SEARXNG}
+MCP_APPS = {web_service.SEARXNG, STUDIO}
 
 
 def _startable_slugs() -> set[str]:
@@ -1302,7 +1331,11 @@ def _origin(request: Request) -> str:
 async def _tools_call(request: Request, msg_id: Any, params: dict) -> Response:
     name = params.get("name")
     if name not in _TOOL_NAMES:
-        return JSONResponse(_error(msg_id, -32602, f"Unknown tool: {name}"))
+        out = await _studio("tools/call", {"name": name, "arguments": params.get("arguments") or {}},
+                            _STUDIO_CALL_SECONDS)
+        if out is None:
+            return JSONResponse(_error(msg_id, -32602, f"Unknown tool: {name}"))
+        return JSONResponse(_result(msg_id, out))
     args = params.get("arguments") or {}
     if not isinstance(args, dict):
         return JSONResponse(_error(msg_id, -32602, "arguments must be an object"))
@@ -1375,7 +1408,8 @@ async def mcp_post(request: Request):
     if method == "ping":
         return JSONResponse(_result(msg_id, {}))
     if method == "tools/list":
-        return JSONResponse(_result(msg_id, {"tools": TOOLS}))
+        studio = await _studio("tools/list") or {}
+        return JSONResponse(_result(msg_id, {"tools": TOOLS + studio.get("tools", [])}))
     if method == "tools/call":
         return await _tools_call(request, msg_id, params)
     return JSONResponse(_error(msg_id, -32601, f"Method not found: {method}"))

@@ -1,0 +1,252 @@
+services:
+  imagination-studio:
+    # Built locally: upstream publishes no runtime image (its GHCR image is a
+    # busybox "carrier", not something that runs), so this writes out the steps
+    # of its DGX Spark installer at release v4.4.0 on NVIDIA's stock CUDA 13
+    # base. The installer itself can't run here: it asks for a GPU, and a build
+    # has none. One stage on purpose: a separate weights stage copied across
+    # would hold every weight on disk twice during the build.
+    build:
+      context: .
+      secrets:
+        - hf_token
+      dockerfile_inline: |
+        FROM nvidia/cuda:13.0.3-devel-ubuntu24.04
+        RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git ffmpeg build-essential xz-utils \
+         && rm -rf /var/lib/apt/lists/*
+        ENV UV_INSTALL_DIR=/usr/local/bin UV_PYTHON_INSTALL_DIR=/opt/python PREFIX=/opt/studio/prefix SPARK_MODELS=/opt/studio/models HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60
+        RUN curl -LsSf https://astral.sh/uv/0.9.5/install.sh | sh
+        RUN mkdir -p $$PREFIX $$SPARK_MODELS && uv venv $$PREFIX/venv --python 3.12 --python-preference only-managed --seed \
+         && uv pip install -q --python $$PREFIX/venv/bin/python huggingface_hub==1.33.0
+
+        # Model weights are part of the app artifact. They come first so a
+        # change to the app below never downloads them again.
+        RUN $$PREFIX/venv/bin/hf download Comfy-Org/Qwen-Image-2.1 diffusion_models/qwen_image_2.1_turbo_bf16.safetensors \
+              text_encoders/qwen3vl_8b_int8_convrot.safetensors vae/qwen_image_2.1_vae_bf16.safetensors \
+              --local-dir $$SPARK_MODELS/Qwen-Image-2.1-Comfy \
+         && rm -rf $$SPARK_MODELS/Qwen-Image-2.1-Comfy/.cache
+        RUN $$PREFIX/venv/bin/hf download FastVideo/FastVideo-FastH3-Comfy diffusion_models/fastvideo_fasth3_8step_v2_pruned_bf16.safetensors \
+              text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors vae/minimax_h3_video_vae_int8_convrot.safetensors \
+              vae/minimax_h3_audio_vae_fp32.safetensors --local-dir $$SPARK_MODELS/FastH3-Comfy \
+         && rm -rf $$SPARK_MODELS/FastH3-Comfy/.cache
+        RUN $$PREFIX/venv/bin/hf download Comfy-Org/MiniMax-H3 diffusion_models/minimax_h3_ref2va_pruned_bf16.safetensors \
+              loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors \
+              diffusion_models/minimax_h3_fl2va_pruned_bf16.safetensors --local-dir $$SPARK_MODELS/MiniMax-H3-Comfy \
+         && rm -rf $$SPARK_MODELS/MiniMax-H3-Comfy/.cache
+        RUN $$PREFIX/venv/bin/hf download Comfy-Org/Qwen-Image-2.1 diffusion_models/qwen_image_2.1_bf16.safetensors --local-dir $$SPARK_MODELS/Qwen-Image-2.1-Comfy \
+         && rm -rf $$SPARK_MODELS/Qwen-Image-2.1-Comfy/.cache
+        RUN $$PREFIX/venv/bin/hf download Comfy-Org/MOSS-Image diffusion_models/moss_image_sft_bf16.safetensors \
+              text_encoders/qwen3.5_9b_bf16.safetensors vae/flux2-vae_small.safetensors --local-dir $$SPARK_MODELS/MOSS-Image-Comfy \
+         && rm -rf $$SPARK_MODELS/MOSS-Image-Comfy/.cache
+        RUN $$PREFIX/venv/bin/hf download Comfy-Org/MiniMax-Music-3 diffusion_models/minimax_music3_dit_fp16.safetensors \
+              text_encoders/minimax_music3_text_encoder_pruned_bf16.safetensors vae/minimax_music3_dav.safetensors --local-dir $$SPARK_MODELS/MiniMax-Music3-Comfy \
+         && rm -rf $$SPARK_MODELS/MiniMax-Music3-Comfy/.cache
+        RUN $$PREFIX/venv/bin/hf download Kijai/MMAudio_safetensors mmaudio_large_44k_v2_fp16.safetensors mmaudio_vae_44k_fp16.safetensors \
+              mmaudio_synchformer_fp16.safetensors apple_DFN5B-CLIP-ViT-H-14-384_fp16.safetensors --local-dir $$SPARK_MODELS/Sound-Comfy/mmaudio \
+         && $$PREFIX/venv/bin/hf download nvidia/bigvgan_v2_44khz_128band_512x bigvgan_generator.pt config.json \
+              --local-dir $$SPARK_MODELS/Sound-Comfy/mmaudio/nvidia/bigvgan_v2_44khz_128band_512x \
+         && rm -rf $$SPARK_MODELS/Sound-Comfy/mmaudio/.cache $$SPARK_MODELS/Sound-Comfy/mmaudio/nvidia/bigvgan_v2_44khz_128band_512x/.cache
+
+        # The Studio at release v4.4.0. A source archive, not a clone: with no
+        # .git its in-app updater stays off, so an update is a new recipe image.
+        RUN mkdir -p /opt/studio/app && curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 https://github.com/drowzeys/Imagination-Studio-by-keys-Wasserman/archive/4c669273deaebfe58aea9f1070548f5bb4219683.tar.gz \
+          | tar xz --strip-components=1 -C /opt/studio/app
+
+        # Python, PyTorch for CUDA 13 and ComfyUI at the commit the installer pins.
+        RUN UV_TORCH_BACKEND=cu130 uv pip install -q --python $$PREFIX/venv/bin/python torch==2.14.1 torchvision==0.29.1 torchaudio
+        RUN git init -q $$PREFIX/ComfyUI && cd $$PREFIX/ComfyUI \
+         && git fetch -q --depth 1 https://github.com/comfyanonymous/ComfyUI b9b290e43f1eb379946dfeb013faf9bbefa1a618 \
+         && git -c advice.detachedHead=false checkout -q FETCH_HEAD && rm -rf .git custom_nodes/fasth3_sparse
+        RUN UV_TORCH_BACKEND=cu130 uv pip install -q --python $$PREFIX/venv/bin/python -r $$PREFIX/ComfyUI/requirements.txt \
+              huggingface_hub==1.33.0 fastapi==0.142.2 uvicorn==0.54.0 python-multipart==0.0.32 pillow==12.3.0 \
+              faster-whisper cryptography pywebpush
+        COPY <<YAML /opt/studio/prefix/ComfyUI/extra_model_paths.yaml
+        studio:
+          base_path: /opt/studio/models
+          diffusion_models: |
+            FastH3-Comfy/diffusion_models
+            Qwen-Image-2.1-Comfy/diffusion_models
+            MiniMax-H3-Comfy/diffusion_models
+            FLUX3-K-Comfy/diffusion_models
+            MOSS-Image-Comfy/diffusion_models
+            MiniMax-Music3-Comfy/diffusion_models
+          text_encoders: |
+            FastH3-Comfy/text_encoders
+            Qwen-Image-2.1-Comfy/text_encoders
+            FLUX3-K-Comfy/text_encoders
+            MOSS-Image-Comfy/text_encoders
+            MiniMax-Music3-Comfy/text_encoders
+            Sound-Comfy/text_encoders
+          vae: |
+            FastH3-Comfy/vae
+            Qwen-Image-2.1-Comfy/vae
+            FLUX3-K-Comfy/vae
+            MOSS-Image-Comfy/vae
+            MiniMax-Music3-Comfy/vae
+          loras: |
+            loras
+            MiniMax-H3-Comfy/loras
+          checkpoints: |
+            Workflows-Comfy/checkpoints
+            Sound-Comfy/checkpoints
+          latent_upscale_models: |
+            Workflows-Comfy/latent_upscale_models
+          mmaudio: |
+            Sound-Comfy/mmaudio
+        YAML
+
+        # TensorFold's H3 engine, built here from the commit upstream pins
+        # rather than taken prebuilt. No GPU at build time, so sm_121 is named.
+        RUN cd /opt/studio/app && TF_SM=121 ENGINE_FROM_SOURCE=1 bash spark/build-engine.sh
+
+        # The rest of upstream's installer, feature by feature, at the commits
+        # it pins. Engines are built from source with the GPU named, since a
+        # build sees none.
+        RUN apt-get update && apt-get install -y --no-install-recommends python3 cmake make pkg-config libsndfile1 fontconfig libnss3 libnspr4 \
+              libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 \
+              libasound2t64 libpango-1.0-0 libcairo2 && rm -rf /var/lib/apt/lists/*
+        ENV HF_HOME=/opt/studio/hf DRAMA3_CHECKPOINT=/opt/studio/models/drama-3 TF_SM=121 ENGINE_FROM_SOURCE=1 BOLT_FROM_SOURCE=1 BOLT_ANY_GPU=1 MUSIC3_ANY_GPU=1 DRAMA3_ANY_GPU=1 YUE2_ANY_GPU=1
+        # Speech-to-text for captions and the QA check, fetched at first use otherwise.
+        RUN $$PREFIX/venv/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')"
+        # Foley's nodes (kijai's ComfyUI-MMAudio at upstream's pinned commit), every package already installed held at its version.
+        RUN git init -q $$PREFIX/ComfyUI/custom_nodes/ComfyUI-MMAudio && cd $$PREFIX/ComfyUI/custom_nodes/ComfyUI-MMAudio \
+         && git fetch -q --depth 1 https://github.com/kijai/ComfyUI-MMAudio 8eaeb72edc3aaf2059b57f2d96a1f6f689f19ae2 \
+         && git -c advice.detachedHead=false checkout -q FETCH_HEAD && rm -rf .git \
+         && $$PREFIX/venv/bin/python -c "import importlib.metadata as m; print('\\n'.join(sorted({f\"{d.metadata['Name']}=={d.version}\" for d in m.distributions() if d.metadata['Name']})))" > /tmp/hold \
+         && UV_TORCH_BACKEND=cu130 uv pip install -q --python $$PREFIX/venv/bin/python -r requirements.txt --constraint /tmp/hold && rm /tmp/hold
+        RUN cd /opt/studio/app && bash scripts/setup-bolt.sh
+        RUN cd /opt/studio/app && bash spark/build-music3.sh
+        RUN cd /opt/studio/app && bash scripts/setup-voice.sh --no-test
+        # These two stop on "no GPU" and a build has none: only those checks change.
+        RUN cd /opt/studio/app && sed -i -e 's/torch\.cuda\.is_available()/True/g' -e 's/torch\.cuda\.is_bf16_supported()/True/g' \
+              -e 's/torch\.cuda\.get_device_name(0)/"GB10"/g' -e '/command -v nvidia-smi/d' spark/setup-yue2.sh spark/setup-train.sh \
+         && bash spark/setup-yue2.sh && bash spark/build-yue2-engine.sh
+        RUN cd /opt/studio/app && bash spark/setup-train.sh
+        RUN cd /opt/studio/app && bash spark/setup-workflows.sh
+        RUN --mount=type=secret,id=hf_token cd /opt/studio/app && HF_TOKEN="$$(cat /run/secrets/hf_token 2>/dev/null)" $$PREFIX/venv/bin/hf download akatz-ai/MiniMax-H3-Character-Swap-LoRA \
+              h3_character_swap_v1.5.safetensors --revision d06323b7c8e70e97cdab48b78a1e05f786c8cba9 --local-dir $$SPARK_MODELS/MiniMax-H3-Comfy/loras \
+         && rm -rf $$SPARK_MODELS/MiniMax-H3-Comfy/loras/.cache && bash spark/setup-swap.sh
+        RUN cd /opt/studio/app && bash scripts/setup-motion.sh
+        RUN cd /opt/studio/app && bash scripts/setup-graphics.sh --no-test
+        RUN cd /opt/studio/app && bash scripts/setup-finish.sh
+        # The LoRA shelf, in the image: every preset, from the bundle upstream publishes and each LoRA's own author.
+        RUN --mount=type=secret,id=hf_token cd /opt/studio/app && HF_TOKEN="$$(cat /run/secrets/hf_token 2>/dev/null)" STUDIO_HOME=/opt/studio/lora-home \
+              bash oneshot-essential-bundle.sh --dest /opt/studio/lora-bundle
+
+        # Patch 1 of 2, one address: the pages call only /api and /files from
+        # the root, so making those two relative serves them under /run/{slug}/.
+        RUN cd /opt/studio/app/app/static && find . -type f \( -name '*.js' -o -name '*.html' \) \
+              -exec sed -i -E 's#(["\x27\x60])/(api|files)(/|["\x27\x60?])#\1\2\3#g' {} +
+        # Patch 2 of 2, any address: its DNS-rebinding filter only knows this
+        # machine's own names, and the container's are not the Spark's. The
+        # Hub's sign-in guards the app and no port is published.
+        RUN sed -i 's/^def trusted_host(host: str) -> bool:$$/&\n    return True/' /opt/studio/app/app/server.py
+        # LoRA training loads MiniMax H3's processor and text-encoder config from
+        # its repo by name. Keep them in the image and point it at this folder; the
+        # tokenizer needs a config.json beside it, so it gets the same model's own.
+        RUN D=/opt/studio/models/MiniMax-H3-config && $$PREFIX/venv/bin/hf download MiniMaxAI/MiniMax-H3 --include 'processor/*' --include 'text_encoder/config.json' --local-dir $$D \
+              && cp $$D/text_encoder/config.json $$D/processor/config.json \
+              && sed -i "s#^H3_REPO_ID = .*#H3_REPO_ID = \"$$D\"#" $$PREFIX/train/musubi-tuner/src/musubi_tuner/minimax_h3/text_encoder.py
+        RUN cp /opt/studio/app/VERSION $$PREFIX/VERSION
+    image: spark-ai-hub/imagination-studio:4c669273
+    container_name: spark-ai-hub-imagination-studio
+    # No published port: the Hub reaches this container by name through its
+    # front door at /run/imagination-studio/.
+    networks:
+      - spark-ai-hub-net
+    working_dir: /opt/studio/app
+    command:
+      - /opt/studio/prefix/venv/bin/python
+      - -c
+      - |
+        import json, os, pathlib, runpy, shutil, sys, urllib.request as u
+        # The Studio renames finished renders out of its scratch folders, so those
+        # must be on the same disk as /data. Nothing in here outlives a start.
+        scratch = pathlib.Path(os.environ["TMPDIR"])
+        shutil.rmtree(scratch, ignore_errors=True)
+        scratch.mkdir(parents=True)
+        # MediaPipe (Motion Previs pose, on the CPU) links EGL just to load. The
+        # image already carries ComfyUI's EGL, so point the two names at it.
+        for link, lib in (("libEGL.so.1", "libEGL.so"), ("libGLESv2.so.2", "libGLESv2.so")):
+            target = pathlib.Path("/usr/lib/aarch64-linux-gnu") / link
+            target.unlink(missing_ok=True)
+            target.symlink_to("/opt/studio/prefix/venv/lib/python3.12/site-packages/comfy_angle/libs/" + lib)
+        # The Studio has no API key setting for a local server. Only requests
+        # to the Hub get the key the Hub gave this launch; nothing else does.
+        HUB, KEY = "spark-ai-hub-proxy", os.environ.get("SAH_API_KEY", "")
+        class Hub(u.HTTPHandler):
+            def http_request(self, r):
+                if KEY and r.host.split(":")[0] == HUB:
+                    r.add_unredirected_header("Authorization", "Bearer " + KEY)
+                return super().http_request(r)
+        u.install_opener(u.build_opener(Hub))
+        # The Hub's running LLM is offered beside Bolt; a choice already saved is left alone.
+        saved = pathlib.Path("/data/.studio-agents/settings.json")
+        if not saved.exists():
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_text(json.dumps({"local_agents": [{"id": "local:hub", "name": "Spark AI Hub", "endpoint": "http://" + HUB + ":9000/v1", "model": ""}]}))
+        # Agents, brains and the Library's imports only answer this computer or
+        # Tailscale. Behind the Hub every request comes from its proxy, and the
+        # Hub's sign-in is the guard; the same-page checks stay.
+        for name, guard in (("agents.py", "Set up brains and agents on this computer or through its Tailscale address."), ("suite.py", "Do this on this computer or through its Tailscale address.")):
+            f = pathlib.Path("/opt/studio/app/app") / name
+            f.write_text(f.read_text().replace('raise HTTPException(403, "%s")' % guard, "pass"))
+        # Its MCP tools over HTTP, so the Hub's /mcp can offer them to every client.
+        f = pathlib.Path("/opt/studio/app/app/server.py"); text = f.read_text()
+        mount = 'app.mount("/", StaticFiles(directory=HERE / "static", html=True), name="static")'
+        route = """import importlib.util as _iu
+        _spec = _iu.spec_from_file_location("studio_mcp", "/opt/studio/app/mcp/studio-mcp.py"); _mcp = _iu.module_from_spec(_spec); _spec.loader.exec_module(_mcp)
+        @app.post("/mcp")
+        def studio_mcp(message: dict):
+            try:
+                return {"jsonrpc": "2.0", "id": message.get("id"), "result": _mcp.answer(message)}
+            except LookupError:
+                return {"jsonrpc": "2.0", "id": message.get("id"), "error": {"code": -32601, "message": "method not found"}}
+        """
+        if "def studio_mcp" not in text:
+            f.write_text(text.replace(mount, route + mount))
+        sys.path.insert(0, "/opt/studio/app/app")
+        runpy.run_path("/opt/studio/app/app/server.py", run_name="__main__")
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      - HOST=0.0.0.0
+      - PORT=7870
+      - PREFIX=/opt/studio/prefix
+      - SPARK_MODELS=/opt/studio/models
+      - STUDIO_HOME=/data
+      - TMPDIR=/data/.tmp
+      # The Hub's sign-in guards /run/imagination-studio/, so no second key.
+      - STUDIO_ACCESS_KEY=off
+      # The brain: the Bolt engine in this image, until another is chosen.
+      - STUDIO_DEFAULT_BRAIN=local
+      - HF_HOME=/opt/studio/hf
+      - DRAMA3_CHECKPOINT=/opt/studio/models/drama-3
+      - DRAMA3_CUDA_MODEL=/opt/studio/models/drama-3
+      - LORA_BUNDLE=/opt/studio/lora-bundle
+      - LORA_OFFLINE=1
+      - SAH_API_KEY=${SAH_API_KEY:-not-needed}
+    # Only what the user makes lives outside the image: projects, renders, uploads.
+    volumes:
+      - imagination-studio-data:/data
+    ipc: host
+    shm_size: 16gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+volumes:
+  imagination-studio-data:
+
+networks:
+  spark-ai-hub-net:
+    external: true
+
+secrets:
+  hf_token:
+    environment: HF_TOKEN
