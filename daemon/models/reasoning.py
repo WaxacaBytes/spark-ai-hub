@@ -100,6 +100,17 @@ STYLES: dict[str, tuple[str, dict[str, dict]]] = {
         "high": {"reasoning_effort": "high"},
         "max": {"reasoning_effort": "max"},
     }),
+    # Inkling 2: reasoning_effort none 0.0, minimal 0.1, low 0.2, medium 0.7,
+    # high 0.9 (its default), xhigh and max both 0.99, so max stands for both.
+    # Even at none it reasons a little; the template has no switch to skip it.
+    "inkling-2": ("high", {
+        "none": {"reasoning_effort": "none"},
+        "minimal": {"reasoning_effort": "minimal"},
+        "low": {"reasoning_effort": "low"},
+        "medium": {"reasoning_effort": "medium"},
+        "high": {"reasoning_effort": "high"},
+        "max": {"reasoning_effort": "max"},
+    }),
     # Hy3: reasoning_effort no_think (its default) | low | high.
     "hy3": ("none", {
         "none": {"reasoning_effort": "no_think"},

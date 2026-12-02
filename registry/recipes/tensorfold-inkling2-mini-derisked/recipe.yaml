@@ -1,0 +1,73 @@
+name: "Inkling 2 Mini Derisked"
+slug: tensorfold-inkling2-mini-derisked
+version: "1.0.0"
+description: "Mia's AI Lab RERISKED=1 build of Thinking Machines' Inkling 2 Mini — a looped mixture of experts, 26.4B parameters with 3.4B active: 24 physical layers whose middle 12 run three times, 8 of 128 experts a layer, sliding 1,024-token attention plus 8 global visits — served by TensorFold's Zig engine (tensorfold-native), following Mia's AI Lab single-Spark recipe v3.5 of 2026-11-30 (Jürgen Schmied's Inkling 2 Mini CUDA engine, TensorFold PR #4441, with Mia's patches 0001-0050). The checkpoint is Blackfrost-AI's Inkling-2-Mini-Derisked: Thinking Machines' NVIDIA ModelOpt build (NVFP4 experts in layers 0-19, MXFP8 in 20-23) with the attention output projections of layers 9-18 orthogonalized against refusal directions, quantization unchanged and every other file byte-identical to upstream; it is the checkpoint Mia's published speeds were measured with. Blackfrost reports 266 of 295 harmful prompts answered and 0 of 75 safe ones refused on their own runtime, not a controlled evaluation. Removes most safety refusals the upstream model was trained to have; supply your own guardrails and treat its output as untrusted data. Drafted by Inco AI's Inkling-2-Mini-DFlash2, a 5-layer block-diffusion draft model that proposes 7 tokens a pass; every draft is verified by the model, so replies match undrafted ones token for token. Eight requests at once, each with a full 262,144-token window, share an FP8 KV cache; prefill runs the experts on the GB10's native FP4/MXFP8 tensor cores (Mia's defaults, slightly lossy: 732 of 734 on her accuracy set with and without them). Images work as OpenAI image_url parts (PNG, JPEG, WebP data URLs, 4 a request), as do tool calling (including tool_choice \"required\" and named functions), JSON-schema structured output and reasoning. It is a reasoning model that thinks even at reasoning_effort none — the chain-of-thought arrives in reasoning_content, so allow a few hundred max_tokens or the visible answer comes back empty. When all eight slots are busy a new request is refused rather than queued."
+author: "Thinking Machines + Blackfrost-AI"
+source: "community"
+website: "https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked"
+upstream: "https://github.com/MiaAI-Lab/Inkling-2-Mini-DGX-Spark-TensorFold"
+category: llm
+logo: "/logos/inkling.png"
+tags:
+  - llm
+  - moe
+  - tensorfold
+  - nvfp4
+  - abliterated
+  - uncensored
+  - thinking-machines
+  - inkling
+  - multimodal
+  - vision
+  - reasoning
+  - tool-use
+  - structured-output
+  - speculative-decoding
+  - dflash
+  - long-context
+requirements:
+  # Mia's start check: 27 GiB to load with DFlash2 + 8 x 5 GiB windows +
+  # 4 GiB scratch + the 9 GiB reserve.
+  min_memory_gb: 80
+  recommended_memory_gb: 128
+  disk_gb: 50
+  cuda_compute: "12.1"
+ui:
+  type: api-only
+  port: 8888
+  proxy: true
+  path: "/v1/models"
+docker:
+  build: true
+  build_time_minutes: 15
+  gpu: true
+status: experimental
+engine: "TensorFold"
+# Effort levels its chat template takes (daemon/models/reasoning.py).
+reasoning: "inkling-2"
+params_b: 26.4
+active_params_b: 3.4
+arch: moe
+quantization: "NVFP4"
+speculative_method: "dflash2"
+weights_gb: 21.2
+release_date: "2026-11-22"
+requires_hf_token: false
+tokens_per_second: 74.6
+tokens_per_second_editing: 127.8
+editing_workload: "code-edit"
+benchmarks:
+  prose: 58.35
+  explainer: 75.42
+  code: 101.78
+  code-edit: 127.8
+concurrent:
+  requests: 5
+  tokens_per_second: 182.5
+  measured: "2026-12-02"
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "Blackfrost-AI/Inkling-2-Mini-Derisked"
+  api_key: "<API_KEY>"
+  max_context: "262144"
+  curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"Blackfrost-AI/Inkling-2-Mini-Derisked\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a quicksort in Python.\"}], \"max_tokens\": 2000}'"

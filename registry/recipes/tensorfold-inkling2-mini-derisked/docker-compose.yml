@@ -1,0 +1,145 @@
+services:
+  tensorfold:
+    # Inkling 2 Mini DERISKED on TensorFold's Zig engine (tensorfold-native,
+    # one GPU): Mia's RERISKED=1 mode. Blackfrost-AI's derivative of Thinking
+    # Machines' ModelOpt checkpoint: per-pass column orthogonalization of the
+    # attention output projection in physical layers 9-18 (alpha 2.5, loop
+    # passes intact), quantization unchanged; every other file, the MTP module
+    # included, is byte-identical to upstream. It removes most safety refusals
+    # the upstream model was trained to have (Blackfrost: 266 of 295 harmful
+    # prompts answered, 0 of 75 safe ones refused); supply your own
+    # guardrails, and treat its output as untrusted data. Drafted by Inco AI's
+    # DFlash2 block-diffusion draft model, as the stock recipe.
+    #   https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
+    #   https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+    #
+    # Recipe shape and every serving setting follow Mia's AI Lab's single-Spark
+    # TensorFold recipe in its RERISKED=1 mode (the checkpoint her published
+    # numbers were measured with), pinned to commit 3c1c460 (2026-11-30, v3.5:
+    # patches 0001-0050 on Jürgen Schmied's Inkling 2 Mini CUDA engine,
+    # TensorFold PR #4441 at dc2ca8a1):
+    #   https://github.com/MiaAI-Lab/Inkling-2-Mini-DGX-Spark-TensorFold
+    #   https://mia-ai.net/models/Inkling-2-Mini-DGX-Spark-TensorFold
+    #   https://x.com/MiaAI_lab/status/2127071029084233985
+    # The engine is their scripts/prepare.sh build, published pre-built (no
+    # weights) at ghcr.io/waxacabytes/tensorfold-inkling2-spark-ai-hub from
+    # github.com/WaxacaBytes/tensorfold-inkling2-spark-ai-hub, tagged as their
+    # scripts/config.sh computes it (c4-dc2ca8a, patches 1cc8894236e5): they
+    # publish no image, and the recipe pulls it rather than compiling it on
+    # the Spark.
+    # Their start.sh / scripts/config.sh defaults are written out as plain
+    # `tensorfold-native serve` flags and TENSORFOLD_* / TF_INKLING2_*
+    # variables; their scripts/fetch.sh downloads and prepare.sh SHA-256
+    # checks run at build time.
+    build:
+      context: .
+      dockerfile_inline: |
+        # --- engine: Mia's prepare.sh build of TensorFold's Zig engine -------
+        # NVIDIA's PyTorch 26.07, Zig 0.17.0, TensorFold PR #4441 (dc2ca8a1)
+        # with Mia's patches 0001-0050 (tf.patches=1cc8894236e5), kernels
+        # embedded in the binary, libtfgrammar.so over xgrammar v0.2.8, and the
+        # JPEG/WebP decoders for image input.
+        FROM ghcr.io/waxacabytes/tensorfold-inkling2-spark-ai-hub@sha256:0dd8b7d661234545531cd938a3f353dbd5a0ae817a39a8ffee833900a319a119
+        # --- weights, baked in: `docker rmi` reclaims every byte -------------
+        # Downloaded straight into the image's own layer, so the build never
+        # holds a second copy. The files and revisions are Mia's fetch.sh pins,
+        # and the SHA-256s her prepare.sh checks once are checked here.
+        RUN pip install --no-cache-dir "huggingface_hub>=1.0"
+        # The target: 19.5 GB derisked shard + 0.6 GB MTP module (upstream's,
+        # byte for byte), at Blackfrost's revision. Mia never downloads this
+        # folder for you; the shard SHA-256 checked below is the one her
+        # scripts/config.sh pins for RERISKED=1 (the derivative README's).
+        RUN HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60 python3 -c "from huggingface_hub import snapshot_download; snapshot_download('Blackfrost-AI/Inkling-2-Mini-Derisked', revision='c352150aacc7d0ca4f6e4f4994cfe39b1077daa8', local_dir='/models/Inkling-2-Mini-Derisked', allow_patterns=['config.json', 'generation_config.json', 'hf_quant_config.json', 'chat_template.jinja', 'processor_config.json', 'special_tokens_map.json', 'tokenizer.json', 'tokenizer_config.json', 'tiktoken/tokenizer.model', 'model.safetensors.index.json', 'README.md', 'mtp.safetensors', 'model-00001-of-00001.safetensors'], max_workers=8)" && \
+            rm -rf /models/Inkling-2-Mini-Derisked/.cache && \
+            echo "b1156b5d53ddabf927a8e3f209eebc5da610d2b90ed8c14a6a945b78080bef21  /models/Inkling-2-Mini-Derisked/model-00001-of-00001.safetensors" | sha256sum -c - && \
+            echo "7c3b651317f01f73bcf4e1dceba66ef8b7e1a1eac6bc171e882e690a4b10a1d2  /models/Inkling-2-Mini-Derisked/mtp.safetensors" | sha256sum -c -
+        # The DFlash2 draft model: 5 layers, 0.49B, about 1 GB.
+        RUN HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60 python3 -c "from huggingface_hub import snapshot_download; snapshot_download('incoai/Inkling-2-Mini-DFlash2', revision='4f9088ea66c21f2b99ed657d1941c306b03e84d2', local_dir='/models/Inkling-2-Mini-DFlash2', allow_patterns=['config.json', 'README.md', 'model.safetensors'])" && \
+            rm -rf /models/Inkling-2-Mini-DFlash2/.cache && \
+            echo "217980ab00d116693fa5946df7bbfd967caf5fac1f529afd541fbd470ddb54ee  /models/Inkling-2-Mini-DFlash2/model.safetensors" | sha256sum -c -
+        WORKDIR /workspace
+    image: spark-ai-hub/tensorfold-inkling2-mini-derisked:c4-dc2ca8a-1cc8894236e5
+    container_name: spark-ai-hub-tensorfold-inkling2-mini-derisked
+    networks:
+      - spark-ai-hub-net
+    ipc: host
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    environment:
+      # Offline: the checkpoint is in the image and served from its path.
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      - TENSORFOLD_NO_UPDATE_CHECK=1
+      # MemAvailable the engine leaves free when it sizes the KV and prompt
+      # cache pool (Mia's 9 GiB).
+      - TENSORFOLD_MEMORY_RESERVE_GIB=9
+      # Mia's three lossy speedups, on by default in her recipe (each 0 serves
+      # the exact bf16 path): FP8 attention projections (patch 0012, decode
+      # about +22% at one stream); Blackwell's block-scaled FP4/MXFP8 tensor
+      # cores for the prefill experts (patch 0015); FP8 tensor-core prompt
+      # attention projections (patch 0023, decode stays bf16). On her
+      # 734-problem set the model scored 732 with and without them.
+      - TF_INKLING2_ATTN_FP8=1
+      - TF_INKLING2_PREFILL_TC=1
+      - TF_INKLING2_ATTN_FP8_TC=1
+      # Blackfrost's vLLM kit serves reasoning in a `reasoning` field (vLLM's
+      # inkling parser); TensorFold names it reasoning_content. Mia sends both
+      # for this checkpoint.
+      - TF_REASONING_FIELD=both
+      - PYTHONUNBUFFERED=1
+    command:
+      - tensorfold-native
+      - serve
+      - /models/Inkling-2-Mini-Derisked
+      - --name
+      - Blackfrost-AI/Inkling-2-Mini-Derisked
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8888"
+      # Eight requests decoded together, each with a full 262,144-token
+      # window reserved at start (the model's limit is 1,048,576). FP8 KV:
+      # 4.59 GiB a stream, 36.7 GiB for all eight; what is left after the
+      # reserve becomes the prompt cache.
+      - --context
+      - "262144"
+      - --parallel
+      - "8"
+      - --kv-cache
+      - fp8
+      # Reply length for a request without max_tokens.
+      - --max-tokens
+      - "32768"
+      # generation_config.json's sampling (temperature 1.0, no top-p/top-k);
+      # a request's own values win.
+      - --temperature
+      - "1.0"
+      - --top-p
+      - "1.0"
+      - --top-k
+      - "0"
+      - --thinking
+      # DFlash2 drafts 7 tokens a pass, every one verified by the target, so
+      # replies match undrafted ones token for token.
+      - --drafter
+      - /models/Inkling-2-Mini-DFlash2
+      # Images through the model's own 23-layer, 0.59 GiB tower: PNG, JPEG
+      # and WebP as image_url data URLs, 4 a request (the engine's default).
+      - --vision
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # NOT unless-stopped: the server holds most of unified memory, so a boot
+    # that fails must stop instead of looping.
+    restart: on-failure:1
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true
