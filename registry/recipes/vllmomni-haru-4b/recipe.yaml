@@ -1,0 +1,45 @@
+name: "Haru-4B"
+slug: vllmomni-haru-4b
+version: "1.0.0"
+description: "higurashi's Haru-4B, a full-duplex spoken dialogue model: it listens and speaks at the same time, the way people do on a phone call. Every 133 ms it takes one frame of the caller's audio and returns one frame of its own speech plus the words it is saying, so it can laugh, interrupt and back-channel without waiting for a turn to end. A text character card (persona, name, relationship, situation) sets who it is, and a 3 s to 3 min clip of one speaker sets its voice; only use voices you have the right to use. English, Spanish, Portuguese, German, French, Chinese, Japanese, Russian and Korean. Served by vLLM-Omni 0.32 with higurashi's own plugin, two conversations at once, up to an hour each. Reach it through the Hub's /v1/realtime (OpenAI Realtime events, with ?duplex=1): session.update carries the card as instructions and the voice as ref_audio (a data:audio URI), then each input_audio_buffer.append of 3,200 float32 samples at 24 kHz is answered by one response.output_audio.delta (PCM16, 24 kHz) and, when the frame has text, a response.output_audio_transcript.delta. A pretrained base model released for research: it holds a natural conversation but is not a reliable source of facts and does not follow instructions the way an assistant does."
+author: "higurashi"
+source: "community"
+website: "https://huggingface.co/higurashi-ai/Haru-4B"
+upstream: "https://github.com/higurashi-ai/Haru/tree/main/haru_vllm"
+category: multi-modal
+categories:
+  - multi-modal
+tags:
+  - realtime-api
+  - speech-to-speech
+  - full-duplex
+  - voice
+  - speech
+  - multilingual
+  - vllm-omni
+  - bf16
+icon: "\U0001F399"
+requirements:
+  min_memory_gb: 24
+  recommended_memory_gb: 32
+  disk_gb: 45
+  cuda_compute: "12.1"
+ui:
+  # No web page of its own: clients speak OpenAI Realtime events to the Hub's
+  # /v1/realtime, which relays to this container at /run/vllmomni-haru-4b/.
+  type: api-only
+  port: 8000
+  proxy: true
+  path: "/health"
+  health_path: "/health"
+docker:
+  build: true
+  build_time_minutes: 10
+  gpu: true
+status: experimental
+release_date: "2026-11-12"
+engine: "vLLM-Omni"
+params_b: 5.3
+quantization: "BF16"
+weights_gb: 10.6
+requires_hf_token: false

@@ -1,0 +1,117 @@
+services:
+  vllm-omni:
+    # Haru-4B (higurashi), a full-duplex spoken dialogue model: it listens and
+    # speaks at the same time, one 133 ms frame of the caller's audio in and
+    # one frame of its own audio + text out, at 7.5 Hz. A text character card
+    # sets who it is, a 3 s - 3 min voice clip sets how it sounds.
+    #   https://huggingface.co/higurashi-ai/Haru-4B
+    #   https://github.com/higurashi-ai/Haru
+    #
+    # Served by vLLM-Omni with higurashi's own plugin (haru-speech-vllm 0.1.1,
+    # from PyPI), which registers Haru's model, pipeline and duplex policy;
+    # nothing in vLLM-Omni is patched. The endpoint is vLLM-Omni's realtime
+    # duplex protocol (OpenAI Realtime events) at /v1/realtime?duplex=1; the
+    # Hub relays it at its own /v1/realtime (tag realtime-api).
+    #
+    # Image: vllm/vllm-omni:v0.32.0-aarch64, native arm64, the release the
+    # plugin is tested on. Not 0.34: it ships its own copy of Haru, which the
+    # plugin clobbers (first live frame crashes), and that native copy always
+    # takes the Triton codec, which fails on the GB10 (below).
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM vllm/vllm-omni:v0.32.0-aarch64
+        # --no-deps: the image already has every requirement but sphn (Opus
+        # for higurashi's web demo, haru/server.py), which publishes no aarch64
+        # wheel and does not build here; neither the model nor the plugin
+        # imports it.
+        RUN pip install --no-cache-dir --no-deps "haru-speech==0.1.1" "haru-speech-vllm==0.1.1" && \
+            python3 -c "import haru_vllm, haru.models, haru.audio, haru.prompt"
+        # --- weights, baked in: `docker rmi` reclaims every byte -------------
+        # One 10.5 GB bf16 file: the Qwen3.5-4B language model, the audio
+        # projections, the MeanFlow head and the VibeVoice codec.
+        RUN HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60 python3 -c "from huggingface_hub import snapshot_download; snapshot_download('higurashi-ai/Haru-4B', revision='8d6e83bcd3701a76fc27a764965665da1df7da78', local_dir='/models/Haru-4B', allow_patterns=['config.json', 'model.safetensors', 'tokenizer.json', 'tokenizer_config.json', 'README.md'])" && \
+            rm -rf /models/Haru-4B/.cache
+        # The plugin's bundled deploy config (haru_vllm/deploy/haru.yaml;
+        # python -m haru_vllm.deploy prints its path), written out with one
+        # line added (gpu_memory_utilization, below).
+        COPY <<YAML /etc/spark-ai-hub/haru.yaml
+        # Haru full-duplex serving: one stage, one resumable request per conversation.
+        pipeline: haru
+        session_mode: duplex
+        duplex_session:
+          # Two conversations at once.
+          max_sessions: 2
+          # session.created echoes the voice reference (up to 180 s of audio).
+          max_pending_output_bytes_per_session: 67108864
+          # A short silent session at startup, before clients are admitted.
+          warmup_frames: 8
+        async_chunk: false
+        dtype: bfloat16
+        stages:
+          - stage_id: 0
+            max_num_seqs: 2
+            # 60 minutes of conversation (7.5 frames per second) plus the prompt.
+            max_model_len: 32768
+            # Cache for max_num_seqs conversations of max_model_len positions:
+            # a fixed 8 GiB, not a share of the Spark's memory.
+            kv_cache_memory_bytes: 8589934592
+            # The one line added to higurashi's file. With the cache fixed
+            # above this sizes nothing, but vLLM still refuses to start unless
+            # this share of the device is free (its default 0.92 = 112 GiB,
+            # i.e. nothing else running). 0.2 = 24 GiB covers what Haru holds.
+            gpu_memory_utilization: 0.2
+            skip_tokenizer_init: true
+            # Prompt ids are placeholders; the real inputs are per-conversation embeddings.
+            enable_prefix_caching: false
+            # Every conversation appends one frame per step; synchronous scheduling
+            # keeps all waiting frames in the same step.
+            async_scheduling: false
+            max_num_batched_tokens: 2048
+            default_sampling_params:
+              temperature: 0.7
+              top_k: 25
+              repetition_penalty: 1.0
+              max_tokens: 1
+        YAML
+    image: spark-ai-hub/vllmomni-haru-4b:v0.32.0-8d6e83b
+    container_name: spark-ai-hub-vllmomni-haru-4b
+    # No published port: the Hub reaches this container by name through its
+    # front door at /run/vllmomni-haru-4b/ and relays /v1/realtime to it.
+    networks:
+      - spark-ai-hub-net
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      # The audio codec in plain PyTorch (about 6 ms a frame of the 133 ms).
+      # Its Triton kernels (0.7 ms) ask for 144 KiB of shared memory a block;
+      # the GB10 has 99 KiB, so they fail to launch here.
+      - HARU_CODEC_BACKEND=torch
+    ipc: host
+    entrypoint: ["vllm"]
+    command:
+      - serve
+      - /models/Haru-4B
+      - --omni
+      - --deploy-config
+      - /etc/spark-ai-hub/haru.yaml
+      - --served-model-name
+      - higurashi-ai/Haru-4B
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true

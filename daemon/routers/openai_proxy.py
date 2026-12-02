@@ -11,22 +11,18 @@ once with any placeholder survive model swaps in the Hub.
 from __future__ import annotations
 
 import asyncio
-import base64
 import collections
 import json
 import re
-import shutil
-import subprocess
-import tempfile
 import time
 from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Request, Response, WebSocket
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from daemon.services import auth_service, favorites_service, proxy_service
+from daemon.services import auth_service, favorites_service, pdf_service, proxy_service
 from daemon.models import reasoning
 from daemon.models.recipe import weights_of
 from daemon.services.registry_service import get_recipes
@@ -109,7 +105,10 @@ async def _upstream(session: aiohttp.ClientSession, recipe) -> Upstream | None:
         return None
     entries = [e for e in (data or {}).get("data") or [] if isinstance(e, dict) and e.get("id")]
     for entry in entries:
-        entry.setdefault("capabilities", recipe.capabilities)
+        # Always the recipe's list: an engine may send its own capabilities in
+        # another shape (TensorFold 1.2 sends a dict of flags), which clients
+        # reading a list (the Agents page, sah) cannot use.
+        entry["capabilities"] = recipe.capabilities
         entry["params_b"] = recipe.params_b
         entry["recipe"] = recipe.slug
         entry["favorite"] = favorites_service.is_favorite(recipe.slug)
@@ -265,60 +264,6 @@ async def record_call(request: Request, endpoint: str, usage: dict | None) -> No
     )
 
 
-def _extract_pdf_text_from_data_url(url: str) -> str | None:
-    if not url.startswith("data:application/pdf;base64,"):
-        return None
-    if not shutil.which("pdftotext"):
-        return None
-    try:
-        raw = base64.b64decode(url.split(",", 1)[1], validate=True)
-    except (IndexError, ValueError):
-        return None
-    with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
-        f.write(raw)
-        f.flush()
-        proc = subprocess.run(
-            ["pdftotext", "-layout", f.name, "-"],
-            check=False,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            timeout=30,
-        )
-    if proc.returncode != 0:
-        return None
-    return proc.stdout.strip()
-
-
-def _normalize_pdf_file_parts(body: dict) -> bool:
-    mutated = False
-    messages = body.get("messages")
-    if not isinstance(messages, list):
-        return False
-    for message in messages:
-        if not isinstance(message, dict):
-            continue
-        content = message.get("content")
-        if not isinstance(content, list):
-            continue
-        for idx, part in enumerate(content):
-            if not isinstance(part, dict) or part.get("type") != "file":
-                continue
-            file_part = part.get("file")
-            if not isinstance(file_part, dict):
-                continue
-            text = _extract_pdf_text_from_data_url(file_part.get("file_data") or "")
-            if text is None:
-                continue
-            filename = file_part.get("filename") or "attachment.pdf"
-            content[idx] = {
-                "type": "text",
-                "text": f"[PDF attachment: {filename}]\n{text}",
-            }
-            mutated = True
-    return mutated
-
-
 # vLLM refuses a request whose prompt plus requested output is over the
 # context, even by one token -- and agents ask for all the room they think is
 # left, counted with their own tokenizer estimate. The prompt fits; only the
@@ -389,6 +334,58 @@ def _fit_output(raw_body: bytes, error: bytes) -> bytes | None:
     return json.dumps(body).encode()
 
 
+# A speech-to-speech model serving OpenAI Realtime events over a WebSocket
+# (vLLM-Omni's /v1/realtime) carries this tag. The socket is relayed to the
+# running one as it is, query string included (Haru's ?duplex=1); the auth
+# middleware has already let in only an API key or a signed-in session.
+REALTIME_TAG = "realtime-api"
+
+
+@router.websocket("/realtime")
+async def realtime(websocket: WebSocket):
+    recipes = get_recipes()
+    slug = next((s for s in sorted(await _running_slugs())
+                 if s in recipes and REALTIME_TAG in recipes[s].tags), None)
+    if slug is None:
+        await websocket.close(code=1013, reason="No realtime model is running in Spark AI Hub")
+        return
+    url = proxy_service.internal_url(slug).replace("http", "ws", 1) + "/v1/realtime"
+    if websocket.url.query:
+        url += "?" + websocket.url.query
+    async with aiohttp.ClientSession() as http:
+        try:
+            upstream = await http.ws_connect(url, headers=proxy_service.probe_headers(),
+                                             max_msg_size=0, heartbeat=20)
+        except aiohttp.ClientError:
+            await websocket.close(code=1013, reason=f"{slug} is not answering yet")
+            return
+        await websocket.accept()
+
+        async def to_model():
+            while (msg := await websocket.receive())["type"] != "websocket.disconnect":
+                if msg.get("text") is not None:
+                    await upstream.send_str(msg["text"])
+                elif msg.get("bytes") is not None:
+                    await upstream.send_bytes(msg["bytes"])
+
+        async def to_client():
+            async for msg in upstream:
+                if msg.type == aiohttp.WSMsgType.TEXT:
+                    await websocket.send_text(msg.data)
+                elif msg.type == aiohttp.WSMsgType.BINARY:
+                    await websocket.send_bytes(msg.data)
+
+        tasks = [asyncio.create_task(to_model()), asyncio.create_task(to_client())]
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in tasks:
+            task.cancel()
+        await upstream.close()
+        try:
+            await websocket.close()
+        except RuntimeError:
+            pass  # the client already went
+
+
 @router.api_route(
     "/{path:path}",
     methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -421,7 +418,7 @@ async def proxy(path: str, request: Request):
         if "model" in body and body["model"] != model_id:
             body["model"] = model_id
             mutated = True
-        if _normalize_pdf_file_parts(body):
+        if await asyncio.to_thread(pdf_service.normalize, body, get_recipes().get(upstream.slug)):
             mutated = True
         if path.strip("/") in ("chat/completions", "responses") and _apply_effort(body, get_recipes().get(upstream.slug)):
             mutated = True

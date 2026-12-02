@@ -11,6 +11,7 @@ default model up: the starred one, else the largest.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from typing import Any, AsyncIterator
@@ -21,7 +22,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from daemon.routers.openai_proxy import _apply_effort, _no_model_running, _usage_from, record_call, route
 from daemon.services.registry_service import get_recipes
-from daemon.services import proxy_service
+from daemon.services import pdf_service, proxy_service
 
 router = APIRouter(tags=["anthropic"])
 
@@ -161,6 +162,10 @@ def _anthropic_to_openai(body: dict, model: str) -> dict:
                         url = src.get("url", "")
                     user_parts.append({"type": "image_url", "image_url": {"url": url}})
                     user_has_image = True
+                elif t == "document":
+                    part = _document_part(blk)
+                    user_parts.append(part)
+                    user_has_image = user_has_image or part["type"] != "text"
             if user_parts:
                 messages.append({"role": "user", "content": _user_content(user_parts, user_has_image)})
 
@@ -218,8 +223,29 @@ def _anthropic_to_openai(body: dict, model: str) -> dict:
     return out
 
 
+def _document_part(blk: dict) -> dict:
+    """An Anthropic `document` block as an OpenAI chat part: a PDF becomes a
+    `file` part (pdf_service then shapes it for the model), text stays text."""
+    src = blk.get("source") or {}
+    title = blk.get("title") or ""
+    kind = src.get("type")
+    if kind == "base64" and src.get("media_type") == "application/pdf":
+        return {"type": "file", "file": {
+            "filename": title or "document.pdf",
+            "file_data": f"data:application/pdf;base64,{src.get('data', '')}",
+        }}
+    if kind == "text":
+        text = src.get("data") or ""
+    elif kind == "content":
+        text = _flatten_text(src.get("content"))
+    else:
+        text = f"(a document at {src.get('url') or 'an unknown place'}; the Hub does not fetch documents by URL)"
+    return {"type": "text", "text": f"[Document{': ' + title if title else ''}]\n{text}"}
+
+
 def _split_tool_result(content: Any) -> tuple[str, list[dict]]:
-    """Split Anthropic tool_result.content into OpenAI text and image parts."""
+    """Split Anthropic tool_result.content into OpenAI text and media parts
+    (images, PDFs)."""
     if content is None:
         return "", []
     if isinstance(content, str):
@@ -242,6 +268,13 @@ def _split_tool_result(content: Any) -> tuple[str, list[dict]]:
                 url = src.get("url", "")
             if url:
                 images.append({"type": "image_url", "image_url": {"url": url}})
+        elif t == "document":
+            # Claude Code's Read tool returns a PDF this way.
+            part = _document_part(blk)
+            if part["type"] == "text":
+                texts.append(part["text"])
+            else:
+                images.append(part)
     return "".join(texts), images
 
 
@@ -463,9 +496,11 @@ async def messages(request: Request):
     request.state.recipe = upstream.slug
 
     upstream_payload = _anthropic_to_openai(body, current)
+    recipe = get_recipes().get(upstream.slug)
+    await asyncio.to_thread(pdf_service.normalize, upstream_payload, recipe)
     # The effort, as the nearest level this model's template takes (or
     # dropped, for a model with none).
-    if not _apply_effort(upstream_payload, get_recipes().get(upstream.slug)):
+    if not _apply_effort(upstream_payload, recipe):
         upstream_payload.pop("reasoning_effort", None)
     url = f"{upstream.base}/chat/completions"
     headers = proxy_service.probe_headers()
