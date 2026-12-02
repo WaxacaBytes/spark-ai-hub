@@ -1,0 +1,64 @@
+name: "MiniMax-H3-Image"
+slug: vllmomni-minimax-h3-image
+version: "1.0.0"
+description: "Generate and edit images with MiniMax-H3-Image, the still-image model of the MiniMax-H3 family. It is a 33B diffusion transformer, distilled to 6 steps, that renders straight up to 16 megapixels, follows long instructions closely, and edits with up to nine reference pictures. Served by vLLM-Omni with online FP8; your coding agents reach it through the Hub's image tools (generate_image / edit_image). MiniMax-H3-Image Community License."
+author: "MiniMax"
+source: "community"
+website: "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image"
+upstream: "https://github.com/vllm-project/vllm-omni/blob/main/recipes/MiniMaxAI/MiniMax-H3-Image-H200.md"
+category: image-gen
+categories:
+  - image-gen
+tags:
+  - openai-images
+  - text-to-image
+  - image-edit
+  - multi-reference
+  - minimax
+  - vllm-omni
+  - fp8
+icon: "\U0001F5BC️"
+logo: "/logos/minimax.png"
+requirements:
+  min_memory_gb: 110
+  recommended_memory_gb: 121
+  disk_gb: 175
+  cuda_compute: "12.1"
+ui:
+  # No web page of its own: the Hub's MCP image tools call its API. Proxied so
+  # the Hub reaches it at /run/vllmomni-minimax-h3-image/ with no host port.
+  type: api-only
+  port: 30000
+  proxy: true
+  path: "/v1/models"
+  health_path: "/health"
+docker:
+  build: true
+  build_time_minutes: 60
+  gpu: true
+status: experimental
+release_date: "2026-11"
+engine: "vLLM-Omni"
+# MiniMax's card: a 33.1B dense single-stream DiT (the H3 architecture without
+# its audio layers) on the 33B Qwen3-VL text encoder of MiniMax-H3.
+params_b: 33
+arch: dense
+quantization: "FP8"
+prompt_guide: "minimax-h3-image"
+weights_gb: 135.3
+render_seconds: 18.0
+render_workload: "1344x768 (rendered on a 2048x2048-area canvas), 6 steps"
+load_seconds: 634
+requires_hf_token: false
+# The checkpoint is distilled to exactly 6 steps with no CFG; the server
+# returns HTTP 400 for any other step count or a guidance scale other than 1,
+# and rejects negative_prompt. So steps are pinned to 6 and no guidance is sent.
+image_defaults:
+  steps: 6
+  notes: "Distilled to exactly 6 steps without guidance: other step counts, a guidance scale or a negative prompt are refused. The model expects one long, detailed English paragraph describing the whole image (call get_prompt_guide); edits refer to the pictures as <Picture 1>, <Picture 2>... in the order given, up to nine. Sizes under 2048x2048 are rendered on a 2048x2048-area canvas and resized back."
+  source: "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image#request-parameters"
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "MiniMaxAI/MiniMax-H3-Image"
+  api_key: "<API_KEY>"
+  curl_example: "curl <HUB>/v1/images/generations -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"MiniMaxAI/MiniMax-H3-Image\", \"prompt\": \"A documentary photograph of a lighthouse keeper on a sea cliff at dawn, wind in his oilskin coat, soft pink light from the left, Kodak Portra 400\", \"size\": \"2048x2048\", \"seed\": 42}'"
