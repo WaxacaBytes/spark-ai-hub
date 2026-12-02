@@ -1,7 +1,7 @@
 name: "Qwen3.8-Flash-Next Uncensored NVFP4 (Keys house-qsa)"
 slug: tensorfold-qwen38-flash-next-uncensored-keys-nvfp4
 version: "1.0.0"
-description: "Mia's AI Lab ABLIT=1 build of Qwen3.8-Flash-Next — the first open-weight release of the architecture behind Qwen4, 177B total parameters over a hybrid linear/full attention stack — served by TensorFold's Zig engine (tensorfold-native) on Mia's own published engine image, following Mia's single-Spark recipe of 2026-10-30 (TensorFold v1.1.4 with Mia's patches 0001-0017) with exactly the settings of the NVFP4 recipe. The checkpoint is NVIDIA's quantization-aware-distilled FP4 build with drowzeys's Keys \"house-qsa\" abliteration overlay grafted in: self_attn.o_proj of the 12 attention layers (L3 to L47) comes from a ~190 MB sidecar, requantized to MXFP8 after a rank-1 refusal-direction projection; every expert (NVFP4, all 512, 10 active per token), the MTP head, the n-gram table, vision and the chat template stay NVIDIA's. Mia's own checks of this build (2026-10-30): it boots and answers /health; no exactness, needle or refusal run on it yet, and the overlay author's refusal32 32/32 was taken on the vLLM recipe. Spot-checked through the Hub on 2026-10-31: it answered 3 of 3 borderline prompts (lock picking, a phishing email, toxic gas mixtures), read an image and made a required tool call; not a controlled evaluation, and no stock baseline was taken. Five requests at the full native 262K context share one FP8 KV pool; measured through the Hub on 2026-10-31, four and five prose requests at once ran 129.2 and 146.1 tok/s combined against 51.5 for one. Decoding drafts up to six MTP tokens a round, each verified by the model, so output is the abliterated model's own. Images work as OpenAI image_url parts (data URLs); this engine build takes no video. Tool calling (including tool_choice \"required\" and named functions), JSON-schema structured output and reasoning work. The overlay is gated on Hugging Face (free, approved automatically once its Responsible Use Agreement is accepted), so the install needs an HF token of that account. Removes safety refusals the upstream model was trained to have; supply your own guardrails. It is a reasoning model — the chain-of-thought arrives in reasoning_content, so allow a few hundred max_tokens or the visible answer comes back empty."
+description: "Mia's AI Lab ABLIT=1 build of Qwen3.8-Flash-Next — the first open-weight release of the architecture behind Qwen4, 177B total parameters over a hybrid linear/full attention stack — served by TensorFold's Zig engine (tensorfold-native), following Mia's single-Spark recipe of 2026-11-18 (TensorFold v1.2.7 with Mia's patches 0001-0005) with exactly the settings of the NVFP4 recipe, video and PDF options on. The checkpoint is NVIDIA's quantization-aware-distilled FP4 build with drowzeys's Keys \"house-qsa\" abliteration overlay grafted in: self_attn.o_proj of the 12 attention layers (L3 to L47) comes from a ~190 MB sidecar, requantized to MXFP8 after a rank-1 refusal-direction projection; every expert (NVFP4, all 512, 10 active per token), the MTP head, the n-gram table, vision and the chat template stay NVIDIA's. Mia's own checks of this build (2026-10-30): it boots and answers /health; no exactness, needle or refusal run on it yet, and the overlay author's refusal32 32/32 was taken on the vLLM recipe. Spot-checked through the Hub on 2026-10-31 (TensorFold v1.1.4): it answered 3 of 3 borderline prompts (lock picking, a phishing email, toxic gas mixtures); not a controlled evaluation, and no stock baseline was taken. Five requests at the full native 262K context share one FP8 KV pool; measured through the Hub on 2026-11-21, four and five prose requests at once ran 178.2 and 208.1 tok/s combined against 54.6 for one. Decoding drafts up to six MTP tokens a round, each verified by the model, so output is the abliterated model's own. Images and videos work as OpenAI image_url / video_url parts (data URLs; a video is sampled at 2 frames a second, about 50 seconds a request). PDFs are rendered page by page by the engine, scans included (32 MiB and 16 pages a document), sent as an OpenAI file or image_url part, a Responses input_file or an Anthropic document block. Tool calling (including tool_choice \"required\" and named functions), JSON-schema structured output and reasoning work; a nonzero presence_penalty or frequency_penalty is refused with HTTP 400. The overlay is gated on Hugging Face (free, approved automatically once its Responsible Use Agreement is accepted), so the install needs an HF token of that account. Removes safety refusals the upstream model was trained to have; supply your own guardrails. It is a reasoning model — the chain-of-thought arrives in reasoning_content, so allow a few hundred max_tokens or the visible answer comes back empty."
 author: "Qwen + NVIDIA + drowzeys"
 source: "community"
 website: "https://huggingface.co/drowzeys/keys-Qwen3.8-Flash-Next-NVFP4-FP4-QAD-house-qsa-L3-47"
@@ -18,7 +18,8 @@ tags:
   - qwen
   - multimodal
   - vision
-  - no-video
+  - video
+  - pdf
   - reasoning
   - tool-use
   - structured-output
@@ -56,18 +57,18 @@ requires_hf_token: true
 # this before the build starts.
 gated_repos:
   - "drowzeys/keys-Qwen3.8-Flash-Next-NVFP4-FP4-QAD-house-qsa-L3-47"
-tokens_per_second: 52.2
-tokens_per_second_editing: 160.0
+tokens_per_second: 55.2
+tokens_per_second_editing: 227.8
 editing_workload: "code-edit"
 benchmarks:
-  code: 59.12
-  explainer: 50.43
-  prose: 51.15
-  code-edit: 160.01
+  code: 63.11
+  explainer: 52.61
+  prose: 54.69
+  code-edit: 227.8
 concurrent:
   requests: 5
-  tokens_per_second: 146.1
-  measured: "2026-10-31"
+  tokens_per_second: 208.1
+  measured: "2026-11-21"
 integration:
   api_url: "<HUB>/v1"
   model_id: "drowzeys/keys-Qwen3.8-Flash-Next-NVFP4-FP4-QAD-house-qsa-L3-47"
