@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -37,9 +36,18 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-qwen-image-21
-  file: "/lora/qwen2.1-detail-fix-2.0.safetensors"
+  file: "e-n-v-y/Qwen-Image-2.1-Fix-v2.0/qwen2.1-detail-fix-2.0.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "qwen-image"
   strength: 1.0
 # The card names no settings: strength 1.0, the base model's steps.
 image_defaults:
   notes: "Detail fix: write the prompt as usual (no trigger word); it applies to every picture made with it. Tested 2026-10-19 on a close-up photo prompt (fisherman's hands mending a net): crisper texture and contrast in skin, wool and net than the base model at the same seed; a subtle change, not a different picture."
   source: "https://huggingface.co/e-n-v-y/Qwen-Image-2.1-Fix-v2.0"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: e-n-v-y/Qwen-Image-2.1-Fix-v2.0
+    revision: "045f682888e1f32977d1d7358e5022228fbac4f8"
+    files:
+      - "qwen2.1-detail-fix-2.0.safetensors"

@@ -20,7 +20,7 @@ function formatMonth(date) {
 const HIGHLIGHTS = {
   release: { label: 'Released', value: (r) => formatMonth(r.release_date) },
   params: { label: 'Params', value: (r) => (r.params_b != null ? formatParams(r) : null) },
-  size: { label: 'On disk', value: (r) => (r.weights_gb != null ? `${r.weights_gb} GB` : null) },
+  size: { label: 'Size', value: (r) => (r.weights_gb != null ? `${r.weights_gb} GB` : null) },
   speed: { label: 'Speed', value: (r) => speedLabel(r) },
 }
 
@@ -35,7 +35,7 @@ export default function PosterCard({ recipe, highlight = null }) {
   const updating = useStore((s) => s.updating)
   const installRecipe = useStore((s) => s.installRecipe)
   const requestLaunch = useStore((s) => s.requestLaunch)
-  const [artFailed, setArtFailed] = useState(false)
+  const [artFailed, setArtFailed] = useState(!posterFor(recipe))
   const [logoFailed, setLogoFailed] = useState(false)
 
   const logoUrl = useThemedLogo(recipe.logo)
@@ -79,7 +79,8 @@ export default function PosterCard({ recipe, highlight = null }) {
       className="poster-card group relative block w-[calc(50%-6px)] shrink-0 no-underline text-inherit sm:w-[196px]"
       title={recipe.name}
     >
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-surface-high ring-1 ring-glass-border">
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-surface-high ring-1 ring-glass-border"
+        style={artFailed ? { background: 'linear-gradient(160deg, #2b2b45, #0d0d17)' } : undefined}>
         {!artFailed && (
           <img
             src={posterFor(recipe)}
@@ -95,7 +96,8 @@ export default function PosterCard({ recipe, highlight = null }) {
 
         {/* Vendor logo, always legible against the art. */}
         {logoUrl && !logoFailed && (
-          <span className="absolute left-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-lg bg-black/45 p-1.5 ring-1 ring-white/15 backdrop-blur-md">
+          <span className={artFailed ? 'absolute inset-x-0 top-[18%] mx-auto flex h-24 w-24 items-center justify-center'
+            : 'absolute left-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-lg bg-black/45 p-1.5 ring-1 ring-white/15 backdrop-blur-md'}>
             <img
               src={logoUrl}
               alt=""
@@ -189,14 +191,14 @@ export default function PosterCard({ recipe, highlight = null }) {
               ) : !recipe.installed && !recipe.starting && !isBusy ? (
                 <button
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); installRecipe(recipe.slug) }}
-                  className="btn-primary w-full py-1.5 text-[11px] font-bold"
+                  className="btn btn-sm btn-primary w-full"
                 >
                   Install
                 </button>
               ) : recipe.installed && !recipe.running && !recipe.starting && !isBusy ? (
                 <button
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); requestLaunch(recipe.slug) }}
-                  className="btn-primary w-full py-1.5 text-[11px] font-bold"
+                  className="btn btn-sm btn-primary w-full"
                 >
                   Launch
                 </button>

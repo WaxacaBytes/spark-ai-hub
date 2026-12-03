@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
+import { Modal } from './Page'
 
 export default function HfTokenModal() {
   const request = useStore((s) => s.hfTokenRequest)
@@ -35,42 +36,30 @@ export default function HfTokenModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-surface-high rounded-2xl p-6 w-full max-w-md shadow-2xl border border-outline-dim">
-        <h3 className="text-lg font-bold text-text font-display m-0">HuggingFace Token Required</h3>
-        <p className="text-sm text-text-dim mt-2 mb-4 leading-relaxed">
-          {recipe?.name || request.slug} uses gated assets on HuggingFace. Paste your access token below to {verb} it.
-          You can create one at{' '}
-          <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer" className="text-primary hover:underline">
-            huggingface.co/settings/tokens
-          </a>.
-        </p>
-        <input
-          type="password"
-          placeholder="hf_..."
-          value={token}
-          onChange={(e) => setToken(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && submit()}
-          className="w-full px-4 py-2.5 rounded-xl bg-surface-low text-text border border-outline-dim text-sm font-mono focus:outline-none focus:border-primary"
-          autoFocus
-        />
-        {error && <p className="text-xs text-error mt-2 m-0">{error}</p>}
-        <div className="flex justify-end gap-3 mt-4">
-          <button
-            onClick={cancelHfToken}
-            className="px-4 py-2 bg-transparent text-text-muted border border-outline-dim rounded-xl text-sm font-semibold cursor-pointer hover:text-text transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={submit}
-            disabled={!token.trim() || saving}
-            className="px-5 py-2 bg-primary text-white border-none rounded-xl text-sm font-bold cursor-pointer disabled:opacity-40 disabled:cursor-default"
-          >
-            {saving ? 'Saving...' : `Save & ${verb.charAt(0).toUpperCase() + verb.slice(1)}`}
-          </button>
-        </div>
-      </div>
-    </div>
+    <Modal
+      title="Hugging Face token needed"
+      about={<>The files of {recipe?.name || request.slug} need a Hugging Face account. Paste an access token to {verb} it.</>}
+      onClose={cancelHfToken}
+      actions={<>
+        <button type="button" onClick={cancelHfToken} className="btn btn-quiet">Cancel</button>
+        <button type="button" onClick={submit} disabled={!token.trim() || saving} className="btn btn-primary">
+          {saving ? 'Saving…' : `Save and ${verb}`}
+        </button>
+      </>}
+    >
+      <input
+        type="password"
+        placeholder="hf_…"
+        aria-label="Hugging Face token"
+        value={token}
+        onChange={(e) => setToken(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && submit()}
+        className="w-full rounded-xl border border-outline-dim bg-surface-high px-4 py-2.5 font-mono text-sm text-text focus:border-primary focus:outline-none"
+        autoFocus
+      />
+      <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer"
+        className="mt-2 inline-block text-sm text-primary no-underline hover:underline">Get a token ↗</a>
+      {error && <p className="m-0 mt-2 text-sm text-error">{error}</p>}
+    </Modal>
   )
 }

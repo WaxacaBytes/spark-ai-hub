@@ -32,7 +32,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   gpu: true
 status: community-verified
 engine: "vLLM"
@@ -42,8 +42,10 @@ params_b: 27
 arch: dense
 quantization: "NVFP4"
 speculative_method: "mtp"
-artificial_analysis_index: 29
+artificial_analysis_index: null
 weights_gb: 21.9
+weights:
+  - repo: nvidia/Qwen3.6-27B-NVFP4
 release_date: "2026-06-30"
 requires_hf_token: true
 integration:

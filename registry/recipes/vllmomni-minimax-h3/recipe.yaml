@@ -34,7 +34,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 90
   gpu: true
 status: experimental
@@ -48,6 +48,9 @@ quantization: "FP8"
 variant: "FL2VA"
 prompt_guide: "minimax-h3"
 weights_gb: 144.1
+weights:
+  - repo: MiniMaxAI/MiniMax-H3
+    files: ["FL2VA/*", "LICENSE"]
 render_seconds: 1284.9
 render_workload: "5 s 16:9 clip from a first frame, 960x576, 50 steps (server default)"
 load_seconds: 632
@@ -80,15 +83,15 @@ video_defaults:
 arena:
   - board: AA-Video-T2V v2.1
     task: text-to-video
-    elo: 1159
+    elo: 1164
     entry: MiniMax H3 (768p)
-    votes: 5962
-    read: '2026-10-15'
+    votes: 9561
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/video/leaderboard/text-to-video
-  - board: AA-Video-I2V v1.1
+  - board: AA-Video-I2V v2.1
     task: image-to-video
-    elo: 1141
+    elo: 1135
     entry: MiniMax H3 (768p)
-    votes: 4009
-    read: '2026-10-15'
+    votes: 7551
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/video/leaderboard/image-to-video

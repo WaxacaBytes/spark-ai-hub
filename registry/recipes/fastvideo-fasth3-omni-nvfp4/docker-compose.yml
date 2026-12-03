@@ -41,20 +41,17 @@ services:
         # No GPU at build time: the kernel arch and the torch backend are named.
         RUN cd /opt/FastVideo && UV_TORCH_BACKEND=cu130 TORCH_CUDA_ARCH_LIST=12.1a CMAKE_BUILD_PARALLEL_LEVEL=8 \
             uv pip install -e .
-        # Model weights are part of the app artifact: they are baked into this
-        # image, so `docker rmi` reclaims every byte this recipe added. Fetched
-        # in this stage rather than a separate one and copied over, so the
-        # build never holds two copies of 67 GB on disk. The repo is complete
-        # (text encoder, VAEs, NVFP4 decoders); its transformer/ folder repeats
-        # transformer_ref/ for other loaders and is skipped (38 GB).
-        RUN HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60 python -c "from huggingface_hub import snapshot_download; snapshot_download('FastVideo/FastH3-Omni-NVFP4-QAD', revision='f01e6a23ac6066aa9eb622cf94b6259442e70ec2', local_dir='/models/fasth3-omni', ignore_patterns=['transformer/*', 'assets/*', '*.mp4', '*.gif'], max_workers=8)" \
-         && rm -rf /models/fasth3-omni/.cache
     image: spark-ai-hub/fastvideo-fasth3-omni-nvfp4:fa2d1324
     container_name: spark-ai-hub-fastvideo-fasth3-omni-nvfp4
     # No published port: the Hub reaches this container by name through its
     # front door at /run/fastvideo-fasth3-omni-nvfp4/.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/fastvideo-fasth3-omni-nvfp4/FastVideo/FastH3-Omni-NVFP4-QAD:/models/fasth3-omni:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}

@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -38,7 +37,7 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-moss-image-base
-  file: "/lora/moss-image-pixelart-16x16.safetensors"
+  file: "Angais/MOSS-Image-PixelArt-16x16/moss-image-pixelart-16x16.safetensors"
   strength: 1.0
   alpha: 32
 # The card's settings.
@@ -47,3 +46,10 @@ image_defaults:
   guidance_scale: 3.0
   notes: "Pixel-art icons: 512x512 (aspect_ratio 1:1), 50 steps, CFG 3, and the card's prompt: pixel art 16x16 game icon, <the item>, dark outline, plain magenta background. Cut the magenta (#FF00FF) out for a transparent sprite. Objects it never saw come out as well as trained ones, per its card."
   source: "https://huggingface.co/Angais/MOSS-Image-PixelArt-16x16"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Angais/MOSS-Image-PixelArt-16x16
+    revision: "c3062e0999f33c59d985457dd290ffb00c0e28b7"
+    files:
+      - "moss-image-pixelart-16x16.safetensors"

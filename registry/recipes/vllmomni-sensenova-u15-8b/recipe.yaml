@@ -33,7 +33,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 25
   gpu: true
 status: experimental
@@ -42,6 +42,9 @@ engine: "vLLM-Omni"
 params_b: 8
 quantization: "BF16"
 weights_gb: 35.1
+weights:
+  - repo: sensenova/SenseNova-U1.5-8B-MoT
+    ignore: ["*.gif", "*.jpg", "*.mp4", "*.png", "*.webp", "assets/*", "docs/*", "examples/*"]
 render_seconds: 31.0
 render_workload: "1024x1024, 50 steps"
 load_seconds: 254

@@ -51,6 +51,14 @@ quantization: "INT8"
 variant: "Ref2VA"
 prompt_guide: "minimax-h3-ref2va"
 weights_gb: 44.4
+weights:
+  - repo: MiniMaxAI/MiniMax-H3
+    files: ["LICENSE", "Ref2VA/*", "model_index.json", "modular_model_index.json"]
+    ignore: ["Ref2VA/*.index.json", "Ref2VA/text_encoder/*.safetensors", "Ref2VA/transformer/*.safetensors"]
+  - repo: Comfy-Org/MiniMax-H3
+    files: ["text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"]
+  - repo: PulpCut/MiniMax-H3-Ref2VA-Turbo-INT8-ConvRot
+    files: ["minimax_h3_ref2va_pruned_turbo_int8_convrot.safetensors"]
 render_seconds: 839.6
 render_workload: "5.2 s 16:9 clip from one reference picture, 1344x768, 9 steps"
 load_seconds: 409

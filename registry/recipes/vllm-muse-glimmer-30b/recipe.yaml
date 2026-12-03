@@ -30,7 +30,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 5
   gpu: true
 status: community-verified
@@ -41,8 +41,10 @@ params_b: 29.6
 arch: dense
 quantization: "BF16"
 speculative_method: ""
-artificial_analysis_index: 24
+artificial_analysis_index: 6
 weights_gb: 59.6
+weights:
+  - repo: meta-models/Muse-Glimmer-30B
 context_length: 131072
 release_date: "2026-08-11"
 requires_hf_token: false

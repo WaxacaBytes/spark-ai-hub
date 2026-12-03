@@ -31,7 +31,7 @@ ui:
   proxy: true
   path: "/"
 docker:
-  build: true
+  build: false
   build_time_minutes: 8
   gpu: true
 status: community-verified
@@ -53,3 +53,5 @@ cover:
   grade: false
   credit: "Qwen-Image 2512 showcase, Alibaba"
   source: "https://huggingface.co/Qwen/Qwen-Image-2512"
+weights:
+  - repo: Qwen/Qwen-Image-2512

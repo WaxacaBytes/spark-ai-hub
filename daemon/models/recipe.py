@@ -147,7 +147,8 @@ class RecipeVideoDefaults(BaseModel):
     flow_shift: float | None = None
     # Model-specific request options, sent as the server's extra_params JSON.
     # A "duration" key there takes the requested length instead of `seconds`
-    # (MiniMax-H3 reads its clip length from extra_params.duration).
+    # (MiniMax-H3 reads its clip length from extra_params.duration), and a
+    # "num_frames" key the frame count (Lance).
     extra_params: dict | None = None
     # Also send the chosen aspect_ratio ("16:9"/"9:16") as its own field, for
     # servers that require it alongside width/height (MiniMax-H3 t2va).
@@ -174,9 +175,9 @@ class RecipeAudioDefaults(BaseModel):
 
 class RecipeLora(BaseModel):
     """A LoRA: an add-on that teaches a model one trick (swap a character, orbit
-    a subject) without being a model itself. Its recipe builds an image that
-    holds only the adapter file, so it installs and uninstalls on its own;
-    nothing of it runs. When a render asks for it, the Hub copies the file into
+    a subject) without being a model itself. Its file comes from the Repos
+    store (or, for an older recipe, an image holding only the adapter), so it
+    installs and uninstalls on its own; nothing of it runs. When a render asks for it, the Hub copies the file into
     a running base model and switches the adapter on there (lora_service).
 
     An adapter only fits the exact weights it was trained on -- an H3 Ref2VA
@@ -184,7 +185,14 @@ class RecipeLora(BaseModel):
     recipe it loads into, the one it was measured on first.
     """
     bases: list[str]
-    file: str                    # the adapter inside this recipe's image
+    # The adapter: inside this recipe's image, or -- for a LoRA that loads
+    # from the Repos store (no docker-compose.yml, `weights:` naming its repo)
+    # -- "org/name/path" in that repo.
+    file: str
+    # Store LoRAs only: the base family the Hub rewrites the publisher's file
+    # for at install (lora_keys.convert: qwen-image, moss-image, minimax-h3,
+    # or "" for names and alpha only). Unset: the file is used as published.
+    convert: str | None = None
     strength: float = 1.0
     # Training alpha, for adapters whose file does not record it (ai-toolkit
     # omits it); alpha equal to the rank means strength 1.0 is the trained scale.
@@ -194,7 +202,8 @@ class RecipeLora(BaseModel):
     # "slow-motion").
     pipeline: str | None = None
     # A second file the pipeline needs beside the adapter (Lightricks' HDR
-    # IC-LoRA ships its own precomputed text embedding).
+    # IC-LoRA ships its own precomputed text embedding); for a store LoRA,
+    # "org/name/path" like `file`.
     text_embeddings: str | None = None
     # A link LoRA's file on the Hub host (link_lora_service), copied into the
     # base from there instead of out of a LoRA recipe's image.
@@ -206,6 +215,15 @@ class RecipeWeights(BaseModel):
 
     repo: str            # "nvidia/Qwen3.8-Flash-Next-FP4-Local"; its org is the publisher
     revision: str = ""   # the commit the build pins; "" when it takes main
+    # Only these files (fnmatch patterns, as snapshot_download's
+    # allow_patterns) / not these; empty means the whole repo.
+    files: list[str] = []
+    ignore: list[str] = []
+    # Another repo of this recipe ("org/name") whose folder these files are
+    # laid over in the app's view, replacing same-named ones there: a stock
+    # model's MTP head put into a fine-tune that dropped it, or configs taken
+    # from the publisher's base repo.
+    into: str = ""
 
 
 class RecipeConcurrent(BaseModel):
@@ -369,7 +387,7 @@ class Recipe(BaseModel):
     # detail page so a range can be checked rather than taken on faith.
     benchmarks: dict[str, float] = {}
     concurrent: RecipeConcurrent | None = None
-    # Why this build is kept beside its siblings, for a reason the Agents page
+    # Why this build is kept beside its siblings, for a reason the Models page
     # cannot compute from the fields here (quality, mostly): one short fact,
     # never a superlative. Speed, size, throughput at once and capabilities
     # are compared live among the builds of one model instead.

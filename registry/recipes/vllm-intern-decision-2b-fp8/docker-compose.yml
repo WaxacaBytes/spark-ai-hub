@@ -21,16 +21,9 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        ENV HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('internlm/Intern-Decision-2B', revision='8797836c65fc91a2435b1fb6850b5f0aabd75cc3', local_dir='/models/intern-decision-2b', ignore_patterns=['.gitattributes'], max_workers=8)"
         FROM vllm/vllm-openai:v0.31.0
         # PyAV decodes the uploaded videos into frames; the image has no decoder.
         RUN pip install --no-cache-dir --timeout 300 --retries 10 av==19.0.1
-        COPY --from=weights /models /models
         WORKDIR /app
         COPY server.py .
         ENTRYPOINT ["python3", "server.py"]
@@ -40,6 +33,11 @@ services:
     # front door at /run/vllm-intern-decision-2b-fp8/.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/vllm-intern-decision-2b-fp8/internlm/Intern-Decision-2B:/models/intern-decision-2b:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}

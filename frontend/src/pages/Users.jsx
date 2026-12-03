@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../auth'
 import { Avatar, Card, Field, Stat, fmt } from './Account'
 import { size } from '../lib/size'
+import { Modal, Page, PageHead } from '../components/Page'
 
 /* Admin-only: who has access to this Hub, and what they have been using.
  *
@@ -33,21 +34,9 @@ export default function Users() {
   const rest = data.users.filter((u) => u.status !== 'pending')
 
   return (
-    <div className="px-6 py-6 pb-12 max-w-4xl mx-auto animate-fadeIn flex flex-col gap-4">
-      <div className="flex items-end justify-between gap-3 flex-wrap mb-1">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight font-display m-0">Users</h1>
-          <p className="text-sm text-text-dim m-0 mt-1">
-            Approve access and see how the Spark is being used.
-          </p>
-        </div>
-        <button
-          onClick={() => setCreating(true)}
-          className="px-3.5 py-2 rounded-xl bg-primary text-primary-on border-none text-xs font-bold cursor-pointer hover:opacity-90 transition-opacity"
-        >
-          Add user
-        </button>
-      </div>
+    <Page narrow className="!space-y-4">
+      <PageHead title="Users" about="Let people in, and see how much of the Spark each one uses."
+        action={<button type="button" onClick={() => setCreating(true)} className="btn btn-primary">Add user</button>} />
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <Stat label="Users" value={fmt(data.totals.users)} />
@@ -70,7 +59,7 @@ export default function Users() {
         </Card>
       )}
 
-      <Card title="Accounts" subtitle="Sorted by how much of the Spark each account has used.">
+      <Card title="Accounts" subtitle="Whoever uses the Spark most comes first.">
         <div className="flex flex-col gap-2">
           {rest.map((u) => (
             <UserRow key={u.id} user={u} me={me} onChanged={load} />
@@ -84,7 +73,7 @@ export default function Users() {
       {creating && (
         <CreateUserModal onClose={() => setCreating(false)} onCreated={() => { setCreating(false); load() }} />
       )}
-    </div>
+    </Page>
   )
 }
 
@@ -152,37 +141,37 @@ function UserRow({ user, me, onChanged }) {
           )}
         </div>
 
-        <div className="hidden sm:flex items-center gap-4 text-right">
+        <div className="hidden shrink-0 grid-cols-[64px_56px_56px_60px] gap-x-3 text-right sm:grid">
           <Metric label="requests" value={fmt(user.usage.requests)} />
           <Metric label="tokens" value={fmt(user.usage.total_tokens)} />
-          <Metric label="30d" value={fmt(user.usage.tokens_30d)} />
+          <Metric label="30 days" value={fmt(user.usage.tokens_30d)} />
           <Metric label="files" value={user.storage.files ? size(user.storage.bytes) : '0'} />
         </div>
 
-        <span className={`text-[10px] font-bold font-label uppercase tracking-wide px-2 py-1 rounded-md ${STATUS_STYLE[user.status]}`}>
-          {user.status}
-        </span>
-        {user.role === 'admin' && (
-          <span className="text-[10px] font-bold font-label uppercase tracking-wide px-2 py-1 rounded-md bg-surface-highest text-text-muted">
-            admin
+        {/* One mark per account, in a column of its own: an admin, or where
+            the account stands. */}
+        <span className="shrink-0 text-center sm:w-[72px]">
+          <span className={`rounded-md px-2 py-1 font-label text-[10px] font-bold uppercase tracking-wide ${
+            user.role === 'admin' && user.status === 'active' ? 'bg-secondary/15 text-secondary' : STATUS_STYLE[user.status]}`}>
+            {user.role === 'admin' && user.status === 'active' ? 'admin' : user.status}
           </span>
-        )}
+        </span>
 
         {user.status === 'pending' ? (
           <div className="flex gap-2">
-            <button disabled={busy} onClick={() => patch({ status: 'active' })} className={btnApprove}>
+            <button disabled={busy} onClick={() => patch({ status: 'active' })} className="btn btn-sm btn-primary">
               Approve
             </button>
             <button
               disabled={busy}
               onClick={() => patch({ status: 'rejected' }, `Reject ${user.email}? They will not be able to sign in.`)}
-              className={btnReject}
+              className="btn btn-sm btn-danger"
             >
               Reject
             </button>
           </div>
         ) : (
-          <button onClick={() => setOpen(!open)} className={btnQuiet}>
+          <button onClick={() => setOpen(!open)} className="btn btn-sm btn-quiet">
             {open ? 'Close' : 'Manage'}
           </button>
         )}
@@ -207,12 +196,12 @@ function UserRow({ user, me, onChanged }) {
               <button
                 disabled={busy}
                 onClick={() => patch({ status: 'rejected' }, `Revoke access for ${user.email}? They are signed out immediately and their API key stops working.`)}
-                className={btnReject}
+                className="btn btn-sm btn-danger"
               >
                 Revoke access
               </button>
             ) : (
-              <button disabled={busy} onClick={() => patch({ status: 'active' })} className={btnApprove}>
+              <button disabled={busy} onClick={() => patch({ status: 'active' })} className="btn btn-sm btn-primary">
                 Restore access
               </button>
             )}
@@ -224,13 +213,13 @@ function UserRow({ user, me, onChanged }) {
                   ? `Remove administrator rights from ${user.email}?`
                   : `Make ${user.email} an administrator? They will be able to approve and remove users, including you.`
               )}
-              className={btnQuiet}
+              className="btn btn-sm btn-quiet"
             >
               {user.role === 'admin' ? 'Remove admin' : 'Make admin'}
             </button>
             <ResetPassword userId={user.id} email={user.email} />
             {!isSelf && (
-              <button disabled={busy} onClick={remove} className={btnReject}>Delete</button>
+              <button disabled={busy} onClick={remove} className="btn btn-sm btn-danger">Delete</button>
             )}
           </div>
         </div>
@@ -245,7 +234,7 @@ function ResetPassword({ userId, email }) {
   const [msg, setMsg] = useState(null)
 
   if (!open) {
-    return <button onClick={() => setOpen(true)} className={btnQuiet}>Set password</button>
+    return <button onClick={() => setOpen(true)} className="btn btn-sm btn-quiet">Set password</button>
   }
 
   const save = async () => {
@@ -270,8 +259,8 @@ function ResetPassword({ userId, email }) {
         placeholder="New password" autoComplete="off"
         className="px-3 py-1.5 bg-surface-high rounded-lg text-text text-xs outline-none border border-outline-dim focus:border-primary/40 w-40"
       />
-      <button onClick={save} disabled={value.length < 8} className={btnApprove}>Set</button>
-      <button onClick={() => { setOpen(false); setMsg(null) }} className={btnQuiet}>Cancel</button>
+      <button onClick={save} disabled={value.length < 8} className="btn btn-sm btn-primary">Set</button>
+      <button onClick={() => { setOpen(false); setMsg(null) }} className="btn btn-sm btn-quiet">Cancel</button>
       {msg && <span className="text-[11px] text-error">{msg}</span>}
     </span>
   )
@@ -305,55 +294,42 @@ function CreateUserModal({ onClose, onCreated }) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center px-6"
-      onClick={onClose}
+    <Modal
+      title="Add a user"
+      about="They can sign in right away. Send them the email and password you set here."
+      onClose={onClose}
+      actions={<>
+        <button type="button" onClick={onClose} className="btn btn-quiet">Cancel</button>
+        <button type="submit" form="add-user" disabled={busy} className="btn btn-primary">
+          {busy ? 'Adding…' : 'Add user'}
+        </button>
+      </>}
     >
-      <div className="w-full max-w-sm bg-surface rounded-2xl p-6" onClick={(e) => e.stopPropagation()}>
-        <h3 className="font-semibold text-sm font-display m-0 mb-1">Add a user</h3>
-        <p className="text-[11px] text-text-dim m-0 mb-4 leading-relaxed">
-          The account is active right away — no approval step. Send them the email and
-          password you set here; they can change both from their Account page.
-        </p>
-        <form onSubmit={submit} className="flex flex-col gap-3">
-          <Field label="Name" value={name} onChange={setName} placeholder="Optional" />
-          <Field label="Email" type="email" value={email} onChange={setEmail} required />
-          <Field label="Password" type="text" value={password} onChange={setPassword}
-                 hint="At least 8 characters." autoComplete="off" required />
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold font-label text-text-dim uppercase tracking-wide">Role</span>
-            <select
-              value={role} onChange={(e) => setRole(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-surface-high rounded-xl text-text text-sm outline-none border border-outline-dim focus:border-primary/40 transition-all"
-            >
-              <option value="user">User — full access to apps and models</option>
-              <option value="admin">Admin — can also manage users</option>
-            </select>
-          </label>
-          {error && (
-            <div className="text-xs text-error bg-error-surface rounded-xl px-3 py-2.5">{error}</div>
-          )}
-          <div className="flex gap-2 mt-1">
-            <button type="submit" disabled={busy}
-                    className="flex-1 py-2.5 rounded-xl bg-primary text-primary-on border-none text-sm font-bold cursor-pointer hover:opacity-90 disabled:opacity-50 transition-opacity">
-              {busy ? 'Creating…' : 'Create user'}
-            </button>
-            <button type="button" onClick={onClose}
-                    className="px-4 py-2.5 rounded-xl bg-surface-high text-text border border-outline-dim text-sm font-semibold cursor-pointer hover:bg-surface-highest transition-colors">
-              Cancel
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      <form id="add-user" onSubmit={submit} className="flex flex-col gap-3">
+        <Field label="Name" value={name} onChange={setName} placeholder="Optional" />
+        <Field label="Email" type="email" value={email} onChange={setEmail} required />
+        <Field label="Password" type="text" value={password} onChange={setPassword}
+               hint="At least 8 characters." autoComplete="off" required />
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-semibold font-label text-text-dim uppercase tracking-wide">Role</span>
+          <select
+            value={role} onChange={(e) => setRole(e.target.value)}
+            className="w-full px-3.5 py-2.5 bg-surface-high rounded-xl text-text text-sm outline-none border border-outline-dim focus:border-primary/40 transition-all"
+          >
+            <option value="user">User: all apps and models</option>
+            <option value="admin">Admin: also users and settings</option>
+          </select>
+        </label>
+        {error && (
+          <div className="text-xs text-error bg-error-surface rounded-xl px-3 py-2.5">{error}</div>
+        )}
+      </form>
+    </Modal>
   )
 }
 
 /* ── bits ────────────────────────────────────────────────────────────────── */
 
-const btnApprove = 'px-3 py-1.5 rounded-lg bg-primary text-primary-on border-none text-xs font-bold cursor-pointer hover:opacity-90 disabled:opacity-50 transition-opacity whitespace-nowrap'
-const btnReject = 'px-3 py-1.5 rounded-lg bg-error-surface text-error border border-error/30 text-xs font-semibold cursor-pointer hover:bg-error/15 disabled:opacity-50 transition-colors whitespace-nowrap'
-const btnQuiet = 'px-3 py-1.5 rounded-lg bg-surface-high text-text border border-outline-dim text-xs font-semibold cursor-pointer hover:bg-surface-highest transition-colors whitespace-nowrap'
 
 function Metric({ label, value }) {
   return (

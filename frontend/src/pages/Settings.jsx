@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Card } from './Account'
+import { Page, PageHead, SectionHead } from '../components/Page'
+import RepoSources from '../components/RepoSources'
 
 export default function Settings() {
   const [hasKey, setHasKey] = useState(null)
@@ -40,48 +41,31 @@ export default function Settings() {
   }
 
   return (
-    <div className="px-6 py-6 pb-12 max-w-4xl mx-auto animate-fadeIn flex flex-col gap-4">
-      <div className="mb-1">
-        <h1 className="text-2xl font-bold tracking-tight font-display m-0">Hub settings</h1>
-        <p className="text-sm text-text-dim m-0 mt-1">Settings shared across this Spark AI Hub. Only admins can change them.</p>
-      </div>
+    <Page narrow>
+      <PageHead title="Settings" about="For everyone on this Hub. Only admins see this page." />
 
-      <Card title="Civitai API key" subtitle="Used when anyone on this Hub links a LoRA from Civitai that requires sign-in. This key belongs to the Hub, not to a user's files.">
-        <form onSubmit={save} className="flex flex-col gap-3 max-w-lg">
-          <div className="text-sm text-text-muted">
-            Status: <span className={hasKey ? 'text-primary' : 'text-text-dim'}>
-              {hasKey === null ? (error ? 'Unavailable' : 'Checking…') : hasKey ? 'Saved' : 'Not set'}
-            </span>
-          </div>
-          <a
-            href="https://civitai.com/user/account"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm text-primary hover:underline self-start"
-          >
-            Get a key from Civitai account settings ↗
-          </a>
-          <p className="text-xs text-text-dim m-0">Sign in to Civitai and open the API Keys section.</p>
-          <label htmlFor="civitai-key" className="text-sm font-medium text-text">Civitai API key</label>
-          <div className="flex flex-wrap gap-2">
-            <input
-              id="civitai-key"
-              type="password"
-              autoComplete="off"
-              value={key}
-              onChange={(event) => setKey(event.target.value)}
-              placeholder={hasKey ? 'Enter a replacement key' : 'Paste the key'}
-              className="min-w-0 flex-1 rounded-lg border border-outline bg-surface px-3 py-2 text-sm text-text"
-            />
-            <button type="submit" disabled={!key.trim() || saving}
-              className="px-4 py-2 rounded-lg bg-primary text-primary-on text-sm font-semibold border-none cursor-pointer disabled:opacity-50">
-              {saving ? 'Saving…' : 'Save key'}
-            </button>
-          </div>
-          <p className="text-xs text-text-dim m-0">The saved key is never displayed again. Enter a new key to replace it.</p>
-          {error && <p role="alert" className="text-sm text-error m-0">{error}</p>}
+      <RepoSources />
+
+      <section className="flex flex-col gap-3">
+        <SectionHead title="Civitai key" note={hasKey === null ? null : hasKey ? 'Saved' : 'Not set'} />
+        <p className="m-0 text-sm text-text-muted">
+          Lets the Hub download LoRAs that Civitai only gives to signed-in people.{' '}
+          <a href="https://civitai.com/user/account" target="_blank" rel="noopener noreferrer" className="text-primary no-underline hover:underline">Get a key ↗</a>
+        </p>
+        <form onSubmit={save} className="flex gap-2">
+          <input
+            type="password"
+            autoComplete="off"
+            aria-label="Civitai key"
+            value={key}
+            onChange={(event) => setKey(event.target.value)}
+            placeholder={hasKey ? 'Paste a new key to replace it' : 'Paste the key'}
+            className="min-w-0 flex-1 rounded-xl border border-outline-dim bg-surface-high px-4 py-2 text-sm text-text outline-none placeholder:text-text-dim focus:border-primary/40"
+          />
+          <button type="submit" disabled={!key.trim() || saving} className="btn btn-primary">{saving ? 'Saving…' : 'Save'}</button>
         </form>
-      </Card>
-    </div>
+        {error && <p role="alert" className="m-0 text-sm text-error">{error}</p>}
+      </section>
+    </Page>
   )
 }

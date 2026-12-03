@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-09"
@@ -44,10 +43,17 @@ gated_repos:
 lora:
   bases:
     - ltxpipelines-ltx25-bf16
-  file: "/lora/ltx-2.5-22b-ic-lora-restore-1.0.safetensors"
+  file: "Lightricks/LTX-2.5-22b-IC-LoRA-Restore/ltx-2.5-22b-ic-lora-restore-1.0.safetensors"
   strength: 1.0
 # Settings it brings on top of its base model's.
 video_defaults:
   seconds: 4
   notes: "Restore: pass the old clip as `video` and describe the scene in plain words ending with the look you want, as the card does: a 1950s girl with blonde hair at a table drinking a glass of milk, printed dress, living room, soft window light, natural colour."
   source: "https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Restore"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Lightricks/LTX-2.5-22b-IC-LoRA-Restore
+    revision: "ed04134f5512bca3f7f36118d36737da09569c35"
+    files:
+      - "ltx-2.5-22b-ic-lora-restore-1.0.safetensors"

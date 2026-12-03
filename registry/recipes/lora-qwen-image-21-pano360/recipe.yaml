@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -39,7 +38,9 @@ render_seconds: 132
 lora:
   bases:
     - sglang-qwen-image-21
-  file: "/lora/pano360_qwen21_edit_v1.safetensors"
+  file: "Gogodr/qwen-image-2.1-edit-pano360-lora/pano360_qwen21_edit_v1.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "qwen-image"
   strength: 1.0
   alpha: 32
 # The card's workflow: strength 1.0, 25 steps, CFG 1, a 1536x768 canvas.
@@ -50,3 +51,10 @@ image_defaults:
   aspect_ratio: "2:1"
   notes: "360 panorama from photos: pass one to three photos taken from the same spot while turning the camera (the most important first; it becomes the centre, looking straight ahead), the output is 2:1 (1536x768) on its own, and use the card's prompt: Transform this set of images into an equirectangular 360 panorama. Scene: <one sentence of 15-35 words: the place and its main features, then the light, then optionally the mood>. Ordinary roughly level photos, 40-105 degree lenses; whatever no photo shows is invented, and the seam behind the viewer may not wrap perfectly. Trained without other LoRAs. Tested 2026-10-24 on one terrace photo, seed 7, 1536x768: the left and right edges match better than the base without it (luminance correlation 0.87 against 0.70) and it shows more of the surroundings; 132 s against 53 s for the base."
   source: "https://huggingface.co/Gogodr/qwen-image-2.1-edit-pano360-lora"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Gogodr/qwen-image-2.1-edit-pano360-lora
+    revision: "fe3f3d07c842a5f3afd03b7cf4329e30e2e0ef89"
+    files:
+      - "pano360_qwen21_edit_v1.safetensors"

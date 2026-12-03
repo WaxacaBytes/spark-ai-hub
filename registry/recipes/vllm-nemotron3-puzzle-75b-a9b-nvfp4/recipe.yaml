@@ -30,7 +30,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 20
   gpu: true
 status: community-verified
@@ -44,6 +44,8 @@ quantization: "NVFP4"
 speculative_method: "mtp"
 artificial_analysis_index: null
 weights_gb: 53.5
+weights:
+  - repo: nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-NVFP4
 release_date: "2026-07"
 tokens_per_second: 34.6
 tokens_per_second_editing: 45.7

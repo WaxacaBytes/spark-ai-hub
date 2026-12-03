@@ -44,8 +44,18 @@ engine: "Idol"
 # DiT 370.6M + octree decoder 50.8M + Gaussian decoder 237.3M (idol-sdk README).
 params_b: 0.66
 quantization: "FP16/BF16"
-# Idol 3.08 + DINOv3 ViT-H+/16 3.36 + FLUX.2 VAE 0.17 GB, as baked into the image.
+# Idol 3.08 + DINOv3 ViT-H+/16 3.36 + FLUX.2 VAE 0.17 GB, from the Hub's Repos.
 weights_gb: 6.6
+weights:
+  - repo: speridlabs/idol
+    revision: 2731c2291fc65a797c5cb627a5e5526fc1490902
+    files: ["*.safetensors", "README.md", "config.json"]
+  - repo: facebook/dinov3-vith16plus-pretrain-lvd1689m
+    revision: c807c9eeea853df70aec4069e6f56b28ddc82acc
+    files: ["LICENSE.md", "config.json", "model.safetensors", "preprocessor_config.json"]
+  - repo: black-forest-labs/FLUX.2-klein-4B
+    revision: e7b7dc27f91deacad38e78976d1f2b499d76a294
+    files: ["LICENSE.md", "vae/*"]
 render_seconds: 42.8
 render_workload: "one 1024x1024 picture, default steps, 262,144-Gaussian splat (PLY, 17.8 MB)"
 load_seconds: 29

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Page, PageHead } from '../components/Page'
 import { useAuth } from '../auth'
 import { copyText } from '../lib/clipboard'
 import { maskKey } from '../lib/secret'
@@ -23,30 +24,16 @@ export default function Account() {
   }
 
   return (
-    <div className="px-6 py-6 pb-12 max-w-2xl mx-auto animate-fadeIn flex flex-col gap-4">
-      <div className="flex items-center gap-4 mb-2">
-        <Avatar user={me} size={56} />
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight font-display m-0 truncate">
-            {me.name || me.email}
-          </h1>
-          <p className="text-sm text-text-dim m-0 mt-1">
-            {me.email}
-            {me.role === 'admin' && (
-              <span className="ml-2 text-[10px] font-bold font-label uppercase tracking-wide bg-primary/15 text-primary px-2 py-0.5 rounded-md align-middle">
-                Admin
-              </span>
-            )}
-          </p>
-        </div>
-      </div>
+    <Page narrow className="!space-y-4">
+      <PageHead title="Account" about={[me.name, me.email, me.role === 'admin' && 'admin'].filter(Boolean).join(' · ')}
+        action={<Avatar user={me} size={44} />} />
 
       <ApiKeyCard apiKey={me.api_key} onRotated={(k) => setMe({ ...me, api_key: k })} />
       <UsageCard usage={me.usage} />
       <ProfileCard me={me} onSaved={(u) => { setMe({ ...me, ...u }); refreshUser() }} />
       <PasswordCard />
       <SignOutCard user={user} />
-    </div>
+    </Page>
   )
 }
 
@@ -86,16 +73,16 @@ function ApiKeyCard({ apiKey, onRotated }) {
   return (
     <Card
       title="Your API key"
-      subtitle="One key for every model this Hub serves. Paste it into any OpenAI- or Anthropic-compatible client — it keeps working when the running model changes."
+      subtitle="One key for every model on this Spark. Paste it into any app that asks for an OpenAI or Anthropic key."
     >
       <div className="flex items-stretch gap-2">
         <code className="flex-1 px-3 py-2.5 rounded-xl bg-surface-low text-text border border-outline-dim text-xs font-mono overflow-x-auto whitespace-nowrap">
           {shown ? apiKey : masked}
         </code>
-        <button onClick={() => setShown(!shown)} className={btnGhost} title={shown ? 'Hide' : 'Reveal'}>
+        <button onClick={() => setShown(!shown)} className="btn btn-quiet" title={shown ? 'Hide' : 'Reveal'}>
           {shown ? 'Hide' : 'Show'}
         </button>
-        <button onClick={copy} className={btnPrimary}>
+        <button onClick={copy} className="btn btn-primary">
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
@@ -104,7 +91,7 @@ function ApiKeyCard({ apiKey, onRotated }) {
         <p className="text-[11px] text-text-dim m-0 leading-relaxed">
           Treat it like a password. Anyone with this key can use the models on this Spark as you.
         </p>
-        <button onClick={rotate} disabled={rotating} className={btnDanger}>
+        <button onClick={rotate} disabled={rotating} className="btn btn-danger">
           {rotating ? 'Generating…' : 'Generate new key'}
         </button>
       </div>
@@ -120,8 +107,8 @@ function UsageCard({ usage }) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Stat label="Requests" value={fmt(usage.requests)} />
         <Stat label="Tokens" value={fmt(usage.total_tokens)} />
-        <Stat label="Tokens · 30d" value={fmt(usage.tokens_30d)} />
-        <Stat label="Tokens · 24h" value={fmt(usage.tokens_24h)} />
+        <Stat label="Tokens · 30 days" value={fmt(usage.tokens_30d)} />
+        <Stat label="Tokens · 24 hours" value={fmt(usage.tokens_24h)} />
       </div>
     </Card>
   )
@@ -243,7 +230,7 @@ function SignOutCard() {
         <p className="text-[11px] text-text-dim m-0">
           Signs this browser out. Your API key keeps working.
         </p>
-        <button onClick={logout} className={btnGhost}>Sign out</button>
+        <button onClick={logout} className="btn btn-quiet">Sign out</button>
       </div>
     </Card>
   )
@@ -251,9 +238,6 @@ function SignOutCard() {
 
 /* ── shared bits ─────────────────────────────────────────────────────────── */
 
-const btnPrimary = 'shrink-0 px-3.5 rounded-xl bg-primary text-primary-on border-none text-xs font-bold cursor-pointer hover:opacity-90 disabled:opacity-50 transition-opacity whitespace-nowrap'
-const btnGhost = 'shrink-0 px-3.5 py-2 rounded-xl bg-surface-high text-text border border-outline-dim text-xs font-semibold cursor-pointer hover:bg-surface-highest transition-colors whitespace-nowrap'
-const btnDanger = 'shrink-0 px-3.5 py-2 rounded-xl bg-error-surface text-error border border-error/30 text-xs font-semibold cursor-pointer hover:bg-error/15 disabled:opacity-50 transition-colors whitespace-nowrap'
 
 export function Card({ title, subtitle, children }) {
   return (
@@ -293,7 +277,7 @@ function FormFooter({ state, dirty, okText, label }) {
   return (
     <div className="flex items-center gap-3 flex-wrap">
       <button type="submit" disabled={state.busy || !dirty}
-              className={`${btnPrimary} py-2.5`}>
+              className="btn btn-primary">
         {state.busy ? 'Saving…' : label}
       </button>
       {state.error && <span className="text-xs text-error">{state.error}</span>}

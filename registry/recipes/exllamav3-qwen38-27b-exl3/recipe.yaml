@@ -44,9 +44,12 @@ params_b: 27
 arch: dense
 quantization: "EXL3 2.0bpw"
 speculative_method: "mtp"
-artificial_analysis_index: null
+artificial_analysis_index: 20
 context_tokens: 262144
 weights_gb: 9.7
+weights:
+  - repo: turboderp/Qwen3.8-27B-exl3
+    revision: e5e1f4b37c77641e465e24adf5f44d01bdd48de2
 release_date: "2026-08"
 requires_hf_token: false
 tested_on:

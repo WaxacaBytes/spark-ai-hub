@@ -40,6 +40,23 @@ release_date: "2026-10-23"
 engine: "Hi3D"
 quantization: "FP32/BF16"
 weights_gb: 19.3
+weights:
+  - repo: hi3d-official/Hi3Dv1.0
+    revision: 705fc0901c5d896cdcbf1dbf1feaa173e62bdd3a
+    files: ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md", "model_index.json", "scheduler/*", "transformer_1024/*", "transformer_512/*", "vae/*"]
+  - repo: tencent/Hunyuan3D-2mini
+    revision: f90a0f7df7d5e6f71109cf333f6a95a0ae3194a6
+    files: ["LICENSE", "NOTICE", "hunyuan3d-dit-v2-mini-turbo/config.yaml", "hunyuan3d-dit-v2-mini-turbo/model.fp16.safetensors"]
+  - repo: tencent/Hunyuan3D-2
+    revision: 9cd649ba6913f7a852e3286bad86bfa9a2d83dcf
+    files: ["LICENSE", "NOTICE", "hunyuan3d-delight-v2-0/*", "hunyuan3d-paint-v2-0/*"]
+    ignore: ["hunyuan3d-paint-v2-0/unet/diffusion_pytorch_model.safetensors", "hunyuan3d-paint-v2-0/vae/diffusion_pytorch_model.bin"]
+  - repo: facebook/dinov2-large
+    revision: 47b73eefe95e8d44ec3623f8890bd894b6ea2d6c
+    files: ["config.json", "model.safetensors", "preprocessor_config.json"]
+  - repo: openai/clip-vit-large-patch14
+    revision: 32bd64288804d66eefd0ccbe215aa642df71cc41
+    files: ["config.json", "model.safetensors", "preprocessor_config.json"]
 render_seconds: 663
 render_workload: "one 1024x1024 picture, 1024 grid (two passes), 25 steps, painted at 200,000 faces (7.2 MB GLB); untextured 1,000,000 faces took 517 s"
 load_seconds: 54

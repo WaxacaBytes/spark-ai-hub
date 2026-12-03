@@ -1,23 +1,27 @@
-name: "Lance"
+name: "Lance Studio"
 slug: lance
-version: "1.0.0"
-description: "Generate videos from text and understand videos with Lance, ByteDance's 3B unified multimodal model. A single Gradio interface for text-to-video generation and video question-answering / captioning, rebuilt natively for the DGX Spark."
+version: "2.0.0"
+description: "Make and edit videos and pictures, and ask questions about them, on one page. Lance is ByteDance's 3B model for text to video, picture to video, video editing, text to picture, picture editing, and video and picture understanding. Apache 2.0."
 author: "ByteDance"
 source: "spark-ai-hub"
 website: "https://huggingface.co/bytedance-research/Lance"
 upstream: "https://github.com/bytedance/Lance"
-fork: "https://huggingface.co/bytedance-research/Lance"
 category: video-gen
 categories:
   - video-gen
+  - image-gen
   - multi-modal
 tags:
   - lance
   - bytedance
   - text-to-video
+  - image-to-video
+  - video-edit
+  - text-to-image
+  - image-edit
   - video-understanding
-  - unified-multimodal
-  - gradio
+  - image-understanding
+  - vllm-omni
 icon: "\U0001F3AC"
 logo: "/logos/bytedance.png"
 requirements:
@@ -32,13 +36,19 @@ ui:
   port: 7860
   proxy: true
   path: "/"
+  health_path: "/health"
 docker:
   build: false
-  build_time_minutes: 25
   gpu: true
 status: community-verified
 release_date: "2026-05"
 requires_hf_token: false
+engine: "vLLM-Omni"
+weights:
+  # Both checkpoints, the VAE and the vision encoder; not the 1 GB of demo clips.
+  - repo: bytedance-research/Lance
+    revision: 7395315758865e6f56ab87ad06a88c7ac172f056
+    ignore: ["assets/*"]
 
 cover:
   image: real-lance.jpg

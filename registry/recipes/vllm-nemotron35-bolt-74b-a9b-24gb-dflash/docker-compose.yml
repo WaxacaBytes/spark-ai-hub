@@ -18,33 +18,26 @@ services:
     # engine on the first request.
     build:
       context: .
-      secrets:
-        - hf_token
       dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        ENV HF_HUB_DISABLE_XET=1 HF_HOME=/weights
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN --mount=type=secret,id=hf_token \
-            HF_TOKEN="$(cat /run/secrets/hf_token 2>/dev/null)" \
-            python3 -c "from huggingface_hub import snapshot_download; snapshot_download('nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB', revision='c6cc2e8ffa353403213d6b9b18aaf8eb684d705a'); snapshot_download('nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr', revision='4c6a5613b6d887194a3a5493e3a18a5b3930bb86')"
-        RUN python3 -c "from huggingface_hub import hf_hub_download; hf_hub_download('nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB', 'ultra_v3_reasoning_parser.py', revision='c6cc2e8ffa353403213d6b9b18aaf8eb684d705a', local_dir='/parsers')"
         FROM vllm/vllm-openai@sha256:1ee85ca80e0fc110017d79ea2081a0cbef9a208a05d7f22724801bcf6a956620
         # `vllm download-kernels` only installs FlashInfer's prebuilt kernels,
         # but the CLI builds its serve parser first and that probes for a GPU,
         # which a build has none of -- so call the same function directly.
         RUN pip install --no-cache-dir b12x \
          && python3 -c "import sys; from vllm.entrypoints.cli.download_kernels import _download_flashinfer_kernels as f; sys.exit(f(False))"
-        COPY --from=weights /parsers/ultra_v3_reasoning_parser.py /app/ultra_v3_reasoning_parser.py
-        COPY --from=weights /weights /root/.cache/huggingface
     image: spark-ai-hub/vllm-nemotron35-bolt-74b-a9b-24gb-dflash:nightly-77154ca
     container_name: spark-ai-hub-vllm-nemotron35-bolt-74b-a9b-24gb-dflash
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/vllm-nemotron35-bolt-74b-a9b-24gb-dflash/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB/ultra_v3_reasoning_parser.py:/app/ultra_v3_reasoning_parser.py:ro
+      - ../../../data/app-weights/vllm-nemotron35-bolt-74b-a9b-24gb-dflash/hub:/root/.cache/huggingface/hub:ro
     environment:
       - HF_TOKEN=${HF_TOKEN:-}
-      # Offline-first: both checkpoints are baked into the image above.
+      # Offline-first: both checkpoints come from the Hub's Repos.
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
       # The card serves Bolt on vLLM's V2 model runner.
@@ -55,7 +48,7 @@ services:
     command:
       - --model
       - nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB
-      # The exact snapshots baked in above. snapshot_download at a pinned
+      # The exact snapshots recipe.yaml pins. A clone at a pinned
       # revision writes no refs/main, so offline vLLM must be told which one.
       - --revision
       - c6cc2e8ffa353403213d6b9b18aaf8eb684d705a
@@ -124,10 +117,6 @@ services:
               count: all
               capabilities: [gpu]
     restart: unless-stopped
-
-secrets:
-  hf_token:
-    environment: HF_TOKEN
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

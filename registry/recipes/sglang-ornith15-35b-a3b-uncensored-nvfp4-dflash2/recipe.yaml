@@ -31,7 +31,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 8
   gpu: true
 status: community-verified
@@ -45,6 +45,9 @@ quantization: "NVFP4"
 speculative_method: "dflash2"
 artificial_analysis_index: null
 weights_gb: 23.3
+weights:
+  - repo: ressl/Ornith-1.5-35B-A3B-uncensored-NVFP4
+  - repo: jzinno/Ornith-1.5-35B-A3B-DFlash2
 release_date: "2026-08"
 requires_hf_token: false
 tokens_per_second: 64.3

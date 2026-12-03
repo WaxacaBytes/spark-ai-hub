@@ -44,6 +44,10 @@ params_b: 8
 arch: dense
 quantization: "BF16"
 weights_gb: 25.5
+weights:
+  - repo: briaai/Fibo-2.0-dev
+    revision: 57627c0a8b682bc05456a4ef2b72d6bb866be33a
+    files: ["model_index.json", "processor/*", "scheduler/*", "text_encoder/*", "transformer/*", "vae/*", "fonts/*"]
 render_seconds: 186
 render_workload: "1216x832 text-to-image from a VGL caption, 50 steps, guidance 5"
 requires_hf_token: true
@@ -62,15 +66,15 @@ image_defaults:
 arena:
   - board: AA-Image-T2I v2.1
     task: text-to-image
-    elo: 1039
+    elo: 1037
     entry: Fibo 2.0
-    votes: 5113
-    read: '2026-10-21'
+    votes: 6120
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/image/leaderboard/text-to-image
   - board: AA-Image-Editing v2.1
     task: image-editing
-    elo: 1089
+    elo: 1088
     entry: Fibo 2.0
-    votes: 4945
-    read: '2026-10-21'
+    votes: 6125
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/image/leaderboard/editing

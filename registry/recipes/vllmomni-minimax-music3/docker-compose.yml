@@ -19,14 +19,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        ENV HF_HUB_DISABLE_XET=1
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('MiniMaxAI/MiniMax-Music3', local_dir='/models/MiniMax-Music3', ignore_patterns=['*.jpg', '*.png', '*.gif', '*.webp', '*.mp3', '*.wav', 'assets/*', 'docs/*'])"
         FROM vllm/vllm-omni:v0.28.0
-        COPY --from=weights /models /models
         COPY <<YAML /etc/spark-ai-hub/minimax_music3_spark.yaml
         pipeline: minimax_music3
         async_chunk: true
@@ -89,6 +82,11 @@ services:
     # LLM or with another media model.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/vllmomni-minimax-music3/MiniMaxAI/MiniMax-Music3:/models/MiniMax-Music3:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}

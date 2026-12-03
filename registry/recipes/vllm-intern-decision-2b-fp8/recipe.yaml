@@ -40,6 +40,9 @@ params_b: 2
 arch: dense
 quantization: "FP8"
 weights_gb: 4.4
+weights:
+  - repo: internlm/Intern-Decision-2B
+    revision: 8797836c65fc91a2435b1fb6850b5f0aabd75cc3
 release_date: "2026-09-26"
 requires_hf_token: false
 integration:

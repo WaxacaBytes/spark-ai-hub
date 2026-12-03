@@ -45,8 +45,11 @@ params_b: 31
 arch: dense
 quantization: "NVFP4"
 speculative_method: "dflash"
-artificial_analysis_index: 22
+artificial_analysis_index: 4
 weights_gb: 32.6
+weights:
+  - repo: nvidia/Gemma-4-31B-IT-NVFP4
+  - repo: z-lab/gemma-4-31B-it-DFlash
 release_date: "2026-05"
 integration:
   api_url: "<HUB>/v1"

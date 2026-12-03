@@ -39,8 +39,11 @@ params_b: 9
 arch: dense
 quantization: "BF16"
 speculative_method: "dflash"
-artificial_analysis_index: 15
+artificial_analysis_index: null
 weights_gb: 19.3
+weights:
+  - repo: Qwen/Qwen3.5-9B
+  - repo: z-lab/Qwen3.5-9B-DFlash
 release_date: "2026-04-30"
 integration:
   api_url: "<HUB>/v1"

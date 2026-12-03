@@ -22,25 +22,19 @@ services:
     # Image: lmsysorg/sglang:v0.5.19-cu130 -- a stable numbered release (not a
     # rolling dev/nightly tag), arm64 manifest present, and MiniMax-H3 is in its
     # diffusion registry.
-    build:
-      context: .
-      dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        ENV HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('MiniMaxAI/MiniMax-H3', local_dir='/models/MiniMax-H3', allow_patterns=['model_index.json', 'modular_model_index.json', 'LICENSE', 'Ref2VA/*'], ignore_patterns=['Ref2VA/transformer/*.safetensors', 'Ref2VA/text_encoder/*.safetensors', 'Ref2VA/*.index.json'])"
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('Comfy-Org/MiniMax-H3', local_dir='/models/comfy', allow_patterns=['diffusion_models/minimax_h3_ref2va_pruned_fp8_scaled.safetensors', 'text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors'])"
-        FROM lmsysorg/sglang:v0.5.19-cu130
-        COPY --from=weights /models /models
-    image: spark-ai-hub/sglang-minimax-h3-ref2va-fp8:v0.5.19-cu130
+    image: lmsysorg/sglang:v0.5.19-cu130
     container_name: spark-ai-hub-sglang-minimax-h3-ref2va-fp8
     # No published port: the Hub reaches this container by name through its
     # front door at /run/sglang-minimax-h3-ref2va-fp8/, so it never collides
     # with the LLM or with another media model.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/sglang-minimax-h3-ref2va-fp8/MiniMaxAI/MiniMax-H3:/models/MiniMax-H3:ro
+      - ../../../data/app-weights/sglang-minimax-h3-ref2va-fp8/Comfy-Org/MiniMax-H3:/models/comfy:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}

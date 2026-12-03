@@ -1,13 +1,15 @@
 """LoRAs: add-ons the Hub loads into a running base model when a render asks.
 
-A LoRA recipe (Recipe.lora) builds an image holding nothing but the adapter
-file, so it installs and uninstalls like any recipe while no copy of the 45 GB
-model it plugs into comes with it, and nothing of it ever runs. A render that
+A LoRA recipe (Recipe.lora) names a file of a repo in the Repos store (older
+ones: an image holding nothing but the adapter), so it installs and
+uninstalls like any recipe while no copy of the 45 GB model it plugs into
+comes with it, and nothing of it ever runs. A render that
 names it goes to one of its `bases`; before the job is sent, the Hub makes that
 base's adapter match:
 
-  * the file is copied out of the LoRA's image into the base's container (once
-    per container: a recreated container starts without it), and
+  * the file is copied from the store (or out of the LoRA's image) into the
+    base's container (once per container: a recreated container starts
+    without it), and
   * SGLang Diffusion's own endpoints switch it: POST /v1/set_lora turns an
     adapter on, POST /v1/unmerge_lora_weights turns it off again, and
     GET /v1/list_loras says which one is on -- asked every time rather than
@@ -47,7 +49,7 @@ from pathlib import Path
 import aiohttp
 
 from daemon.models.recipe import Recipe, RecipeLora
-from daemon.services import proxy_service
+from daemon.services import proxy_service, repo_store
 from daemon.services.docker_service import (
     _parse_compose_images, get_container_name, get_installed_slugs,
 )
@@ -193,13 +195,17 @@ async def _copy_in(container: str, lora: Recipe, source: str | None = None,
     removed again without ever being started -- `docker cp` reads from
     containers, not images.
     """
-    source = source or lora.lora.file
     dest = f"{CONTAINER_DIR}/{lora.slug}{suffix}.safetensors"
     if (await _run("docker", "exec", container, "test", "-f", dest))[0] == 0:
         return dest
-    if lora.lora.host_file:
+    # A link LoRA's file, or a store LoRA's (its view in the Repos store).
+    host = lora.lora.host_file or repo_store.lora_file(lora, source)
+    source = source or lora.lora.file
+    if host:
+        if not Path(host).is_file():
+            raise LoraError(f"{lora.name}'s file is missing from your repos; install it again.")
         await _run("docker", "exec", container, "mkdir", "-p", CONTAINER_DIR)
-        rc, out = await _run("docker", "cp", lora.lora.host_file, f"{container}:{dest}")
+        rc, out = await _run("docker", "cp", str(host), f"{container}:{dest}")
         if rc != 0:
             raise LoraError(f"Copying {lora.name} into {container} failed: {out[-300:]}")
         return dest

@@ -24,7 +24,7 @@ logo: "/logos/deepseek.png"
 requirements:
   min_memory_gb: 112
   recommended_memory_gb: 128
-  disk_gb: 380
+  disk_gb: 355
   cuda_compute: "12.1"
 ui:
   type: api-only
@@ -44,18 +44,22 @@ active_params_b: 16
 arch: moe
 quantization: "SAGE-EXL3 1.62bpw"
 speculative_method: "dspark"
+artificial_analysis_index: 32
 context_tokens: 524288
 weights_gb: 326.6
+weights:
+  - repo: vcruz305/DSV4.1-Flash-1017-SAGE-EXL3-1.62bpw
+    revision: c852150e06f5e5ee8c4c14f9cd1a9afc6bb21960
 release_date: "2026-10-17"
 requires_hf_token: true
-tokens_per_second: 13.1
-tokens_per_second_editing: 35.7
+tokens_per_second: 17.9
+tokens_per_second_editing: 38.9
 editing_workload: "code-edit"
 benchmarks:
-  prose: 8.38
-  explainer: 18.91
-  code: 17.41
-  code-edit: 35.68
+  prose: 13.47
+  explainer: 23.11
+  code: 19.92
+  code-edit: 38.94
 integration:
   api_url: "<HUB>/v1"
   model_id: "deepseek-v4.1-flash-1017"

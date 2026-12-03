@@ -31,7 +31,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 6
   gpu: true
 status: community-verified
@@ -43,8 +43,10 @@ active_params_b: 1.3
 arch: moe
 quantization: "BF16"
 speculative_method: ""
-artificial_analysis_index: 16
+artificial_analysis_index: null
 weights_gb: 15.8
+weights:
+  - repo: inclusionAI/Ling-3.0-tiny
 release_date: "2026-08-13"
 requires_hf_token: false
 tested_on:

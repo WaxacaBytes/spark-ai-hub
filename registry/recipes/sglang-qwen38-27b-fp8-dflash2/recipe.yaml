@@ -32,7 +32,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   gpu: true
 status: community-verified
 engine: "SGLang"
@@ -42,8 +42,11 @@ params_b: 27
 arch: dense
 quantization: "FP8"
 speculative_method: "dflash2"
-artificial_analysis_index: 41
+artificial_analysis_index: 20
 weights_gb: 30.2
+weights:
+  - repo: Qwen/Qwen3.8-27B-FP8
+  - repo: incoai/Qwen3.8-27B-DFlash2
 tokens_per_second: 23.1
 tokens_per_second_editing: 46.3
 editing_workload: "code-edit"

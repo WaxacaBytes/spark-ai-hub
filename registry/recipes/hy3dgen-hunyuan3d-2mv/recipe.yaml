@@ -34,7 +34,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 15
   gpu: true
 status: experimental
@@ -44,6 +44,14 @@ engine: "hy3dgen"
 params_b: 2.4
 quantization: "FP16"
 weights_gb: 14.4
+weights:
+  - repo: tencent/Hunyuan3D-2mv
+    revision: 3a761b539b29fe4ff64714813aa9560fd66f5de0
+    files: ["LICENSE", "NOTICE", "config.json", "hunyuan3d-dit-v2-mv/config.yaml", "hunyuan3d-dit-v2-mv/model.fp16.safetensors"]
+  - repo: tencent/Hunyuan3D-2
+    revision: 9cd649ba6913f7a852e3286bad86bfa9a2d83dcf
+    files: ["LICENSE", "NOTICE", "hunyuan3d-delight-v2-0/*", "hunyuan3d-paint-v2-0/*"]
+    ignore: ["hunyuan3d-paint-v2-0/unet/diffusion_pytorch_model.safetensors", "hunyuan3d-paint-v2-0/vae/diffusion_pytorch_model.bin"]
 render_seconds: 117.3
 render_workload: "one 1024x1024 picture, default steps, textured GLB (3.8 MB)"
 load_seconds: 43

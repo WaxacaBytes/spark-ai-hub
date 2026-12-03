@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -36,7 +35,9 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-qwen-image-21
-  file: "/lora/qwen-image-2.1-outpaint-v2.safetensors"
+  file: "ausboss/Qwen-Image-2.1-Outpaint-LoRA/qwen-image-2.1-outpaint-v2.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "qwen-image"
   strength: 1.0
   alpha: 32
 # The card's workflow: strength 1.0, 25 steps, CFG 1.
@@ -45,3 +46,10 @@ image_defaults:
   true_cfg_scale: 1.0
   notes: "Outpaint: pad the picture with flat gray #808080 on the sides that should grow (canvas a multiple of 32, about 1-2 MP), pass the padded canvas as `images`, ask for the same output size, and start the prompt with the card's instruction: Outpaint the image: replace the solid gray areas with a seamless continuation of the scene, keeping the existing picture unchanged. A short description of the scene may follow. Paste the original pixels back over the result for an exact match. Tested 2026-10-21 on a 16:9 photo (woman with dogs, terrace) shrunk to two thirds and centred on a gray 1344x768 canvas, seed 7: the base model redrew the whole scene smaller and moved it, while with the LoRA the original stayed exactly in place and the gray filled with more terrace, sky and dogs."
   source: "https://huggingface.co/ausboss/Qwen-Image-2.1-Outpaint-LoRA"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: ausboss/Qwen-Image-2.1-Outpaint-LoRA
+    revision: "a8d173d22cb2a4ea325361af0e09020c73ca1e13"
+    files:
+      - "qwen-image-2.1-outpaint-v2.safetensors"

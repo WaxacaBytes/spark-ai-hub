@@ -41,8 +41,11 @@ params_b: 27
 arch: dense
 quantization: "INT4"
 speculative_method: "dflash"
-artificial_analysis_index: 27
+artificial_analysis_index: null
 weights_gb: 30.2
+weights:
+  - repo: Qwen/Qwen3.5-27B-GPTQ-Int4
+  - repo: z-lab/Qwen3.5-27B-DFlash
 release_date: "2026-05-01"
 integration:
   api_url: "<HUB>/v1"

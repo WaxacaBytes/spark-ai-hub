@@ -31,7 +31,7 @@ ui:
   proxy: true
   path: "/"
 docker:
-  build: true
+  build: false
   build_time_minutes: 8
   gpu: true
 status: official
@@ -51,3 +51,8 @@ cover:
   grade: false
   credit: "Pixal3D teaser, TencentARC"
   source: "https://github.com/TencentARC/Pixal3D/blob/master/assets/teaser.png"
+weights:
+  - repo: TencentARC/Pixal3D
+  - repo: Ruicheng/moge-2-vitl
+  - repo: briaai/RMBG-2.0
+  - repo: facebook/dinov3-vitl16-pretrain-lvd1689m

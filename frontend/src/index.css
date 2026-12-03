@@ -217,20 +217,32 @@ h1, h2, h3, h4, h5, h6 {
   transform: none;
 }
 
-/* ─── Secondary button ─── */
-.btn-secondary {
-  background: var(--secondary);
-  color: #fff;
-  border: none;
+/* ─── Buttons: one shape in two sizes, three weights. btn-primary is the one
+   thing to do here, btn-quiet everything else, btn-danger what deletes. ─── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 9px 18px;
+  border: 1px solid transparent;
   border-radius: 12px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
   transition: all 0.2s ease;
 }
-.btn-secondary:hover {
-  filter: brightness(1.15);
-  box-shadow: 0 4px 20px rgba(108, 92, 231, 0.3);
-}
+.btn-sm { padding: 5px 12px; font-size: 12px; line-height: 18px; border-radius: 10px; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn-quiet { background: var(--surface-high); border-color: var(--outline-dim); color: var(--text); }
+.btn-quiet:hover:not(:disabled) { background: var(--surface-highest); }
+.btn-danger { background: linear-gradient(var(--error-surface), var(--error-surface)), var(--surface); border-color: color-mix(in srgb, var(--error) 30%, transparent); color: var(--error); }
+.btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--error) 18%, transparent); }
 
 /* ─── Catalog shelves ─── */
 /* Poster tiles need room to lift on hover without the shelf clipping them,
@@ -288,3 +300,27 @@ h1, h2, h3, h4, h5, h6 {
 .font-label {
   font-family: 'Space Grotesk', system-ui, sans-serif;
 }
+
+/* ─── A repo's model card (pages/RepoDetail.jsx): Markdown from the repo,
+   sanitized by the daemon, in the Hub's type and colours. ─── */
+.model-card { color: var(--text-muted); font-size: 0.925rem; line-height: 1.7; overflow-wrap: anywhere; }
+.model-card > :first-child { margin-top: 0; }
+.model-card h1, .model-card h2, .model-card h3, .model-card h4 { color: var(--text); font-family: 'Space Grotesk', sans-serif; font-weight: 700; line-height: 1.3; margin: 1.6em 0 0.6em; }
+.model-card h1 { font-size: 1.6rem; }
+.model-card h2 { font-size: 1.3rem; padding-bottom: 0.3em; border-bottom: 1px solid var(--outline-dim); }
+.model-card h3 { font-size: 1.1rem; }
+.model-card p, .model-card ul, .model-card ol, .model-card table, .model-card pre, .model-card blockquote { margin: 0 0 1em; }
+.model-card ul, .model-card ol { padding-left: 1.4em; }
+.model-card a { color: var(--primary); text-decoration: none; }
+.model-card a:hover { text-decoration: underline; }
+.model-card img { max-width: 100%; height: auto; display: inline-block; border-radius: 8px; }
+.model-card code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; background: var(--surface-high); border-radius: 5px; padding: 0.1em 0.35em; color: var(--text); }
+.model-card pre { background: var(--surface-high); border-radius: 12px; padding: 1em; overflow-x: auto; }
+.model-card pre code { background: none; padding: 0; }
+.model-card table { display: block; overflow-x: auto; border-collapse: collapse; max-width: 100%; }
+.model-card th, .model-card td { border: 1px solid var(--outline); padding: 0.4em 0.75em; text-align: left; }
+.model-card th { color: var(--text); background: var(--surface-high); }
+.model-card blockquote { border-left: 3px solid var(--outline); padding-left: 1em; color: var(--text-dim); }
+.model-card hr { border: none; border-top: 1px solid var(--outline-dim); margin: 1.5em 0; }
+.model-card details { background: var(--surface); border-radius: 10px; padding: 0.5em 1em; margin-bottom: 1em; }
+.model-card summary { cursor: pointer; color: var(--text); font-weight: 600; }

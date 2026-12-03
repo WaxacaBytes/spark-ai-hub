@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-09"
@@ -42,7 +41,7 @@ gated_repos:
 lora:
   bases:
     - ltxpipelines-ltx25-bf16
-  file: "/lora/ltx-2.5-22b-lora-slow-motion-control-1.0.safetensors"
+  file: "Lightricks/LTX-2.5-22b-LoRA-Slow-Motion-Control/ltx-2.5-22b-lora-slow-motion-control-1.0.safetensors"
   strength: 1.0
   pipeline: "slow-motion"
 # Settings it brings on top of its base model's.
@@ -53,3 +52,10 @@ video_defaults:
     speed: 0.2
   notes: "Slow motion: pass a first frame as `image` and write a normal caption of the action -- no slow-motion words; the card says the speed setting alone drives it. Renders 5x slow motion (speed 0.2, the card's default: motion sampled as if at 120 fps, played at 24). Slow-motion clips have no soundtrack."
   source: "https://huggingface.co/Lightricks/LTX-2.5-22b-LoRA-Slow-Motion-Control"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Lightricks/LTX-2.5-22b-LoRA-Slow-Motion-Control
+    revision: "c7a014b985023874de6000fc791b959dbd46a0a8"
+    files:
+      - "ltx-2.5-22b-lora-slow-motion-control-1.0.safetensors"

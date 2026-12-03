@@ -32,7 +32,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 5
   gpu: true
 status: community-verified
@@ -45,6 +45,12 @@ quantization: "NVFP4"
 speculative_method: "dflash"
 artificial_analysis_index: null
 weights_gb: 8.9
+weights:
+  - repo: ressl/Ornith-1.5-9B-uncensored-NVFP4
+    revision: befe9b6666750c01ed5b76a0d590ce27c3111499
+  - repo: ornith-ai/Ornith-1.5-9B-DFlash
+    revision: 21be3446a606afa67e20c33e68ca37396499248f
+    files: ["*.safetensors", "config.json"]
 release_date: "2026-08"
 requires_hf_token: false
 tokens_per_second: 55.5

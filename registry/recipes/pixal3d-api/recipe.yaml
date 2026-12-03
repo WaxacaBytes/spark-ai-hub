@@ -33,7 +33,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 15
   gpu: true
 status: experimental
@@ -43,6 +43,17 @@ engine: "Pixal3D"
 params_b: 3.9
 quantization: "BF16"
 weights_gb: 27.5
+weights:
+  - repo: TencentARC/Pixal3D
+    revision: b0cb2e1b794cab9aa0ac38a95d794a4d9337437f
+    ignore: ["ckpts/*_mv.*", "pipeline_mv.json"]
+  - repo: facebook/dinov3-vitl16-pretrain-lvd1689m
+    revision: ea8dc2863c51be0a264bab82070e3e8836b02d51
+  - repo: Ruicheng/moge-2-vitl
+    revision: 39c4d5e957afe587e04eec59dc2bcc3be5ecd968
+  - repo: briaai/RMBG-2.0
+    revision: 5df4c9c76d8170882c34f6986e848ee07fd0ba43
+    files: ["*.json", "*.py", "model.safetensors"]
 render_seconds: 67.9
 render_workload: "one 1024x1024 picture, default steps, textured GLB (8.9 MB)"
 load_seconds: 108

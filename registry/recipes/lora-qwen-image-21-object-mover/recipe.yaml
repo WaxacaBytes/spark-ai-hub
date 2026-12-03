@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -37,9 +36,18 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-qwen-image-21
-  file: "/lora/Qwen-Image-2.1-Object-Mover-Bbox-turbo-4000.safetensors"
+  file: "prithivMLmods/Qwen-Image-2.1-Object-Mover-Bbox-turbo/Qwen-Image-2.1-Object-Mover-Bbox-turbo-4000.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "qwen-image"
   strength: 1.0
 # The card's trigger prompt; the base model's steps.
 image_defaults:
   notes: "Move an object: draw two clear red boxes (outlines) on the picture, one around the object and one where it should go, pass it as `images`, and use the card's trigger prompt: Move the object highlighted in the red box to the location indicated by the other red box in the scene. Big changes of size or perspective are hard, per its card. Tested 2026-10-19 on a teapot on a table: it moved the teapot into the empty box and erased both boxes, the rest unchanged; the base model alone moved it too but turned the wall and table into a noisy texture."
   source: "https://huggingface.co/prithivMLmods/Qwen-Image-2.1-Object-Mover-Bbox-turbo"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: prithivMLmods/Qwen-Image-2.1-Object-Mover-Bbox-turbo
+    revision: "183eb9034853c03e6ec273d81c324edb3d033f34"
+    files:
+      - "Qwen-Image-2.1-Object-Mover-Bbox-turbo-4000.safetensors"

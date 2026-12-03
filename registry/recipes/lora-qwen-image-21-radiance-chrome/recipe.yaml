@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -39,10 +38,19 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-qwen-image-21
-  file: "/lora/radiance-chrome-voluptuous-v1.0.safetensors"
+  file: "AIImageStudio/RadianceChromeVoluptuous_QwenImage2.1_v1.0/RadianceChromeVoluptuous_QwenImage2.1_v1.0.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "qwen-image"
   strength: 1.0
   alpha: 32
 # The card's settings: strength 1, euler / simple; the base model's steps.
 image_defaults:
   notes: "Style: no trigger word; describe the person and scene as a photograph. Strength 1 per its card. Tested 2026-10-21 on a prompt (curvy woman in a red dress by a window, golden hour), seed 7: against the base model's own curvy figure, the LoRA gave an hourglass figure, darker moodier light and a more photographic finish."
   source: "https://huggingface.co/AIImageStudio/RadianceChromeVoluptuous_QwenImage2.1_v1.0"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: AIImageStudio/RadianceChromeVoluptuous_QwenImage2.1_v1.0
+    revision: "fb69407a27ed768cc31fcf1a3a383f4bbe7eeb59"
+    files:
+      - "RadianceChromeVoluptuous_QwenImage2.1_v1.0.safetensors"

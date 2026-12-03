@@ -45,8 +45,11 @@ active_params_b: 6
 arch: moe
 quantization: "INT4"
 speculative_method: "mtp"
-artificial_analysis_index: 46
+artificial_analysis_index: 28
 weights_gb: 105.5
+weights:
+  - repo: Vontra/Qwen3.8-Flash-Next-MLX-4bit-MTP
+    revision: dadefa8066e3be900a0d148d0f5a2f4eb1cf6534
 release_date: "2026-08-26"
 requires_hf_token: false
 tokens_per_second: 63.1

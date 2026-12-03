@@ -27,7 +27,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 5
   gpu: true
 status: community-verified
@@ -38,6 +38,8 @@ quantization: "NVFP4"
 speculative_method: ""
 artificial_analysis_index: null
 weights_gb: 9.7
+weights:
+  - repo: nvidia/Phi-4-reasoning-plus-NVFP4
 release_date: "2025-09"
 tokens_per_second: 25.9
 tokens_per_second_editing: 25.9

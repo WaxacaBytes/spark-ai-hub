@@ -44,8 +44,14 @@ params_b: 27
 arch: dense
 quantization: "INT4"
 speculative_method: "dflash2"
-artificial_analysis_index: 41
+artificial_analysis_index: 20
 weights_gb: 16.1
+weights:
+  - repo: orcarouter/Qwen3.8-27B-Uncensored-MLX
+    revision: 14963e70f886455cf93090ac95bdbf4c8730cbe1
+    files: ["4-bit/*"]
+  - repo: z-lab/Qwen3.8-27B-DFlash2
+    revision: 50307d4c4cde6860d4eee73e2547cd786fe8e8a4
 release_date: "2026-08-26"
 context_length: 262144
 requires_hf_token: false

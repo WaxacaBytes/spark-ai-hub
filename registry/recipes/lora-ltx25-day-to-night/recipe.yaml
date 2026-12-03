@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-09"
@@ -43,10 +42,17 @@ gated_repos:
 lora:
   bases:
     - ltxpipelines-ltx25-bf16
-  file: "/lora/ltx-2.5-22b-ic-lora-day-to-night-0.9.safetensors"
+  file: "Lightricks/LTX-2.5-22b-IC-LoRA-Day-To-Night/ltx-2.5-22b-ic-lora-day-to-night-0.9.safetensors"
   strength: 1.0
 # Settings it brings on top of its base model's: the card's training length.
 video_defaults:
   seconds: 4
   notes: "Day-to-night relighting: pass the daytime clip as `video` and describe the night you want, ending with the card's anchor sentence, e.g. A realistic nighttime scene. Warm streetlights and deep natural shadows, a starry sky. Only the lighting changes from day to night; identical composition, framing, camera movement and motion. Best on outdoor real-world shots of about 4 s (97 frames at 24 fps); longer clips can drift toward the end. Strength 1.0."
   source: "https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Day-To-Night"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Lightricks/LTX-2.5-22b-IC-LoRA-Day-To-Night
+    revision: "52aac758c153f9a74a6f6fe08cf92d2167f3c184"
+    files:
+      - "ltx-2.5-22b-ic-lora-day-to-night-0.9.safetensors"

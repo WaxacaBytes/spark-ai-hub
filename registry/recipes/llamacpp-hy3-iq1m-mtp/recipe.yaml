@@ -42,8 +42,11 @@ params_b: 295
 arch: moe
 quantization: "IQ1_M"
 speculative_method: "mtp"
-artificial_analysis_index: 32
+artificial_analysis_index: null
 weights_gb: 91.8
+weights:
+  - repo: AtomicChat/Hy3-GGUF
+    files: ["*Hy3-IQ1_M.gguf*"]
 release_date: "2026-08-19"
 tested_on:
   dgx_os: "7.2"

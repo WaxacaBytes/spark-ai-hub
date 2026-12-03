@@ -42,6 +42,12 @@ params_b: 3
 arch: dense
 quantization: "BF16"
 weights_gb: 14.8
+weights:
+  - repo: speridlabs/iris-3b
+    revision: adc05b909fb05d4276d26aae5a52b36406b2ef26
+    files: ["turbo/*"]
+  - repo: Qwen/Qwen3-VL-4B-Instruct
+    revision: ebb281ec70b05090aa6165b016eac8ec08e71b17
 render_seconds: 9.7
 render_workload: "1024x1024, 4 steps (the distilled schedule)"
 requires_hf_token: false

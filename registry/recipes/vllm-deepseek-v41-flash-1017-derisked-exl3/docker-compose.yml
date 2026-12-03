@@ -8,13 +8,10 @@ services:
     # redistributable base), published once as
     # ghcr.io/waxacabytes/dsv41-exl3-spark-ai-hub:63220db. Every step below is
     # one of his scripts, in order: base/Dockerfile.cutlass-dsl,
-    # download_and_verify.sh, build_cold_alias.sh, then serve.sh and
+    # build_cold_alias.sh, then serve.sh and
     # serve_inner.sh's container and invocation. What differs is noted where it
     # is set: the Hub's model id, no host port, no host-side sysctls or page
     # cache drop (they need root), and the JIT cache living in the container.
-    # His recipe covers the SAGE pack; for this one the pack, its checksums
-    # (the publisher's per-shard hashes, SHA256SUMS beside this file) and one
-    # config.json fix below are what change.
     #
     # The pack does not fit resident under vLLM on one Spark, so the 1,418
     # least-routed experts and the embedding are gathered into a cold-expert
@@ -27,14 +24,12 @@ services:
       dockerfile_inline: |
         FROM python:3.13-slim AS recipe
         # His recipe at the engine's commit, for the files the steps below use:
-        # the CUTLASS DSL lock, the pack's SHA256SUMS, the cold-expert tool and
-        # its measured expert list.
+        # the CUTLASS DSL lock, the cold-expert tool and its measured expert list.
         RUN python3 -c "import tarfile, urllib.request; p = '/tmp/recipe.tar.gz'; urllib.request.urlretrieve('https://github.com/vcruz305/DSV4.1-Flash-1017-EXL3-Spark-recipe/archive/63220db0a7cc62dd8b783f71c9cf28f909c9b09b.tar.gz', p); tarfile.open(p).extractall('/tmp/src')" \
          && mv /tmp/src/DSV4.1-Flash-1017-EXL3-Spark-recipe-63220db0a7cc62dd8b783f71c9cf28f909c9b09b /recipe
 
         FROM ghcr.io/waxacabytes/dsv41-exl3-spark-ai-hub@sha256:50427e3273c5dd48625d421e29c6b22333f8763c62ac900eff0cd4562157453a
         COPY --from=recipe /recipe/base/cutlass-dsl.lock /opt/dsv41-recipe/base/cutlass-dsl.lock
-        COPY SHA256SUMS /opt/dsv41-derisked-SHA256SUMS
         COPY --from=recipe /recipe/tools /opt/dsv41-recipe/tools
         COPY --from=recipe /recipe/configs /opt/dsv41-recipe/configs
         COPY --from=recipe /recipe/LICENSE /recipe/README.md /opt/dsv41-recipe/
@@ -46,48 +41,13 @@ services:
         RUN python3 -m pip install --no-cache-dir --no-deps --force-reinstall --require-hashes -r /opt/dsv41-recipe/base/cutlass-dsl.lock
         RUN LIBRARY_PATH=/usr/local/cuda/lib64/stubs python3 -c "import importlib.metadata as m; assert m.version('nvidia-cutlass-dsl') == '4.7.1'; import cutlass.base_dsl.enums, quack.compile_utils, b12x.attention.compressed_sparse_mla, b12x.comm.roce, b12x.integration.vllm.loader, b12x.sequence.engram; print('imports ok')"
 
-        # download_and_verify.sh: the pinned pack revision with two download
-        # workers (more grows swap on a 128 GB unified-memory part), checked
-        # against the publisher's per-shard hashes, 326.6 GB. Model weights are part of the app
-        # artifact, baked into this image. Two shards are ~101.5 GB, which
-        # Hugging Face serves only over Xet, so hf_xet is installed beside the
-        # engine for this step alone and removed with it.
-        RUN --mount=type=secret,id=hf_token \
-            set -eu; \
-            HF_TOKEN="$$(cat /run/secrets/hf_token 2>/dev/null || true)"; export HF_TOKEN; \
-            pip install --no-cache-dir --target /tmp/xet hf_xet==1.7.0; \
-            PYTHONPATH=/tmp/xet HF_XET_HIGH_PERFORMANCE=1 python3 -c "import os; from huggingface_hub import snapshot_download; snapshot_download('vcruz305/DSV4.1-Flash-1017-DERISKED-EXL3-1.61bpw', revision='b2d6b13944128c84dde85e88d666a6e5e5229533', local_dir='/models/dsv41-derisked-1.61bpw', max_workers=2, etag_timeout=60, token=os.environ.get('HF_TOKEN') or None)"; \
-            rm -rf /tmp/xet /models/dsv41-derisked-1.61bpw/.cache /root/.cache/huggingface; \
-            cd /models/dsv41-derisked-1.61bpw && sha256sum -c /opt/dsv41-derisked-SHA256SUMS
-
-        # At this revision the pack's config.json still carries the base
-        # model's FP8 quantization_config. --hf-overrides below corrects it for
-        # the model, but the DSpark draft reads config.json itself and refuses
-        # to start (deepseek_v41_fp8 vs exl3_dsv41). Write the block the SAGE
-        # pack ships, {"quant_method": "exl3"}; no weight changes. Reported
-        # upstream: https://huggingface.co/vcruz305/DSV4.1-Flash-1017-DERISKED-EXL3-1.61bpw/discussions/1
-        RUN python3 -c "import json; p = '/models/dsv41-derisked-1.61bpw/config.json'; c = json.load(open(p)); assert c['quantization_config']['quant_method'] in ('fp8', 'exl3'), c['quantization_config']; c['quantization_config'] = {'quant_method': 'exl3'}; json.dump(c, open(p, 'w'), indent=2)"
-
-        # build_cold_alias.sh: the cold-expert side file (embed.weight + the
-        # 1,418 experts his measured list names; its size follows this pack's
-        # per-expert bit widths), then serve.sh's check that it holds exactly
-        # that list.
-        RUN python3 /opt/dsv41-recipe/tools/ats_build_alias.py \
-              --model-dir /models/dsv41-derisked-1.61bpw --out /alias \
-              --experts-json /opt/dsv41-recipe/configs/cold-alias-selection.json \
-              --embed --align 64 \
-         && test -s /alias/experts.bin \
-         && python3 -c "import json; norm = lambda d: {k: sorted(int(e) for e in v) for k, v in d.items()}; assert norm(json.load(open('/alias/manifest.json'))['experts']) == norm(json.load(open('/opt/dsv41-recipe/configs/cold-alias-selection.json')))"
-
         # serve.sh's JIT cache layout. Here it lives and dies with the container
         # (the Hub keeps no cache volumes), so every boot is serve.sh's cold-cache
         # boot: see the compile workers below.
         RUN mkdir -p /cache/kkref/jit/b12x/compile /cache/kkref/jit/b12x/cute \
               /cache/kkref/jit/cute-dsl /cache/kkref/jit/tilelang /cache/kkref/jit/triton \
               /cache/kkref/jit/nv-compute /cache/kkref/jit/vllm-r5o
-      secrets:
-        - hf_token
-    image: spark-ai-hub/vllm-deepseek-v41-flash-1017-derisked-exl3:63220db-b2d6b139
+    image: spark-ai-hub/vllm-deepseek-v41-flash-1017-derisked-exl3:63220db-store
     container_name: spark-ai-hub-vllm-deepseek-v41-flash-1017-derisked-exl3
     # No published port: the Hub reaches this container by name through its
     # front door, so it never collides with another model.
@@ -174,6 +134,30 @@ services:
       - VLLM_EXL3_MEM_WATERFALL=0
       - VLLM_EXL3_MEM_WATERFALL_PATH=
       - MAXLEN=524288
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revision recipe.yaml pins into this app's
+    # own read-only view, and the store checked every file's SHA-256 when it
+    # cloned it (his download_and_verify.sh).
+    # At this revision the pack's config.json still carries the base model's
+    # FP8 quantization_config. --hf-overrides below corrects it for the model,
+    # but the DSpark draft reads config.json itself and refuses to start. The
+    # config.json in this recipe's overlay/ replaces that one block with what
+    # the SAGE pack ships, {"quant_method": "exl3"}; no weight changes. Reported:
+    # https://huggingface.co/vcruz305/DSV4.1-Flash-1017-DERISKED-EXL3-1.61bpw/discussions/1
+    volumes:
+      - ../../../data/app-weights/vllm-deepseek-v41-flash-1017-derisked-exl3/vcruz305/DSV4.1-Flash-1017-DERISKED-EXL3-1.61bpw:/models/dsv41-derisked-1.61bpw:ro
+    # build_cold_alias.sh, on every launch: gather embed.weight and the 1,418
+    # coldest experts his measured list names out of the pack into /alias
+    # (9,180,282,880 bytes), then let the page cache go of the copy so vLLM's
+    # boot check sees that memory as free. `command:` runs after it.
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        python3 /opt/dsv41-recipe/tools/ats_build_alias.py --model-dir /models/dsv41-derisked-1.61bpw --out /alias --experts-json /opt/dsv41-recipe/configs/cold-alias-selection.json --embed --align 64
+        python3 -c "import glob, os; [os.posix_fadvise(os.open(f, os.O_RDONLY), 0, 0, os.POSIX_FADV_DONTNEED) for f in ['/alias/experts.bin', *glob.glob('/models/*/*.safetensors')]]"
+        exec "$$@"
+      - bash
     # serve_inner.sh's invocation.
     command:
       - vllm
@@ -262,10 +246,6 @@ services:
     # NOT unless-stopped: the server holds ~110 GiB of unified memory, so a
     # boot that dies must stop after one failure rather than loop.
     restart: on-failure:1
-
-secrets:
-  hf_token:
-    environment: HF_TOKEN
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

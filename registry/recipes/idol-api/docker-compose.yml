@@ -13,30 +13,7 @@ services:
     # same result.
     build:
       context: .
-      secrets:
-        - hf_token
       dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        # Publisher repos only, pinned, and only the files that are loaded.
-        RUN pip install --no-cache-dir huggingface_hub==0.36.2 hf_xet==1.7.0
-        # Idol's denoiser, decoders and BiRefNet (3.1 GB).
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('speridlabs/idol', revision='2731c2291fc65a797c5cb627a5e5526fc1490902', local_dir='/models/speridlabs/idol', allow_patterns=['config.json', '*.safetensors', 'README.md'])"
-        # Meta's DINOv3 ViT-H+/16, the image encoder (gated: the build uses the
-        # Hub's Hugging Face token).
-        RUN --mount=type=secret,id=hf_token \
-            HF_TOKEN="$(cat /run/secrets/hf_token 2>/dev/null)" python3 -c "from huggingface_hub import snapshot_download; snapshot_download('facebook/dinov3-vith16plus-pretrain-lvd1689m', revision='c807c9eeea853df70aec4069e6f56b28ddc82acc', local_dir='/models/facebook/dinov3-vith16plus-pretrain-lvd1689m', allow_patterns=['config.json', 'preprocessor_config.json', 'model.safetensors', 'LICENSE.md'])"
-        # The FLUX.2 VAE, the other encoder. Idol's config names FLUX.2-dev's
-        # (gated, non-commercial licence); FLUX.2-klein-4B carries the same VAE
-        # under Apache-2.0, ungated: its bf16 file equals FLUX.2-dev's fp32 one
-        # cast to bf16, tensor for tensor (all 251, checked 2026-10-30), and
-        # Idol loads the VAE in bf16. So Idol's config is pointed at these
-        # local copies of both encoders.
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('black-forest-labs/FLUX.2-klein-4B', revision='e7b7dc27f91deacad38e78976d1f2b499d76a294', local_dir='/models/black-forest-labs/FLUX.2-klein-4B', allow_patterns=['vae/*', 'LICENSE.md'])"
-        RUN python3 -c "import json, pathlib; p = pathlib.Path('/models/speridlabs/idol/config.json'); c = json.loads(p.read_text()); c['image_encoders'] = {'dinov3': '/models/facebook/dinov3-vith16plus-pretrain-lvd1689m', 'flux2_vae': '/models/black-forest-labs/FLUX.2-klein-4B'}; p.write_text(json.dumps(c, indent=2))"
-        RUN rm -rf /models/*/*/.cache
-
         FROM python:3.12-slim
         # gcc: torch.compile (Triton) builds small C launchers at run time.
         RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev && \
@@ -50,7 +27,6 @@ services:
         # are the ones above.
         RUN pip install --no-cache-dir --no-deps \
               https://github.com/speridlabs/idol-sdk/archive/4702a7f00850e34b6e83a2170cc123c3e9570744.tar.gz
-        COPY --from=weights /models /models
         COPY server.py /app/server.py
         # Everything the server imports, so a missing piece fails the build
         # rather than the first launch.
@@ -63,6 +39,13 @@ services:
     # front door at /run/idol-api/, so it never collides with another model.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/idol-api/black-forest-labs/FLUX.2-klein-4B:/models/black-forest-labs/FLUX.2-klein-4B:ro
+      - ../../../data/app-weights/idol-api/facebook/dinov3-vith16plus-pretrain-lvd1689m:/models/facebook/dinov3-vith16plus-pretrain-lvd1689m:ro
+      - ../../../data/app-weights/idol-api/speridlabs/idol:/models/speridlabs/idol:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
@@ -79,10 +62,6 @@ services:
               count: all
               capabilities: [gpu]
     restart: unless-stopped
-
-secrets:
-  hf_token:
-    environment: HF_TOKEN
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

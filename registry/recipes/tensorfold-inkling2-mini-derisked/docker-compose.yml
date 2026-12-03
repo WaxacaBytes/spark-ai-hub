@@ -29,36 +29,16 @@ services:
     # the Spark.
     # Their start.sh / scripts/config.sh defaults are written out as plain
     # `tensorfold-native serve` flags and TENSORFOLD_* / TF_INKLING2_*
-    # variables; their scripts/fetch.sh downloads and prepare.sh SHA-256
-    # checks run at build time.
-    build:
-      context: .
-      dockerfile_inline: |
-        # --- engine: Mia's prepare.sh build of TensorFold's Zig engine -------
-        # NVIDIA's PyTorch 26.07, Zig 0.17.0, TensorFold PR #4441 (dc2ca8a1)
-        # with Mia's patches 0001-0050 (tf.patches=1cc8894236e5), kernels
-        # embedded in the binary, libtfgrammar.so over xgrammar v0.2.8, and the
-        # JPEG/WebP decoders for image input.
-        FROM ghcr.io/waxacabytes/tensorfold-inkling2-spark-ai-hub@sha256:0dd8b7d661234545531cd938a3f353dbd5a0ae817a39a8ffee833900a319a119
-        # --- weights, baked in: `docker rmi` reclaims every byte -------------
-        # Downloaded straight into the image's own layer, so the build never
-        # holds a second copy. The files and revisions are Mia's fetch.sh pins,
-        # and the SHA-256s her prepare.sh checks once are checked here.
-        RUN pip install --no-cache-dir "huggingface_hub>=1.0"
-        # The target: 19.5 GB derisked shard + 0.6 GB MTP module (upstream's,
-        # byte for byte), at Blackfrost's revision. Mia never downloads this
-        # folder for you; the shard SHA-256 checked below is the one her
-        # scripts/config.sh pins for RERISKED=1 (the derivative README's).
-        RUN HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60 python3 -c "from huggingface_hub import snapshot_download; snapshot_download('Blackfrost-AI/Inkling-2-Mini-Derisked', revision='c352150aacc7d0ca4f6e4f4994cfe39b1077daa8', local_dir='/models/Inkling-2-Mini-Derisked', allow_patterns=['config.json', 'generation_config.json', 'hf_quant_config.json', 'chat_template.jinja', 'processor_config.json', 'special_tokens_map.json', 'tokenizer.json', 'tokenizer_config.json', 'tiktoken/tokenizer.model', 'model.safetensors.index.json', 'README.md', 'mtp.safetensors', 'model-00001-of-00001.safetensors'], max_workers=8)" && \
-            rm -rf /models/Inkling-2-Mini-Derisked/.cache && \
-            echo "b1156b5d53ddabf927a8e3f209eebc5da610d2b90ed8c14a6a945b78080bef21  /models/Inkling-2-Mini-Derisked/model-00001-of-00001.safetensors" | sha256sum -c - && \
-            echo "7c3b651317f01f73bcf4e1dceba66ef8b7e1a1eac6bc171e882e690a4b10a1d2  /models/Inkling-2-Mini-Derisked/mtp.safetensors" | sha256sum -c -
-        # The DFlash2 draft model: 5 layers, 0.49B, about 1 GB.
-        RUN HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60 python3 -c "from huggingface_hub import snapshot_download; snapshot_download('incoai/Inkling-2-Mini-DFlash2', revision='4f9088ea66c21f2b99ed657d1941c306b03e84d2', local_dir='/models/Inkling-2-Mini-DFlash2', allow_patterns=['config.json', 'README.md', 'model.safetensors'])" && \
-            rm -rf /models/Inkling-2-Mini-DFlash2/.cache && \
-            echo "217980ab00d116693fa5946df7bbfd967caf5fac1f529afd541fbd470ddb54ee  /models/Inkling-2-Mini-DFlash2/model.safetensors" | sha256sum -c -
-        WORKDIR /workspace
-    image: spark-ai-hub/tensorfold-inkling2-mini-derisked:c4-dc2ca8a-1cc8894236e5
+    # variables. Their scripts/fetch.sh pins are the revisions and files
+    # recipe.yaml's `weights:` declares; the Repos store checks every file
+    # against the SHA-256 Hugging Face lists for it, which covers the
+    # checksums their prepare.sh verifies.
+    # The engine is Mia's prepare.sh build of TensorFold's Zig engine:
+    # NVIDIA's PyTorch 26.07, Zig 0.17.0, TensorFold PR #4441 (dc2ca8a1) with
+    # Mia's patches 0001-0050 (tf.patches=1cc8894236e5), kernels embedded in
+    # the binary, libtfgrammar.so over xgrammar v0.2.8, and the JPEG/WebP
+    # decoders for image input. Run as published: it holds no weights.
+    image: ghcr.io/waxacabytes/tensorfold-inkling2-spark-ai-hub@sha256:0dd8b7d661234545531cd938a3f353dbd5a0ae817a39a8ffee833900a319a119
     container_name: spark-ai-hub-tensorfold-inkling2-mini-derisked
     networks:
       - spark-ai-hub-net
@@ -66,8 +46,14 @@ services:
     ulimits:
       memlock: -1
       stack: 67108864
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/tensorfold-inkling2-mini-derisked/Blackfrost-AI/Inkling-2-Mini-Derisked:/models/Inkling-2-Mini-Derisked:ro
+      - ../../../data/app-weights/tensorfold-inkling2-mini-derisked/incoai/Inkling-2-Mini-DFlash2:/models/Inkling-2-Mini-DFlash2:ro
     environment:
-      # Offline: the checkpoint is in the image and served from its path.
+      # Offline: the checkpoint is in the Repos store, mounted below.
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
       - TENSORFOLD_NO_UPDATE_CHECK=1

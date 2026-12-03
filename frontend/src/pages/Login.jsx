@@ -49,7 +49,7 @@ export default function Login() {
           <p className="text-sm text-text-muted m-0 leading-relaxed">{pendingNotice}</p>
           <button
             onClick={() => window.location.reload()}
-            className="mt-6 w-full py-2.5 rounded-xl bg-surface-high text-text border border-outline-dim text-sm font-semibold cursor-pointer hover:bg-surface-highest transition-colors"
+            className="btn btn-quiet mt-6 w-full"
           >
             Back to sign in
           </button>
@@ -65,9 +65,9 @@ export default function Login() {
       </h2>
       <p className="text-sm text-text-dim m-0 mb-6 leading-relaxed">
         {isSetup
-          ? 'This Hub has no accounts yet. The first one you create owns it — it can approve everyone who signs up after you.'
+          ? 'The first account owns this Hub and approves everyone who signs up later.'
           : isRegister
-            ? 'Your account will be created straight away, but an administrator has to approve it before you can sign in.'
+            ? 'An administrator has to approve your account before you can sign in.'
             : 'Sign in to use the apps and models on this Spark.'}
       </p>
 
@@ -95,9 +95,9 @@ export default function Login() {
         <button
           type="submit"
           disabled={busy}
-          className="mt-1 w-full py-2.5 rounded-xl bg-primary text-primary-on border-none text-sm font-bold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-default transition-opacity"
+          className="btn btn-primary mt-1 w-full"
         >
-          {busy ? 'Working…' : isSetup ? 'Create account & sign in' : isRegister ? 'Request access' : 'Sign in'}
+          {busy ? 'Working…' : isSetup ? 'Create account' : isRegister ? 'Request access' : 'Sign in'}
         </button>
       </form>
 

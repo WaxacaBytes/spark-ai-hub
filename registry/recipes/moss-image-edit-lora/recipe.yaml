@@ -1,7 +1,7 @@
 name: "MOSS Image Edit LoRA"
 slug: moss-image-edit-lora
 version: "1.0.0"
-description: "chinoll's reference-conditioned MOSS Image Edit LoRA, served with its pinned MOSS-Image-SFT base and the publisher's own sampler. Give edit_image one to four reference pictures and an instruction; the pictures stay visible to the model while it generates. Edits come out at about 0.25 MP (long edge 512), the scale the LoRA was trained at. Weights, sampler and dependencies are baked into one offline image."
+description: "chinoll's reference-conditioned MOSS Image Edit LoRA, served with its pinned MOSS-Image-SFT base and the publisher's own sampler. Give edit_image one to four reference pictures and an instruction; the pictures stay visible to the model while it generates. Edits come out at about 0.25 MP (long edge 512), the scale the LoRA was trained at. Runs fully offline."
 author: "chinoll / Chenkin-x · for OpenMOSS"
 source: "community"
 website: "https://huggingface.co/chinoll/Moss-Image-Edit"
@@ -36,6 +36,13 @@ tags:
   - lora
   - multi-reference
 weights_gb: 27.6
+weights:
+  - repo: OpenMOSS-Team/MOSS-Image-SFT
+    revision: fc5de0d56fc910cbca6f6625a70f5f582b26deb1
+    ignore: ["assets/*"]
+  - repo: chinoll/Moss-Image-Edit
+    revision: 3be9c40037e1b89b17aa85ff6f8ee805872aa558
+    files: ["adapter_config.json", "adapter_model.safetensors"]
 render_seconds: 14
 render_workload: "one picture, 512x288 out, 30 steps, warm (the first edit after a start: 128 s)"
 requires_hf_token: false

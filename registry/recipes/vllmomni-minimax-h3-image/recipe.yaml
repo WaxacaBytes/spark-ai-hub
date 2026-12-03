@@ -33,7 +33,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 60
   gpu: true
 status: experimental
@@ -46,6 +46,13 @@ arch: dense
 quantization: "FP8"
 prompt_guide: "minimax-h3-image"
 weights_gb: 135.3
+weights:
+  - repo: MiniMaxAI/MiniMax-H3-Image
+    revision: 492fd8c4eca666f1085f57e30738c1e0d86b3439
+    files: ["LICENSE", "model_index.json", "pdd_config.json", "pdd_fused_heads.safetensors", "processor/*", "scheduler/*", "tokenizer/*", "transformer/*", "vae/*"]
+  - repo: MiniMaxAI/MiniMax-H3
+    revision: 0919fb684102ef115126612f3fbb84d1027e7317
+    files: ["text_encoder/*"]
 render_seconds: 18.0
 render_workload: "1344x768 (rendered on a 2048x2048-area canvas), 6 steps"
 load_seconds: 634

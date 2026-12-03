@@ -11,32 +11,18 @@ services:
     # Image: lmsysorg/sglang:v0.5.19-cu130 -- a stable numbered release (not a
     # rolling dev/nightly tag), arm64 manifest present, and FLUX.2 klein 4B is
     # in its diffusion registry.
-    build:
-      context: .
-      dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        # The repo also ships the transformer a second time as one 7.2 GB
-        # single-file checkpoint for ComfyUI; the diffusers layout SGLang loads
-        # does not use it, so it is skipped.
-        #
-        # Downloaded to a plain directory, not the HF cache: SGLang resolves a
-        # repo id through snapshot_download, and offline that refuses a cached
-        # snapshot with any file missing (IncompleteSnapshotError, crash loop).
-        # A local path is loaded as-is.
-        ENV HF_HUB_DISABLE_XET=1
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('black-forest-labs/FLUX.2-klein-4B', local_dir='/models/FLUX.2-klein-4B', ignore_patterns=['flux-2-klein-4b.safetensors', '*.jpg', '*.png'])"
-        FROM lmsysorg/sglang:v0.5.19-cu130
-        COPY --from=weights /models /models
-    image: spark-ai-hub/sglang-flux2-klein-4b:v0.5.19-cu130
+    image: lmsysorg/sglang:v0.5.19-cu130
     container_name: spark-ai-hub-sglang-flux2-klein-4b
     # No published port: the Hub reaches this container by name through its
     # front door at /run/sglang-flux2-klein-4b/, so it never collides with the
     # LLM and both can run at once.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/sglang-flux2-klein-4b/black-forest-labs/FLUX.2-klein-4B:/models/FLUX.2-klein-4B:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}

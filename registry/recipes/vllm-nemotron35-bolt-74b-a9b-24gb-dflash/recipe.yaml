@@ -45,7 +45,13 @@ active_params_b: 9
 arch: moe
 quantization: "IQ2"
 speculative_method: "dflash"
+artificial_analysis_index: null
 weights_gb: 25.1
+weights:
+  - repo: nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB
+    revision: c6cc2e8ffa353403213d6b9b18aaf8eb684d705a
+  - repo: nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr
+    revision: 4c6a5613b6d887194a3a5493e3a18a5b3930bb86
 tokens_per_second: 73.4
 tokens_per_second_editing: 73.4
 editing_workload: "code-edit"

@@ -32,7 +32,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 20
   gpu: true
 status: experimental
@@ -42,6 +42,9 @@ params_b: 20
 arch: dense
 quantization: "NVFP4"
 weights_gb: 30.4
+weights:
+  - repo: lmsys/qwen-image-2512-modelopt-nvfp4-sglang
+    ignore: ["*.jpg", "*.png", "*.webp", "assets/*"]
 requires_hf_token: false
 # The Hub's image tools use these whenever an agent leaves them unset. Steps are
 # the Hub owner's choice for speed; the model card's quickstart only shows 50.

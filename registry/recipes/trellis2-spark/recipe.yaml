@@ -29,7 +29,7 @@ ui:
   proxy: true
   path: "/"
 docker:
-  build: true
+  build: false
   build_time_minutes: 5
   gpu: true
 status: official
@@ -44,3 +44,6 @@ cover:
   grade: false
   credit: "TRELLIS.2 teaser, Microsoft"
   source: "https://github.com/microsoft/TRELLIS.2/blob/main/assets/teaser.webp"
+weights:
+  - repo: microsoft/TRELLIS.2-4B
+  - repo: briaai/RMBG-2.0

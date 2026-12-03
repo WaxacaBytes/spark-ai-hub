@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-09"
@@ -43,10 +42,17 @@ gated_repos:
 lora:
   bases:
     - ltxpipelines-ltx25-bf16
-  file: "/lora/ltx-2.5-22b-ic-lora-refine-details-1.0.safetensors"
+  file: "Lightricks/LTX-2.5-22b-IC-LoRA-Refine-Details/ltx-2.5-22b-ic-lora-refine-details-1.0.safetensors"
   strength: 1.0
 # Settings it brings on top of its base model's.
 video_defaults:
   seconds: 4
   notes: "Refine details: pass the clip as `video` and describe it with the detail you want, the card's way: <shot and scene>, deep focus, photoreal, 8K, sharp photographic detail, crisp faces and clothing texture, natural grain, high resolution footage."
   source: "https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Refine-Details"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Lightricks/LTX-2.5-22b-IC-LoRA-Refine-Details
+    revision: "4912c478b35dd96b6cdcc5f7c7ff9d72c2c57929"
+    files:
+      - "ltx-2.5-22b-ic-lora-refine-details-1.0.safetensors"

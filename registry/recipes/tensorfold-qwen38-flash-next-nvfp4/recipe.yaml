@@ -47,8 +47,11 @@ active_params_b: 6
 arch: moe
 quantization: "NVFP4"
 speculative_method: "mtp"
-artificial_analysis_index: 46
+artificial_analysis_index: 28
 weights_gb: 102.3
+weights:
+  - repo: nvidia/Qwen3.8-Flash-Next-FP4-Local
+    revision: b9ce18a6887e18c089fdea8509a33e63429a3300
 release_date: "2026-10-18"
 requires_hf_token: false
 tokens_per_second: 54.5

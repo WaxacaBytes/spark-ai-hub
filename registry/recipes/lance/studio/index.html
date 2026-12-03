@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lance Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%235BBD10'/><path d='M9.5 7.5v9l7-4.5z' fill='%230A2000'/></svg>">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('spark-ai-hub-theme')||'dark'}catch{}</script>
+<style>
+:root{color-scheme:dark;--bg:#0D0D1A;--low:#111122;--card:#161625;--high:#1E1E30;--higher:#26263A;--text:#F0ECF6;--muted:#A8A6B2;
+ --green:#76E22A;--fill:#5BBD10;--on:#0A2000;--line:#3A3A50;--thin:rgba(255,255,255,.08);--red:#FF6B6B;--soft:rgba(118,226,42,.12)}
+[data-theme=light]{color-scheme:light;--bg:#F5F6FA;--low:#fff;--card:#fff;--high:#F0F1F5;--higher:#E4E5EB;--text:#1A1A2E;--muted:#5A5A6E;
+ --green:#3D8C00;--fill:#5BBD10;--on:#0A2000;--line:#C9C9D4;--thin:rgba(0,0,0,.09);--red:#DC3545;--soft:rgba(76,175,0,.12)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+h1,h2,h3{margin:0;font-family:Sora,Inter,system-ui,sans-serif;letter-spacing:-.01em}
+svg{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:1680px;margin:auto;padding:20px clamp(16px,2.5vw,40px) 56px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+header h1{font-size:24px}
+header a{margin-left:auto;color:var(--muted);text-decoration:none;font-weight:600;white-space:nowrap}
+header a:hover{color:var(--green)}
+
+.tasks{display:grid;grid-template-columns:3fr 2fr 2fr;gap:20px;margin-bottom:22px}
+.tasks h2{font-size:14px;color:var(--muted);margin-bottom:8px}
+.tasks .row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.task{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:92px;padding:12px 8px;
+ border:2px solid transparent;border-radius:16px;background:var(--card);font-weight:600;line-height:1.25;text-align:center;box-shadow:0 0 0 1px var(--thin)}
+.task svg{width:26px;height:26px;color:var(--muted)}
+.task:hover{background:var(--high)}
+.task[aria-pressed=true]{border-color:var(--fill);background:var(--soft)}
+.task[aria-pressed=true] svg{color:var(--green)}
+
+.main{display:grid;grid-template-columns:minmax(340px,460px) minmax(0,1fr);gap:22px;align-items:start}
+.card{background:var(--card);border-radius:20px;box-shadow:0 0 0 1px var(--thin);padding:20px}
+form{display:grid;gap:20px;min-width:0}
+form>div{min-width:0}
+.q{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-weight:700;font-family:Sora,Inter,system-ui,sans-serif}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:150px;padding:14px;border:2px dashed var(--line);
+ border-radius:16px;background:var(--low);font-weight:600;color:var(--muted);overflow:hidden}
+.drop:hover,.drop.over{border-color:var(--green);color:var(--green)}
+.drop svg{width:30px;height:30px}
+.drop.full{padding:0;border-style:solid;border-color:var(--thin);background:#000}
+.drop img,.drop video{display:block;max-width:100%;max-height:260px}
+.mine{display:flex;gap:8px;overflow-x:auto;margin-top:8px;padding:2px}
+.mine button{flex:none;width:72px;height:54px;padding:0;border:0;border-radius:10px;overflow:hidden;background:#000}
+.mine img{width:100%;height:100%;object-fit:cover;display:block}
+textarea{display:block;width:100%;min-height:132px;max-height:420px;field-sizing:content;resize:vertical;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--low);line-height:1.5}
+textarea::placeholder{color:var(--muted);opacity:.8}
+.under{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:0;border-radius:99px;background:var(--high);font-weight:600;font-size:14px;text-decoration:none;color:inherit}
+.chip:hover:not(:disabled){background:var(--higher)}
+.chip.magic{background:var(--soft);color:var(--green)}
+.chip:disabled{opacity:.6}
+.shapes{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.pick{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:10px 2px;border:2px solid transparent;border-radius:12px;background:var(--high);font-weight:600;font-size:14px}
+.pick i{display:block;border:2px solid var(--muted);border-radius:3px}
+.pick[aria-pressed=true]{border-color:var(--fill);background:var(--soft)}
+.pick[aria-pressed=true] i{border-color:var(--green)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.two{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+details summary{cursor:pointer;font-weight:600;color:var(--muted)}
+details .grid{display:grid;gap:14px;margin-top:14px}
+.slide{display:grid;grid-template-columns:110px minmax(0,1fr) 44px;align-items:center;gap:10px}
+.slide output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--fill)}
+input[type=number]{width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--low)}
+.go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border:0;border-radius:16px;background:var(--fill);color:var(--on);font:700 17px Sora,Inter,system-ui,sans-serif}
+.go:hover{filter:brightness(1.08)}
+.err{color:var(--red);font-weight:600}
+
+.stage{display:flex;flex-direction:column;gap:16px;min-width:0}
+.screen{position:relative;display:flex;align-items:center;justify-content:center;min-height:min(56vh,560px);border-radius:16px;background:var(--low);overflow:hidden}
+.screen video,.screen img{display:block;max-width:100%;max-height:68vh}
+.empty{display:grid;justify-items:center;gap:10px;color:var(--muted);font-weight:600;padding:24px;text-align:center}
+.empty svg{width:44px;height:44px}
+.busy{display:grid;justify-items:center;gap:14px;padding:24px;text-align:center;width:min(420px,100%)}
+.busy b{font:700 44px Sora,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.bar{width:100%;height:8px;border-radius:9px;background:var(--higher);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px;background:var(--fill);transition:width 1s linear}
+.answer{font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.words{color:var(--muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.gallery{margin-top:30px}
+.gallery h2{font-size:18px;margin-bottom:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,44%),1fr));gap:12px}
+.tile{position:relative;aspect-ratio:4/3;padding:0;border:0;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 0 1px var(--thin)}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile[aria-pressed=true]{box-shadow:0 0 0 3px var(--fill)}
+.tile span{position:absolute;left:8px;bottom:8px;display:flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;background:rgba(0,0,0,.7);color:#fff;font-size:13px;font-weight:600}
+.tile.wait{display:grid;place-items:center;background:var(--high);color:var(--muted);font-weight:600}
+@media(max-width:1100px){.tasks{grid-template-columns:1fr;gap:14px}.task{min-height:64px}}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.screen{min-height:240px}}
+@media(max-width:480px){.card{padding:16px}.shapes{grid-template-columns:repeat(3,1fr)}.two{grid-template-columns:1fr}.task{font-size:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header><h1>Lance Studio</h1><a href="/">Spark AI Hub</a></header>
+ <nav class="tasks" id="tasks" aria-label="What to make"></nav>
+ <div class="main">
+  <form class="card" id="form">
+   <div id="mediaBox">
+    <div class="q" id="mediaQ"></div>
+    <button type="button" class="drop" id="drop"></button>
+    <input type="file" id="file" hidden>
+    <div class="mine" id="mine"></div>
+   </div>
+   <div>
+    <label class="q" for="prompt" id="promptQ"></label>
+    <textarea id="prompt"></textarea>
+    <div class="under" id="under"></div>
+   </div>
+   <div id="shapeBox"><div class="q">Shape</div><div class="shapes" id="shapes"></div></div>
+   <div class="two" id="clipBox">
+    <div><div class="q">Length</div><div class="seg" id="lengths"></div></div>
+    <div><div class="q">Quality</div><div class="seg" id="qualities"></div></div>
+   </div>
+   <details id="fine"><summary>Fine-tune</summary><div class="grid">
+    <label class="slide"><span>Steps</span><input type="range" id="steps" min="10" max="60" value="30"><output></output></label>
+    <label class="slide"><span>Follow words</span><input type="range" id="guidance" min="1" max="15" step="0.5" value="4"><output></output></label>
+    <label class="slide"><span>Shift</span><input type="range" id="shift" min="1" max="10" step="0.5" value="3.5"><output></output></label>
+    <label class="slide" style="grid-template-columns:110px minmax(0,1fr)"><span>Seed</span><input type="number" id="seed" min="0" max="2147483647" placeholder="Random"></label>
+   </div></details>
+   <div class="err" id="err" role="alert" hidden></div>
+   <button class="go" id="go"></button>
+  </form>
+  <section class="stage card" id="stage" aria-live="polite"></section>
+ </div>
+ <section class="gallery" id="gallery" hidden><h2>Your results</h2><div class="tiles" id="tiles"></div></section>
+</div>
+<script>
+const $=id=>document.getElementById(id)
+const I={ // icons
+ film:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.2v5.6l4.8-2.8z"/>',
+ move:'<rect x="3" y="4" width="13" height="13" rx="2.5"/><path d="m4 14 3.5-3.5L12 15"/><path d="M19 9v11H8"/><path d="m13 11 3 0"/>',
+ pic:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17.5 5-4.5 3.5 3 3.5-3.5 4.5 4"/>',
+ cut:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m9 15 .6-2.6 5-5 2 2-5 5z"/>',
+ brush:'<path d="M4 20c0-3 1.6-4.5 3.6-4.5S11 17 11 18.2 9.800 20 8 20z"/><path d="M10 15.500 19 5.500"/>',
+ askv:'<path d="M4 5h16v11h-8l-4.500 4v-4H4z"/><path d="M10.500 8v5l4-2.500z"/>',
+ askp:'<path d="M4 5h16v11h-8l-4.500 4v-4H4z"/><path d="M10 8.700a2 2 0 1 1 2.800 1.900c-.6.300-.8.600-.8 1.100"/><path d="M12 13.700v.01"/>',
+ star:'<path d="m12 3 1.900 5.100L19 10l-5.100 1.900L12 17l-1.900-5.100L5 10l5.100-1.900z"/><path d="M19 16v4M17 18h4"/>',
+ up:'<path d="M12 16V5M7.500 9 12 4.500 16.500 9"/><path d="M4 16v3.500h16V16"/>',
+ down:'<path d="M12 4.500V16M7.500 12l4.500 4.500L16.500 12"/><path d="M4 16v3.500h16V16"/>',
+ again:'<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9"/><path d="M19.500 4.500V9H15"/>',
+ bin:'<path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7"/>'}
+const svg=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+// What each task is called, reads, makes and asks for.
+const T={
+ t2v:{group:'Create',icon:'film',name:'Video from words',makes:'video',ask:'What happens in it?',go:'Make the video',hint:'A fox runs through fresh snow at sunrise'},
+ i2v:{group:'Create',icon:'move',name:'Video from a picture',reads:'image',makes:'video',media:'Picture to start from',ask:'What should move?',go:'Make the video',hint:'She turns to the camera and smiles'},
+ t2i:{group:'Create',icon:'pic',name:'Picture from words',makes:'image',ask:'What is in it?',go:'Make the picture',hint:'A cat holds a poster with rainbow text "STOP"'},
+ video_edit:{group:'Edit',icon:'cut',name:'Edit a video',reads:'video',makes:'video',media:'Video to edit',note:'first 6 seconds',ask:'What should change?',go:'Edit the video',hint:'Make the car red and the road snowy'},
+ image_edit:{group:'Edit',icon:'brush',name:'Edit a picture',reads:'image',makes:'image',media:'Picture to edit',ask:'What should change?',go:'Edit the picture',hint:'Remove the hat'},
+ x2t_video:{group:'Ask',icon:'askv',name:'Ask about a video',reads:'video',makes:'text',media:'Video',ask:'Your question',go:'Ask',hint:'Describe this video in detail'},
+ x2t_image:{group:'Ask',icon:'askp',name:'Ask about a picture',reads:'image',makes:'text',media:'Picture',ask:'Your question',go:'Ask',hint:'Describe this picture in detail'}}
+const SHAPES=['16:9','9:16','1:1','4:3','3:4','21:9']
+const s={task:'t2v',shape:'16:9',auto:true,seconds:5,quality:'480p',media:{},prompts:{},undo:null,improving:false,
+ now:0,llm:null,jobs:[],results:[],shown:null,watch:null}
+
+async function call(path,opt){
+ const r=await fetch(path,opt)
+ if(!(r.headers.get('content-type')||'').includes('json'))throw Error(r.redirected?'Sign in to the Hub again.':'Lance is not answering.')
+ const d=await r.json(); if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'That did not work.'); return d}
+function fail(e){$('err').textContent=e?e.message||e:'';$('err').hidden=!e}
+const clock=t=>{t=Math.max(0,Math.round(t));return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`}
+// How long the last one like it took.
+const like=j=>[j.task,j.steps,...(T[j.task].makes==='video'&&j.task!=='video_edit'?[j.quality,j.shape,j.asked]:[])].join()
+const usual=j=>s.results.find(r=>like(r)===like(j))?.took
+
+// ---- the form
+function tasks(){
+ $('tasks').innerHTML=['Create','Edit','Ask'].map(g=>`<div><h2>${g}</h2><div class="row">${Object.entries(T).filter(([,t])=>t.group===g)
+  .map(([k,t])=>`<button type="button" class="task" data-task="${k}" aria-pressed="${k===s.task}">${svg(t.icon)}${t.name}</button>`).join('')}</div></div>`).join('')}
+function form(){
+ const t=T[s.task]
+ tasks()
+ $('mediaBox').hidden=!t.reads
+ if(t.reads){$('mediaQ').innerHTML=`<span>${t.media}</span>${t.note?`<span style="font-weight:500;color:var(--muted)">${t.note}</span>`:''}`;drop();mine()}
+ $('promptQ').textContent=t.ask
+ $('prompt').placeholder=t.hint
+ $('prompt').value=s.prompts[s.task]||''
+ const clip=s.task==='t2v'||s.task==='i2v'
+ $('shapeBox').hidden=!(clip||s.task==='t2i'); $('clipBox').hidden=!clip; $('fine').hidden=t.makes==='text'
+ picks(); under(); $('go').innerHTML=svg(t.icon)+t.go; fail()}
+function picks(){
+ $('shapes').innerHTML=SHAPES.map(r=>{const [w,h]=r.split(':').map(Number),k=26/Math.max(w,h);return `<button type="button" class="pick" data-shape="${r}" aria-pressed="${r===s.shape}"><i style="width:${w*k}px;height:${h*k}px"></i>${r}</button>`}).join('')
+ $('lengths').innerHTML=[3,5,8,10].map(n=>`<button type="button" class="pick" data-seconds="${n}" aria-pressed="${n===s.seconds}">${n} s</button>`).join('')
+ $('qualities').innerHTML=['360p','480p'].map(n=>`<button type="button" class="pick" data-quality="${n}" aria-pressed="${n===s.quality}">${n}</button>`).join('')}
+function under(){
+ if(!['t2v','i2v'].includes(s.task)){$('under').innerHTML='';return}
+ $('under').innerHTML=(s.llm?`<button type="button" class="chip magic" id="improve" ${s.improving?'disabled':''}>${svg('star')}${s.improving?'Writing…':`Improve with ${esc(s.llm.name)}`}</button>`
+  :`<a class="chip" href="/">${svg('star')}Start a language model to improve this</a>`)
+  +(s.undo&&s.undo.task===s.task?`<button type="button" class="chip" id="undo">${svg('again')}Back to my words</button>`:'')}
+const media=()=>s.media[T[s.task].reads]
+function drop(){
+ const m=media(),kind=T[s.task].reads,d=$('drop')
+ d.classList.toggle('full',!!m)
+ d.setAttribute('aria-label',`Choose a ${kind==='image'?'picture':'video'}`)
+ d.innerHTML=!m?`${svg('up')}Choose or drop a ${kind==='image'?'picture':'video'}`:kind==='image'?`<img src="${m.url}" alt="">`:`<video src="${m.url}" muted autoplay loop playsinline></video>`
+ $('file').accept=kind+'/*'}
+function mine(){
+ const kind=T[s.task].reads,own=s.results.filter(r=>T[r.task].makes===kind).slice(0,12)
+ $('mine').hidden=!own.length
+ $('mine').innerHTML=own.map(r=>`<button type="button" data-use="${r.id}" aria-label="Use this result"><img src="files/${r.id}.jpg" alt=""></button>`).join('')}
+function setMedia(kind,m){s.media[kind]=m;drop()
+ if(kind==='image'&&s.task==='i2v')shapeFrom(m)}
+function shapeFrom(m){const i=new Image;i.onload=()=>{const off=r=>{const [w,h]=r.split(':');return Math.abs(Math.log(w/h)-Math.log(i.width/i.height))}
+ s.shape=[...SHAPES].sort((a,b)=>off(a)-off(b))[0];picks()};i.src=m.url}
+function take(f){const kind=T[s.task].reads;if(!f)return
+ if(!f.type.startsWith(kind+'/'))return fail(`That is not a ${kind==='image'?'picture':'video'}.`)
+ fail();setMedia(kind,{file:f,url:URL.createObjectURL(f)})}
+function useResult(id,task){const r=s.results.find(r=>r.id===id);if(task){s.task=task;form()}
+ setMedia(T[s.task].reads,{id,url:`files/${r.file}`});if(task)$('form').scrollIntoView({block:'start',behavior:'smooth'})}
+function body(){const f=new FormData,m=media();f.set('task',s.task);f.set('prompt',$('prompt').value)
+ if(T[s.task].reads&&m)m.file?f.set('file',m.file):f.set('from_result',m.id);return f}
+
+$('tasks').onclick=e=>{const b=e.target.closest('[data-task]');if(b){s.task=b.dataset.task;form();if(s.task==='i2v'&&media())shapeFrom(media())}}
+$('form').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset
+ if(d.shape){s.shape=d.shape;picks()}
+ else if(d.seconds){s.seconds=+d.seconds;picks()}
+ else if(d.quality){s.quality=d.quality;picks()}
+ else if(d.use)useResult(d.use)
+ else if(b.id==='improve')improve()
+ else if(b.id==='undo'){$('prompt').value=s.prompts[s.task]=s.undo.text;s.undo=null;under()}}
+$('drop').onclick=()=>$('file').click()
+$('file').onchange=e=>{take(e.target.files[0]);e.target.value=''}
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
+$('drop').ondragleave=()=>$('drop').classList.remove('over')
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');take(e.dataTransfer.files[0])}
+$('prompt').oninput=()=>{s.prompts[s.task]=$('prompt').value}
+for(const r of document.querySelectorAll('input[type=range]')){const show=()=>r.nextElementSibling.value=r.value;r.oninput=show;show()}
+async function improve(){
+ const task=s.task,text=$('prompt').value;fail();s.improving=true;under()
+ try{const d=await call('api/improve',{method:'POST',body:body()});s.prompts[task]=d.prompt;s.undo={task,text};if(s.task===task)$('prompt').value=d.prompt}
+ catch(e){fail(e)} s.improving=false;under()}
+$('form').onsubmit=async e=>{e.preventDefault();fail();const f=body()
+ f.set('seconds',s.seconds);f.set('quality',s.quality);if(!$('shapeBox').hidden)f.set('shape',s.shape)
+ for(const k of ['steps','guidance','shift'])f.set(k,$(k).value)
+ if($('seed').value!=='')f.set('seed',$('seed').value)
+ $('go').disabled=true
+ try{const j=await call('api/run',{method:'POST',body:f});s.watch=j.id;s.shown=j.id;await refresh();if(innerWidth<900)$('stage').scrollIntoView({behavior:'smooth'})}
+ catch(x){fail(x)} $('go').disabled=false}
+
+// ---- what is being made, and what was
+let drawn=''
+function stage(){
+ const j=s.jobs.find(j=>j.id===s.shown)||(!s.results.some(r=>r.id===s.shown)&&s.jobs[0]),r=s.results.find(r=>r.id===s.shown)||(!j&&s.results[0])
+ const key=j?`${j.id}${j.state}`:r?r.id:'none'
+ if(j&&j.state==='running'){const t=s.now-j.started+(Date.now()-s.at)/1000,u=usual(j),n=j.step||0,left=n>2?t/n*(j.steps-n):u?u-t:0
+  if(drawn!==key)$('stage').innerHTML=`<div class="screen"><div class="busy"><h2>${j.task.startsWith('x2t')?'Looking…':'Making it…'}</h2><b id="tick"></b><div class="bar" id="bar"><i></i></div><span id="left" class="words"></span></div></div><div class="words">${esc(j.prompt)}</div>${j.task.startsWith('x2t')?'':`<div class="acts"><button class="chip" data-drop="${j.id}">${svg('bin')}Stop</button></div>`}`
+  $('tick').textContent=clock(t);$('bar').hidden=!left;if(left)$('bar').firstChild.style.width=Math.min(98,t/(t+Math.max(0,left))*100)+'%';$('left').textContent=left>1?`About ${clock(left)} left`:''
+  drawn=key;return}
+ if(drawn===key)return; drawn=key
+ if(j&&j.state==='waiting')$('stage').innerHTML=`<div class="screen"><div class="busy"><h2>Next in line</h2></div></div><div class="words">${esc(j.prompt)}</div><div class="acts"><button class="chip" data-drop="${j.id}">${svg('bin')}Cancel</button></div>`
+ else if(j)$('stage').innerHTML=`<div class="screen"><div class="busy"><h2>That did not work</h2><span class="err">${esc(j.error)}</span></div></div><div class="acts"><button class="chip" data-drop="${j.id}">${svg('bin')}Clear</button></div>`
+ else if(!r)$('stage').innerHTML=`<div class="screen"><div class="empty">${svg('film')}Your result shows here</div></div>`
+ else{const t=T[r.task],vid=r.file.endsWith('mp4'),b=(task,icon,n)=>`<button class="chip" data-next="${task}" data-id="${r.id}">${svg(icon)}${n}</button>`
+  const next=t.makes==='video'?b('video_edit','cut','Edit')+b('x2t_video','askv','Ask about it'):t.makes==='image'?b('i2v','move','Make it move')+b('image_edit','brush','Edit')+b('x2t_image','askp','Ask about it'):''
+  $('stage').innerHTML=`<div class="screen">${vid?`<video src="files/${r.file}" poster="files/${r.id}.jpg" controls autoplay loop muted playsinline></video>`:`<img src="files/${r.file}" alt="">`}</div>`
+   +(r.answer?`<div class="answer">${esc(r.answer)}</div>`:'')+(r.prompt?`<div class="words">${esc(r.prompt)}</div>`:'')
+   +`<div class="acts">${t.makes==='text'?'':`<a class="chip magic" href="files/${r.file}" download="lance-${r.id}.${r.file.split('.')[1]}">${svg('down')}Download</a>`}${next}<button class="chip" data-words="${r.id}">${svg('again')}Same words and settings</button><button class="chip" data-del="${r.id}">${svg('bin')}Delete</button></div>`}}
+function gallery(){
+ $('gallery').hidden=!(s.results.length+s.jobs.length)
+ const html=s.jobs.slice().reverse().map(j=>`<button class="tile wait" data-show="${j.id}" aria-pressed="${j.id===s.shown}">${{waiting:'Waiting',running:'Making it…',failed:'Did not work'}[j.state]}</button>`).join('')
+  +s.results.map(r=>`<button class="tile" data-show="${r.id}" aria-pressed="${r.id===s.shown}"><img loading="lazy" src="files/${r.id}.jpg" alt="${esc(r.prompt.slice(0,80))}"><span>${T[r.task].makes==='text'?'Answer':T[r.task].makes==='video'?`${Math.round(r.seconds)} s`:'Picture'}</span></button>`).join('')
+ if($('tiles').dataset.html!==html){$('tiles').innerHTML=html;$('tiles').dataset.html=html}}
+$('tiles').onclick=e=>{const b=e.target.closest('[data-show]');if(b){s.shown=b.dataset.show;stage();gallery();$('stage').scrollIntoView({block:'nearest',behavior:'smooth'})}}
+$('stage').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset
+ if(d.next)useResult(d.id,d.next)
+ else if(d.words){const r=s.results.find(r=>r.id===d.words);s.task=r.task;s.prompts[r.task]=r.prompt;s.shape=r.shape;s.quality=r.quality;s.seconds=r.asked;form()
+  for(const k of ['steps','guidance','shift']){$(k).value=r[k];$(k).oninput()} $('seed').value=r.seed}
+ else if(d.del||d.drop){try{await call(d.del?`api/results/${d.del}`:`api/jobs/${d.drop}`,{method:'DELETE'})}catch(x){fail(x)} s.shown=null;refresh()}}
+let timer
+async function refresh(){
+ clearTimeout(timer)
+ try{const d=await call('api/state'),had=s.results.length,name=s.llm?.id
+  Object.assign(s,d,{at:Date.now()})
+  if(s.llm?.id!==name)under()
+  if(had!==s.results.length&&T[s.task].reads)mine()
+  if(s.shown===null)s.shown=s.jobs[0]?.id??s.results[0]?.id??null
+  stage();gallery()}catch{}
+ timer=setTimeout(refresh,s.jobs.some(j=>j.state!=='failed')?2000:8000)}
+setInterval(()=>{if(s.jobs.some(j=>j.id===s.shown&&j.state==='running'))stage()},1000)
+form();refresh()
+</script>
+</body>
+</html>

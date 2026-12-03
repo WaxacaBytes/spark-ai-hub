@@ -17,7 +17,7 @@ import aiohttp
 
 from daemon.config import settings
 from daemon.db import get_db
-from daemon.services import proxy_service
+from daemon.services import engine_store, proxy_service, repo_store
 from daemon.models.container import ContainerInfo
 from daemon.services.registry_service import get_recipe_dir, get_recipe
 
@@ -630,6 +630,9 @@ async def _prune_orphaned_images() -> str:
     installing = {slug for slug, action in _pending_actions.items() if action == "installing"}
     for slug in await get_installed_slugs() | installing:
         keep.update(_parse_compose_images(slug))
+    # Engines someone chose to keep at uninstall (engine_store): kept until
+    # they are deleted from the Engines page.
+    keep.update(engine_store.kept())
 
     proc = await asyncio.create_subprocess_exec(
         "docker", "ps", "-a", "--format", "{{.Image}}",
@@ -661,19 +664,37 @@ async def _prune_orphaned_images() -> str:
         if rc == 0:
             removed += 1
 
-    # Plain dangling (untagged) layers are always safe to sweep too.
+    # Untagged images next. Not `docker image prune`: a stock image pinned by
+    # digest (`lmsysorg/sglang@sha256:...`) is pulled without a tag, so Docker
+    # calls it dangling the moment its app is stopped, and that sweep deleted
+    # the engines of stopped apps (2026-12-02: Qwen-Image-2.1, its Turbo and
+    # MiniMax-H3-Image), each a 30 GB re-pull on the next Launch. An untagged
+    # image goes only if no kept reference resolves to it.
+    kept_ids: set[str] = set()
+    refs = sorted(r for r in keep if r)
+    if refs:
+        proc = await asyncio.create_subprocess_exec(
+            "docker", "image", "inspect", "-f", "{{.Id}}", *refs,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        )
+        out, _ = await proc.communicate()
+        kept_ids = {ln.strip() for ln in out.decode(errors="replace").splitlines() if ln.strip()}
     proc = await asyncio.create_subprocess_exec(
-        "docker", "image", "prune", "-f",
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+        "docker", "images", "-q", "--no-trunc", "--filter", "dangling=true",
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
     )
     out, _ = await proc.communicate()
-    text = (out or b"").decode(errors="replace").strip()
-    dangling = "reclaimed 0B"
-    for line in reversed(text.splitlines()):
-        if line.lower().startswith("total reclaimed space:"):
-            dangling = line.strip()
-            break
-    return f"removed {removed} orphaned image(s); dangling layers: {dangling}"
+    dangling = 0
+    for image_id in dict.fromkeys(out.decode(errors="replace").split()):
+        if image_id in kept_ids:
+            continue
+        proc = await asyncio.create_subprocess_exec(
+            "docker", "rmi", image_id,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        )
+        if await proc.wait() == 0:
+            dangling += 1
+    return f"removed {removed} orphaned image(s) and {dangling} untagged"
 
 
 async def install_recipe(slug: str, api_key: str | None = None,
@@ -684,6 +705,10 @@ async def install_recipe(slug: str, api_key: str | None = None,
         return
 
     compose_file = recipe_dir / "docker-compose.yml"
+    if repo_store.is_store_lora(slug):
+        async for line in _install_store_lora(slug):
+            yield line
+        return
     if not compose_file.is_file():
         yield f"[error] docker-compose.yml not found in {recipe_dir}"
         return
@@ -699,6 +724,15 @@ async def install_recipe(slug: str, api_key: str | None = None,
     build_recipe = bool(recipe and recipe.docker and recipe.docker.build)
 
     yield f"[spark-ai-hub] Starting install for {slug}..."
+
+    # A recipe that mounts its view of the Repos store gets its weights from
+    # there: clone whatever the store lacks, then link the app's view.
+    if repo_store.uses_store(slug):
+        async for line in repo_store.ensure_for_recipe(slug):
+            yield line
+            if line.startswith("[error]"):
+                set_startup_error(slug, line[len("[error] "):])
+                return
 
     # Install acquires the app artifact and nothing else: weights are baked
     # into the image at build time, so there is no separate download phase.
@@ -752,11 +786,40 @@ async def install_recipe(slug: str, api_key: str | None = None,
     yield f"[spark-ai-hub] {slug} installed successfully!"
 
 
+async def _install_store_lora(slug: str) -> AsyncGenerator[str, None]:
+    """A LoRA that loads from the Repos store: nothing to build or pull. Its
+    repo is cloned if the store lacks it, the adapter readied in its view
+    (rewritten for its base when the recipe says `convert`), and that is the
+    install. No image, no container."""
+    yield f"[spark-ai-hub] Starting install for {slug}..."
+    async for line in repo_store.ensure_for_recipe(slug):
+        yield line
+        if line.startswith("[error]"):
+            set_startup_error(slug, line[len("[error] "):])
+            return
+    db = await get_db()
+    try:
+        await db.execute(
+            "INSERT OR REPLACE INTO installed_recipes (slug, status, compose_project) VALUES (?, 'installed', ?)",
+            (slug, _compose_project(slug)),
+        )
+        await db.commit()
+    finally:
+        await db.close()
+    # An older LoRA image this recipe used to build is now orphaned.
+    yield f"[spark-ai-hub] Pruning orphaned images... {await _prune_orphaned_images()}"
+    yield f"[spark-ai-hub] {slug} installed successfully!"
+
+
 async def update_recipe(slug: str, api_key: str | None = None,
                         hub_url: str | None = None) -> AsyncGenerator[str, None]:
     recipe_dir = get_recipe_dir(slug)
     if not recipe_dir:
         yield f"[error] Recipe directory not found for {slug}"
+        return
+    if repo_store.is_store_lora(slug):
+        async for line in _install_store_lora(slug):
+            yield line
         return
 
     compose_file = recipe_dir / "docker-compose.yml"
@@ -770,6 +833,12 @@ async def update_recipe(slug: str, api_key: str | None = None,
         return
     if created_env and runtime_env_file:
         yield f"[spark-ai-hub] Generated runtime config at {runtime_env_file}"
+
+    if repo_store.uses_store(slug):
+        async for line in repo_store.ensure_for_recipe(slug):
+            yield line
+            if line.startswith("[error]"):
+                return
 
     recipe = get_recipe(slug)
     build_recipe = bool(recipe and recipe.docker and recipe.docker.build)
@@ -919,6 +988,14 @@ async def launch_recipe(slug: str, on_line=None, api_key: str | None = None,
     # down cannot delete the network the others are still on.
     await proxy_service.ensure_network()
 
+    # The app's weights are its view of the Repos store, relinked on every
+    # launch so it always matches what recipe.yaml pins.
+    if repo_store.uses_store(slug):
+        try:
+            await asyncio.to_thread(repo_store.build_view, slug)
+        except ValueError as e:
+            return str(e)
+
     cmd = _compose_cmd(slug, recipe_dir) + ["up", "-d"]
     proc = await asyncio.create_subprocess_exec(
         *cmd,
@@ -991,10 +1068,22 @@ async def stop_recipe(slug: str) -> str:
     return "stopped" if proc.returncode == 0 else "failed"
 
 
-async def remove_recipe(slug: str) -> str:
+async def remove_recipe(slug: str, delete_engines: set[str] | None = None) -> str:
+    """Uninstall. Its engines no other installed app runs on are deleted when
+    named in `delete_engines`, else kept (engine_store), as its repos are."""
     recipe_dir = get_recipe_dir(slug)
     if not recipe_dir:
         return f"Recipe directory not found for {slug}"
+    if repo_store.is_store_lora(slug):
+        # No container, no image: only its view, and the record.
+        repo_store.drop_view(slug)
+        db = await get_db()
+        try:
+            await db.execute("DELETE FROM installed_recipes WHERE slug = ?", (slug,))
+            await db.commit()
+        finally:
+            await db.close()
+        return "removed"
 
     # Figure out which images are exclusive to this recipe. We must NOT use
     # `docker compose down --rmi all` blindly: several recipes share a runtime
@@ -1021,7 +1110,10 @@ async def remove_recipe(slug: str) -> str:
     invalidate_docker_lists()
 
     if proc.returncode == 0:
-        for image in removable_images:
+        delete_engines = removable_images & (delete_engines or set())
+        engine_store.keep(removable_images - delete_engines)
+        engine_store.forget(delete_engines)
+        for image in delete_engines:
             rmi_proc = await asyncio.create_subprocess_exec(
                 "docker", "rmi", "-f", image,
                 stdout=asyncio.subprocess.PIPE,
@@ -1039,16 +1131,17 @@ async def remove_recipe(slug: str) -> str:
         # BuildKit's cache, which `docker rmi` never touches. Drop it so the
         # uninstall really does free every byte the recipe consumed.
         await _prune_build_cache()
+        # Its view of the Repos store is only links; the repos stay.
+        repo_store.drop_view(slug)
         db = await get_db()
         try:
             await db.execute("DELETE FROM installed_recipes WHERE slug = ?", (slug,))
             await db.commit()
         finally:
             await db.close()
-        # removable_images only catches this recipe's own final image; its
-        # base/intermediate images (still tagged, now unreferenced) are a
-        # separate leak that a plain `docker rmi` never reaches. Sweep those
-        # too so uninstall really does free every byte (MANIFEST Principle 2).
+        # Its engines go only when asked (above); its base/intermediate images
+        # (still tagged, now unreferenced) are a separate leak that a plain
+        # `docker rmi` never reaches. Sweep those (MANIFEST Principle 2).
         await _prune_orphaned_images()
         return "removed"
     return "failed"

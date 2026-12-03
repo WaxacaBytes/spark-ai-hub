@@ -19,6 +19,7 @@ tags:
   - vllm-omni
   - bf16
 icon: "\U0001F399"
+logo: "/logos/haru.png"
 requirements:
   min_memory_gb: 24
   recommended_memory_gb: 32
@@ -42,4 +43,8 @@ engine: "vLLM-Omni"
 params_b: 5.3
 quantization: "BF16"
 weights_gb: 10.6
+weights:
+  - repo: higurashi-ai/Haru-4B
+    revision: 8d6e83bcd3701a76fc27a764965665da1df7da78
+    files: ["config.json", "model.safetensors", "tokenizer.json", "tokenizer_config.json", "README.md"]
 requires_hf_token: false

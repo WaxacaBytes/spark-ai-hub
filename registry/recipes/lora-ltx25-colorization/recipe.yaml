@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-09"
@@ -43,10 +42,17 @@ gated_repos:
 lora:
   bases:
     - ltxpipelines-ltx25-bf16
-  file: "/lora/ltx-2.5-22b-ic-lora-colorization-0.9.safetensors"
+  file: "Lightricks/LTX-2.5-22b-IC-LoRA-Colorization/ltx-2.5-22b-ic-lora-colorization-0.9.safetensors"
   strength: 1.0
 # Settings it brings on top of its base model's.
 video_defaults:
   seconds: 4
   notes: "Colorization: pass the black-and-white clip as `video`. The card's prompt pattern: Reference shows <the scene> in monochrome. Edited shows the same scene with natural colors restored. COLORIZE <the scene with the colors you want>. Subject identity, framing, and background geometry are identical to the reference; only color information differs between reference and edited."
   source: "https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Colorization"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Lightricks/LTX-2.5-22b-IC-LoRA-Colorization
+    revision: "a2b3d526bfe3b251ba61cdfbf93deb51eb607198"
+    files:
+      - "ltx-2.5-22b-ic-lora-colorization-0.9.safetensors"

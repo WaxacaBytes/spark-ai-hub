@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-09"
@@ -45,7 +44,7 @@ gated_repos:
 lora:
   bases:
     - ltxpipelines-ltx25-bf16
-  file: "/lora/ltx-2.5-22b-ic-lora-alpha-gen-0.9.safetensors"
+  file: "Lightricks/LTX-2.5-22b-IC-LoRA-Alpha-Gen/ltx-2.5-22b-ic-lora-alpha-gen-0.9.safetensors"
   strength: 1.0
   pipeline: "alpha-gen"
 # Settings it brings on top of its base model's.
@@ -53,3 +52,10 @@ video_defaults:
   seconds: 4
   notes: "Alpha matte: pass the clip as `video` and a few words naming the subject as the prompt (the tool needs one; the card: No prompt required). Runs Lightricks' one-stage AlphaGenPipeline on the full LTX-2.5 model with guidance off, so it takes longer than the distilled IC-LoRAs."
   source: "https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Alpha-Gen"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Lightricks/LTX-2.5-22b-IC-LoRA-Alpha-Gen
+    revision: "6184df14b1b560bf9b6447d3ee126bd7e4a88513"
+    files:
+      - "ltx-2.5-22b-ic-lora-alpha-gen-0.9.safetensors"

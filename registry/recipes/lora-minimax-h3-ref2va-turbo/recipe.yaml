@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 6
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -41,7 +40,7 @@ lora:
   bases:
     - sglang-minimax-h3-ref2va-fp8
     - sglang-minimax-h3-ref2va-singularity-int8
-  file: "/lora/minimax_h3_ref2v_turbo_8step_v1.1_768p_bf16.safetensors"
+  file: "lightx2v/Minimax-h3-Turbo/minimax_h3_ref2v_turbo_8step_v1.1_768p_bf16.safetensors"
   strength: 1.0
   alpha: 8
 # Settings it brings on top of its base model's.
@@ -49,3 +48,10 @@ video_defaults:
   steps: 9
   notes: "Needs a reference (picture, clip or sound), as its base does. lightx2v's Ref2V 8-step v1.1 768p adapter uses 8 transformer evaluations (steps 9 on this server). Keep the Ref2VA base model's flow shift: the publisher's shift 6 recommendation applies only to FL2V. List it with another Ref2VA LoRA (Face Swap, Character Swap, ORB360, CardSpin) to run that one in 8 steps too. Tested 2026-10-23 through the Hub on a red balloon rising over a field, seed 1234: a clean clip in 863 s; the Ref2VA 4-step made a clip as clean in 487 s."
   source: "https://huggingface.co/lightx2v/Minimax-h3-Turbo/discussions/57"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: lightx2v/Minimax-h3-Turbo
+    revision: "30f485ed874aa44c8183348ad361c5eabad318da"
+    files:
+      - "minimax_h3_ref2v_turbo_8step_v1.1_768p_bf16.safetensors"

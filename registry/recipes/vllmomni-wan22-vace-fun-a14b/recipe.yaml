@@ -34,7 +34,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 45
   gpu: true
 status: experimental
@@ -45,6 +45,9 @@ active_params_b: 14
 arch: moe
 quantization: "BF16"
 weights_gb: 81.2
+weights:
+  - repo: Pyros13/Wan2.2-VACE-Fun-A14B-Diffusers
+    ignore: ["*.gif", "*.jpg", "*.mp4", "*.png", "*.webp", "assets/*", "docs/*", "examples/*"]
 render_seconds: 2957.7
 render_workload: "4.8 s 16:9 clip from a first frame, 832x480, 50 steps"
 load_seconds: 568

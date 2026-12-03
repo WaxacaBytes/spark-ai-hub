@@ -32,7 +32,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 15
   gpu: true
 status: experimental
@@ -42,6 +42,9 @@ params_b: 6
 arch: dense
 quantization: "BF16"
 weights_gb: 20.5
+weights:
+  - repo: Tongyi-MAI/Z-Image
+    ignore: ["*.jpg", "*.png", "*.webp", "assets/*"]
 render_seconds: 45.6
 render_workload: "1024x1024, 28 steps"
 load_seconds: 71
@@ -52,10 +55,10 @@ requires_hf_token: false
 arena:
   - board: AA-Image-T2I v2.1
     task: text-to-image
-    elo: 890
+    elo: 892
     entry: Z-Image Base
-    votes: 2168
-    read: '2026-10-15'
+    votes: 3546
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/image/leaderboard/text-to-image
 
 cover:

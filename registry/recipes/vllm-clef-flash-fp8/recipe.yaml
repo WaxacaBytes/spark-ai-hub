@@ -40,6 +40,9 @@ params_b: 9
 arch: dense
 quantization: "FP8"
 weights_gb: 17.8
+weights:
+  - repo: Cloudflare/clef-flash
+    revision: 17f0b0ad64efb65d273590632833508766b2aae6
 release_date: "2026-10-01"
 requires_hf_token: false
 integration:

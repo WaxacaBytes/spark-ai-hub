@@ -32,7 +32,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 20
   gpu: true
 status: experimental
@@ -42,6 +42,10 @@ params_b: 9.3
 arch: dense
 quantization: "NVFP4"
 weights_gb: 38.3
+weights:
+  - repo: ideogram-ai/ideogram-4-fp8
+  - repo: Comfy-Org/Ideogram-4
+    files: ["diffusion_models/ideogram4_nvfp4_mixed.safetensors", "diffusion_models/ideogram4_unconditional_nvfp4_mixed.safetensors"]
 render_seconds: 106.6
 render_workload: "1024x1024, V4_QUALITY_48 preset"
 load_seconds: 131
@@ -70,8 +74,8 @@ image_defaults:
 arena:
   - board: AA-Image-T2I v2.1
     task: text-to-image
-    elo: 1023
+    elo: 1024
     entry: Ideogram 4.0 (Quality)
-    votes: 10381
-    read: '2026-10-15'
+    votes: 11668
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/image/leaderboard/text-to-image

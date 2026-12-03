@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useStore } from '../store'
+import UninstallConfirm from '../components/UninstallConfirm'
 import { useThemedLogo } from '../hooks/useThemedLogo'
 import { openUrl } from '../lib/urls'
 import { fillPlaceholders, hubOrigin } from '../lib/urls'
@@ -8,7 +9,8 @@ import { hasSecret, maskIn } from '../lib/secret'
 import { useApiKey } from '../hooks/useApiKey'
 import { useAuth } from '../auth'
 import { backdropFor, posterFor } from '../covers'
-import { formatDuration, formatParams, isAgentModel, isLora, mediaKind, speedLabel } from '../models'
+import { KINDS, formatDuration, formatParams, isAgentModel, isLora, isModel, mediaKind, modelKind, speedLabel } from '../models'
+import { Empty, Page, Tabs, Trail } from '../components/Page'
 import CoverInfoModal from '../components/CoverInfoModal'
 import YamlEditor from '../components/YamlEditor'
 import { FavBadge } from '../components/FavStar'
@@ -26,21 +28,13 @@ export default function RecipeDetail() {
 }
 
 function RecipeDetailPage({ slug }) {
-  const navigate = useNavigate()
   const recipes = useStore((s) => s.recipes)
-  // "Back" walks browser history when there is somewhere to go back to,
-  // so it lands where the user came from (Store or Running).
-  const goBack = () => {
-    if (window.history.length > 1) navigate(-1)
-    else navigate('/')
-  }
   const installing = useStore((s) => s.installing)
   const updating = useStore((s) => s.updating)
   const removing = useStore((s) => s.removing)
   const installRecipe = useStore((s) => s.installRecipe)
-  const ensureHfAccess = useStore((s) => s.ensureHfAccess)
   const updateRecipe = useStore((s) => s.updateRecipe)
-  const launchOrSwap = useStore((s) => s.launchOrSwap)
+  const requestLaunch = useStore((s) => s.requestLaunch)
   const stopRecipe = useStore((s) => s.stopRecipe)
   const removeRecipe = useStore((s) => s.removeRecipe)
   const purging = useStore((s) => s.purging)
@@ -62,10 +56,7 @@ function RecipeDetailPage({ slug }) {
   const [launching, setLaunching] = useState(false)
   const [stopping, setStopping] = useState(false)
   const [activeTab, setActiveTab] = useState('details')
-  const [showHfModal, setShowHfModal] = useState(false)
-  const [hfToken, setHfToken] = useState('')
-  const [hfSaving, setHfSaving] = useState(false)
-  const [hfError, setHfError] = useState('')
+  const [confirmRemove, setConfirmRemove] = useState(false)
   // Must run before any early return — hooks can't be conditional, and on a
   // deep link this component first renders with the catalog still empty.
   const logoUrl = useThemedLogo(recipe?.logo)
@@ -115,12 +106,10 @@ function RecipeDetailPage({ slug }) {
 
   if (!recipe) {
     return (
-      <div className="p-8 animate-fadeIn">
-        <button onClick={goBack} className="text-primary bg-transparent border-none cursor-pointer text-sm font-semibold font-display">
-          ← Back
-        </button>
-        <p className="text-text-muted mt-4">Recipe not found.</p>
-      </div>
+      <Page>
+        <Trail steps={[{ to: '/', label: 'Store' }]} />
+        <Empty title="Nothing here by that name">{slug}</Empty>
+      </Page>
     )
   }
 
@@ -133,49 +122,12 @@ function RecipeDetailPage({ slug }) {
   // "Container not running").
   const logLines = isBusy || installFailed ? bLogs : cLogs
 
-  const handleRemove = () => {
-    if (window.confirm(`Uninstall ${recipe.name}? This removes containers, images, and volumes.`)) {
-      removeRecipe(recipe.slug)
-    }
-  }
+  const handleRemove = () => setConfirmRemove(true)
 
   const handleLaunch = async () => {
-    if (recipe.requires_hf_token) {
-      const res = await fetch('/api/system/hf-token')
-      const { has_token } = await res.json()
-      if (!has_token) {
-        setShowHfModal(true)
-        return
-      }
-    }
-    if (!(await ensureHfAccess(recipe.slug, 'launch'))) return
     setLaunching(true)
-    await launchOrSwap(recipe.slug)
+    await requestLaunch(recipe.slug)
     setLaunching(false)
-  }
-
-  const handleHfSubmit = async () => {
-    if (!hfToken.trim()) return
-    setHfSaving(true)
-    setHfError('')
-    try {
-      const res = await fetch('/api/system/hf-token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: hfToken.trim() }),
-      })
-      if (!res.ok) throw new Error('Failed to save token')
-      setShowHfModal(false)
-      setHfToken('')
-      if (!(await ensureHfAccess(recipe.slug, 'launch'))) return
-      setLaunching(true)
-      await launchOrSwap(recipe.slug)
-      setLaunching(false)
-    } catch {
-      setHfError('Failed to save token. Please try again.')
-    } finally {
-      setHfSaving(false)
-    }
   }
 
   const handleStop = async () => {
@@ -184,17 +136,19 @@ function RecipeDetailPage({ slug }) {
     setStopping(false)
   }
 
-  const recipeCategories = Array.isArray(recipe.categories) && recipe.categories.length > 0
-    ? recipe.categories
-    : [recipe.category]
+  // Where it is listed: an app in the Store, a model under its kind in Models.
+  const kind = KINDS.find((k) => k.id === modelKind(recipe))
+  const trail = kind
+    ? [{ to: '/models', label: 'Models' }, { to: `/models?kind=${kind.id}`, label: kind.label }]
+    : [{ to: '/', label: 'Store' }]
 
   return (
-    <div className="flex flex-col h-full animate-fadeIn">
+    <div className={`flex flex-col animate-fadeIn ${activeTab === 'details' ? 'xl:h-full' : 'h-full'}`}>
       <div className="relative shrink-0 overflow-hidden border-b border-outline-dim">
         {/* This app's cover art: the wide backdrop behind the header and the
             poster beside the logo, so every image in the catalog is visible
             somewhere and not just the handful the hero happens to rotate. */}
-        {!backdropFailed && (
+        {backdropFor(recipe) && !backdropFailed && (
           <img
             src={backdropFor(recipe)}
             alt=""
@@ -204,36 +158,23 @@ function RecipeDetailPage({ slug }) {
         )}
         {/* Muted harder than the catalog hero: this header carries spec
             badges and buttons that have to stay readable over the art. */}
-        <div className="absolute inset-0 bg-bg/60" />
+        <div className="absolute inset-0 bg-bg/75" />
         <div className="absolute inset-0" style={{ background: 'var(--hero-overlay-left)' }} />
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-bg to-transparent" />
 
-        <button
-          onClick={() => setShowCoverInfo(true)}
-          title="What is this picture?"
-          className="absolute top-3 right-4 sm:top-auto sm:bottom-3 z-10 flex items-center gap-1.5 rounded-full border border-glass-border bg-black/40 px-2.5 py-1 text-[11px] font-medium text-white/80 backdrop-blur-md cursor-pointer hover:bg-black/60 hover:text-white transition-all"
-        >
-          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="16" x2="12" y2="12" />
-            <line x1="12" y1="8" x2="12.01" y2="8" />
-          </svg>
-          About this image
-        </button>
-
         <div className="relative px-4 py-5 sm:px-6">
-        <button
-          onClick={goBack}
-          className="flex items-center gap-1.5 text-text-muted hover:text-primary bg-transparent border-none cursor-pointer text-sm p-0 mb-4 transition-colors font-medium font-display"
-        >
-          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-          Back
-        </button>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <Trail steps={trail} />
+          {backdropFor(recipe) && (
+            <button type="button" onClick={() => setShowCoverInfo(true)}
+              className="cursor-pointer border-none bg-transparent p-0 text-xs text-text-muted hover:text-text">
+              About this picture
+            </button>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
-          {!posterFailed && (
+          {posterFor(recipe) && !posterFailed && (
             <img
               src={posterFor(recipe)}
               alt={`${recipe.name} cover`}
@@ -266,9 +207,6 @@ function RecipeDetailPage({ slug }) {
             )}
             <div className="flex items-center gap-2 mt-2 flex-wrap">
               <FavBadge recipe={recipe} />
-              {recipeCategories.map((cat) => (
-                <span key={cat} className="text-[10px] font-label text-secondary bg-secondary/10 px-2 py-0.5 rounded-full">{cat}</span>
-              ))}
               {isBuilding && <StatusPill color="primary" pulse>Building...</StatusPill>}
               {isUpdating && <StatusPill color="primary" pulse>Updating...</StatusPill>}
               {!isBusy && recipe.running && isReady && <StatusPill color="success">Running</StatusPill>}
@@ -279,47 +217,9 @@ function RecipeDetailPage({ slug }) {
             </div>
           </div>
 
-          {/* Capped at the row's width so the badges wrap inside it; a media
-              model's Time and Arena badges are long enough to run off it. */}
-          <div className="hidden lg:flex flex-wrap items-center gap-2 max-w-full">
-            {recipe.engine && <SpecBadge label="Engine" value={recipe.engine} />}
-            {recipe.params_b != null && (
-              <SpecBadge label={recipe.arch === 'moe' ? 'MoE' : 'Dense'} value={formatParams(recipe)} />
-            )}
-            {recipe.media_capabilities?.length > 0 && (
-              <SpecBadge label="Supports" value={recipe.media_capabilities.map((c) => MEDIA_LABELS[c] || c).join(' · ')} />
-            )}
-            {recipe.quantization && <SpecBadge label="Precision" value={recipe.quantization} />}
-            {recipe.weights_gb != null && <SpecBadge label="Weights" value={`${recipe.weights_gb} GB`} />}
-            {!isLora(recipe) && (
-              <SpecBadge label="Memory" value={`${recipe.requirements?.min_memory_gb ?? 8}–${recipe.requirements?.recommended_memory_gb ?? recipe.requirements?.min_memory_gb ?? 8} GB`} />
-            )}
-            <SpecBadge label="Disk" value={`${recipe.requirements?.disk_gb ?? 10} GB`} />
-            {recipe.tokens_per_second != null && (
-              <SpecBadge label="Speed" value={speedLabel(recipe)} />
-            )}
-            {recipe.render_seconds != null && (
-              <SpecBadge
-                label="Time"
-                value={`${formatDuration(recipe.render_seconds)} per ${mediaKind(recipe) || 'result'}${recipe.render_workload ? ` · ${recipe.render_workload}` : ''}`}
-              />
-            )}
-            {recipe.load_seconds != null && (
-              <SpecBadge label="Ready in" value={formatDuration(recipe.load_seconds)} />
-            )}
-            {(recipe.arena || []).map((a) => (
-              <a key={a.board} href={a.url} target="_blank" rel="noreferrer" className="no-underline text-inherit">
-                <SpecBadge
-                  label={`Arena · ${a.task.replace(/-/g, ' ')}`}
-                  value={`${Math.round(a.elo)} Elo${a.base ? ` (${a.entry}'s)` : ''} · ${a.board} · ${a.read}`}
-                />
-              </a>
-            ))}
-          </div>
-
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">
             {!recipe.installed && !recipe.starting && !isBusy && !isRemoving && (
-              <button onClick={() => installRecipe(recipe.slug)} className="btn-primary px-6 py-2.5 text-sm font-bold">
+              <button onClick={() => installRecipe(recipe.slug)} className="btn btn-primary">
                 Install
               </button>
             )}
@@ -334,7 +234,7 @@ function RecipeDetailPage({ slug }) {
                       removeRecipe(recipe.slug)
                     }
                   }}
-                  className="px-4 py-2.5 bg-error-surface text-error border-none rounded-xl text-sm font-semibold cursor-pointer"
+                  className="btn btn-danger"
                 >
                   Cancel
                 </button>
@@ -353,36 +253,73 @@ function RecipeDetailPage({ slug }) {
             {recipe.installed && !recipe.running && !recipe.starting && !isBusy && !isRemoving && (
               <>
                 {!isLora(recipe) && (
-                  <button disabled={launching || isRemoving} onClick={handleLaunch} className="btn-primary px-6 py-2.5 text-sm font-bold">
-                    {launching ? '...' : '▶ Launch'}
+                  <button disabled={launching || isRemoving} onClick={handleLaunch} className="btn btn-primary">
+                    {launching ? 'Launching…' : 'Launch'}
                   </button>
                 )}
-                <button disabled={launching || isRemoving} onClick={() => updateRecipe(recipe.slug)} className="px-4 py-2.5 bg-surface-high text-text-muted border-none rounded-xl text-sm font-semibold cursor-pointer transition-all hover:text-primary hover:bg-surface-highest disabled:opacity-50">
-                  ↻ Update
+                <button disabled={launching || isRemoving} onClick={() => updateRecipe(recipe.slug)} className="btn btn-quiet">
+                  Update
                 </button>
-                <button disabled={isRemoving} onClick={handleRemove} className="px-4 py-2.5 bg-error-surface text-error border-none rounded-xl text-sm font-semibold cursor-pointer transition-all disabled:opacity-50">
-                  {isRemoving ? '...' : 'Uninstall'}
+                <button disabled={isRemoving} onClick={handleRemove} className="btn btn-danger">
+                  Uninstall
                 </button>
               </>
             )}
             {(recipe.running || (recipe.installed && recipe.starting)) && (
               <>
-                {isReady && (
-                  <a href={openUrl(recipe)} target="_blank" rel="noreferrer"
-                    className="btn-primary px-6 py-2.5 text-sm font-bold no-underline inline-block">
-                    Open ↗
-                  </a>
-                )}
-                <button disabled={stopping} onClick={handleStop} className="px-4 py-2.5 bg-surface-high text-text-muted border-none rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50">
-                  {stopping ? '...' : '■ Stop'}
+                {/* A model has no page of its own to open: agents use it. */}
+                {isReady && (isModel(recipe)
+                  ? <Link to="/agents" className="btn btn-primary">Use in an agent</Link>
+                  : <a href={openUrl(recipe)} target="_blank" rel="noreferrer" className="btn btn-primary">Open ↗</a>)}
+                <button disabled={stopping} onClick={handleStop} className="btn btn-quiet">
+                  {stopping ? 'Stopping…' : 'Stop'}
                 </button>
-                <button disabled={isRemoving} onClick={handleRemove} className="px-4 py-2.5 bg-error-surface text-error border-none rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50">
+                <button disabled={isRemoving} onClick={handleRemove} className="btn btn-danger">
                   Uninstall
                 </button>
               </>
             )}
           </div>
         </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {recipe.engine && <SpecBadge label="Engine" value={recipe.engine} />}
+            {recipe.params_b != null && (
+              <SpecBadge label="Parameters" value={formatParams(recipe)} />
+            )}
+            {recipe.media_capabilities?.length > 0 && (
+              <SpecBadge label="Does" value={recipe.media_capabilities.map((c) => MEDIA_LABELS[c] || c).join(' · ')} />
+            )}
+            {recipe.quantization && <SpecBadge label="Precision" value={recipe.quantization} />}
+            {recipe.weights_gb != null && <SpecBadge label="Model size" value={`${recipe.weights_gb} GB`} />}
+            {!isLora(recipe) && (
+              <SpecBadge label="Memory needed" value={`${recipe.requirements?.min_memory_gb ?? 8}–${recipe.requirements?.recommended_memory_gb ?? recipe.requirements?.min_memory_gb ?? 8} GB`} />
+            )}
+            <SpecBadge label="Disk needed" value={`${recipe.requirements?.disk_gb ?? 10} GB`} />
+            {recipe.tokens_per_second != null && (
+              <SpecBadge label="Speed" value={speedLabel(recipe)} />
+            )}
+            {recipe.render_seconds != null && (
+              <SpecBadge
+                label="Time"
+                value={`${formatDuration(recipe.render_seconds)} per ${mediaKind(recipe) || 'result'}`}
+              />
+            )}
+            {recipe.load_seconds != null && (
+              <SpecBadge label="Ready in" value={formatDuration(recipe.load_seconds)} />
+            )}
+            {(recipe.arena || []).map((a) => (
+              <a key={a.board} href={a.url} target="_blank" rel="noreferrer" className="no-underline text-inherit">
+                <SpecBadge
+                  label={`Arena · ${a.task.replace(/-/g, ' ')}`}
+                  value={`${Math.round(a.elo)} Elo${a.base ? ` (${a.entry}'s)` : ''} · ${a.board} · ${a.read}`}
+                />
+              </a>
+            ))}
+          </div>
+        {confirmRemove && (
+          <UninstallConfirm recipe={recipe}
+            notes={[recipe.running && 'It stops first.']} onClose={() => setConfirmRemove(false)} />
+        )}
         </div>
       </div>
 
@@ -400,36 +337,19 @@ function RecipeDetailPage({ slug }) {
         </div>
       )}
 
-      <div className="shrink-0 px-4 sm:px-6 py-3 border-b border-outline-dim bg-surface-low/40">
-        <div className="inline-flex items-center gap-2 rounded-2xl bg-surface-high/70 p-1.5 border border-outline-dim">
-          {DETAIL_TABS.map((tab) => {
-            const active = tab.id === activeTab
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
-                  active
-                    ? 'bg-primary text-primary-on shadow-lg shadow-primary/20'
-                    : 'bg-transparent text-text-dim hover:bg-surface-highest hover:text-text'
-                }`}
-              >
-                {tab.label}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      <div className="shrink-0 bg-surface-low/40 px-4 pt-1 sm:px-6"><Tabs tabs={DETAIL_TABS} value={activeTab} onPick={setActiveTab} /></div>
 
       <div className="flex-1 min-h-0">
         {activeTab === 'details' ? (
-          <div className="h-full min-h-0 grid grid-cols-1 xl:grid-cols-[minmax(0,50rem)_minmax(24rem,1fr)]">
-            <div className="overflow-y-auto border-b border-outline-dim xl:border-b-0 xl:border-r bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_18%)]">
+          <div className="min-h-0 grid grid-cols-1 xl:h-full xl:grid-cols-[minmax(0,50rem)_minmax(24rem,1fr)]">
+            <div className="xl:overflow-y-auto border-b border-outline-dim xl:border-b-0 xl:border-r bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_18%)]">
               <AboutTab recipe={recipe} purging={purging} purgeRecipe={purgeRecipe} isBuilding={isBusy} />
             </div>
 
             <div className="bg-[linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0))] min-h-0">
-              <ComposeEditor slug={recipe.slug} />
+              {isLora(recipe) && !recipe.lora.file.startsWith('/')
+                ? <StoreLoraFile recipe={recipe} />
+                : <ComposeEditor slug={recipe.slug} />}
             </div>
           </div>
         ) : (
@@ -447,46 +367,6 @@ function RecipeDetailPage({ slug }) {
           </div>
         )}
       </div>
-
-      {showHfModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-surface-high rounded-2xl p-6 w-full max-w-md shadow-2xl border border-outline-dim">
-            <h3 className="text-lg font-bold text-text font-display m-0">HuggingFace Token Required</h3>
-            <p className="text-sm text-text-dim mt-2 mb-4 leading-relaxed">
-              This model uses gated assets on HuggingFace. Paste your access token below to continue.
-              You can create one at{' '}
-              <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                huggingface.co/settings/tokens
-              </a>.
-            </p>
-            <input
-              type="password"
-              placeholder="hf_..."
-              value={hfToken}
-              onChange={(e) => setHfToken(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleHfSubmit()}
-              className="w-full px-4 py-2.5 rounded-xl bg-surface-low text-text border border-outline-dim text-sm font-mono focus:outline-none focus:border-primary"
-              autoFocus
-            />
-            {hfError && <p className="text-xs text-error mt-2 m-0">{hfError}</p>}
-            <div className="flex justify-end gap-3 mt-4">
-              <button
-                onClick={() => { setShowHfModal(false); setHfToken(''); setHfError('') }}
-                className="px-4 py-2 bg-transparent text-text-muted border border-outline-dim rounded-xl text-sm font-semibold cursor-pointer hover:text-text transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleHfSubmit}
-                disabled={!hfToken.trim() || hfSaving}
-                className="px-5 py-2 bg-primary text-white border-none rounded-xl text-sm font-bold cursor-pointer disabled:opacity-40 disabled:cursor-default"
-              >
-                {hfSaving ? 'Saving...' : 'Save & Launch'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {showCoverInfo && (
         <CoverInfoModal recipe={recipe} onClose={() => setShowCoverInfo(false)} />
@@ -674,21 +554,26 @@ function AboutTab({ recipe, purging, purgeRecipe, isBuilding }) {
               pins: where the weights this recipe serves come from. */}
           {recipe.weights?.length > 0 && (
             <div>
-              <div className="text-[11px] uppercase tracking-[0.16em] text-text-dim font-label">Weights</div>
+              <div className="text-[11px] uppercase tracking-[0.16em] text-text-dim font-label">Repos it loads</div>
               <div className="mt-2 flex flex-col gap-1.5">
                 {recipe.weights.map((w) => (
-                  <a
+                  <Link
                     key={w.repo}
-                    href={`https://huggingface.co/${w.repo}/tree/${w.revision || 'main'}`}
-                    target="_blank"
-                    rel="noreferrer"
+                    to={`/repos/${w.repo}`}
                     className="min-w-0 break-all font-mono text-[13px] text-primary no-underline hover:text-primary/80 transition-colors"
                   >
                     {w.repo}
                     <span className="ml-2 text-text-dim">{w.revision ? w.revision.slice(0, 7) : 'main'}</span>
-                  </a>
+                  </Link>
                 ))}
               </div>
+            </div>
+          )}
+
+          {recipe.render_workload && (
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.16em] text-text-dim font-label">How its time was measured</div>
+              <p className="m-0 mt-2 text-sm leading-6 text-text-muted">{recipe.render_workload}</p>
             </div>
           )}
 
@@ -703,7 +588,7 @@ function AboutTab({ recipe, purging, purgeRecipe, isBuilding }) {
           {relatedRecipes.length > 0 && (
             <div className="space-y-4 pt-5 border-t border-outline-dim">
               <div>
-                <div className="text-[11px] uppercase tracking-[0.16em] text-text-dim font-label">Suggested Add-On</div>
+                <div className="text-[11px] uppercase tracking-[0.16em] text-text-dim font-label">Goes well with</div>
                 <p className="text-sm text-text-dim leading-6 m-0 mt-2">
                   For quick local testing, install a shared model runtime and connect this app to its default endpoint.
                 </p>
@@ -719,7 +604,7 @@ function AboutTab({ recipe, purging, purgeRecipe, isBuilding }) {
           {recipe.runtime_env_path && (
             <div className="space-y-4 pt-5 border-t border-outline-dim">
               <div>
-                <div className="text-[11px] uppercase tracking-[0.16em] text-text-dim font-label">Advanced Configuration</div>
+                <div className="text-[11px] uppercase tracking-[0.16em] text-text-dim font-label">Advanced</div>
                 <p className="text-sm text-text-dim leading-6 m-0 mt-2">
                   This app creates a local runtime config file on first install. Most users should leave it alone.
                   If you know what you are doing, you can edit it manually and relaunch the app.
@@ -732,7 +617,7 @@ function AboutTab({ recipe, purging, purgeRecipe, isBuilding }) {
           {recipe.integration && (
             <div className="space-y-4 pt-5 border-t border-outline-dim">
               <div>
-                <div className="text-[11px] uppercase tracking-[0.16em] text-text-dim font-label">API Integration</div>
+                <div className="text-[11px] uppercase tracking-[0.16em] text-text-dim font-label">Connect to it</div>
                 {isAgentModel(recipe) && (
                   <div className="text-[10px] text-text-muted mt-1">
                     The Hub forwards /v1 to the running model a request names, or to the
@@ -746,8 +631,8 @@ function AboutTab({ recipe, purging, purgeRecipe, isBuilding }) {
                 <Field label="Model ID" value={recipe.integration.model_id} />
                 <Field label="API Key" value={apiKeyHint} />
                 {recipe.capabilities?.length > 0 && <CapabilityField capabilities={recipe.capabilities} />}
-                {recipe.integration.max_context && <Field label="Max Context" value={recipe.integration.max_context} />}
-                {recipe.integration.max_output_tokens && <Field label="Max Output" value={recipe.integration.max_output_tokens} />}
+                {recipe.integration.max_context && <Field label="Context (tokens)" value={recipe.integration.max_context} />}
+                {recipe.integration.max_output_tokens && <Field label="Longest answer (tokens)" value={recipe.integration.max_output_tokens} />}
                 {recipe.integration.curl_example && (
                   <CodeBlock
                     label="curl example"
@@ -847,6 +732,39 @@ EOF`}
   )
 }
 
+// A LoRA that loads from the Repos store has no container and so no compose
+// file: what there is to see is the file, and the repo it comes from.
+function StoreLoraFile({ recipe }) {
+  const w = recipe.weights?.[0]
+  const repo = w?.repo
+  const path = repo ? recipe.lora.file.slice(repo.length + 1) : recipe.lora.file
+  return (
+    <div className="flex flex-col gap-3 p-4 sm:p-6">
+      <h2 className="m-0 font-display text-lg font-bold tracking-tight text-text">Its file</h2>
+      <p className="m-0 text-sm text-text-muted">It does not run by itself. Its model loads this file when you ask for it.</p>
+      <dl className="m-0 space-y-3 rounded-2xl bg-surface p-4 text-sm">
+        <div>
+          <dt className="font-label text-xs text-text-dim">Repo</dt>
+          <dd className="m-0 [overflow-wrap:anywhere]">
+            {repo ? <Link to={`/repos/${repo}`} className="text-primary no-underline">{repo}</Link> : '—'}
+            {w?.revision && <code className="ml-2 font-mono text-xs text-text-dim">{w.revision.slice(0, 10)}</code>}
+          </dd>
+        </div>
+        <div>
+          <dt className="font-label text-xs text-text-dim">File</dt>
+          <dd className="m-0 font-mono text-xs text-text [overflow-wrap:anywhere]">{path}</dd>
+        </div>
+        {recipe.lora.convert != null && (
+          <div>
+            <dt className="font-label text-xs text-text-dim">At install</dt>
+            <dd className="m-0 text-text">Rewritten for {recipe.lora.convert || 'its base'}'s layer names</dd>
+          </div>
+        )}
+      </dl>
+    </div>
+  )
+}
+
 function ComposeEditor({ slug }) {
   const [content, setContent] = useState('')
   const [original, setOriginal] = useState('')
@@ -904,7 +822,7 @@ function ComposeEditor({ slug }) {
   }
 
   const resetToDefault = async () => {
-    if (!window.confirm('Reset docker-compose.yml to the default recipe version?')) return
+    if (!window.confirm('Put the original file back? Your changes to it are lost.')) return
     setResetting(true)
     setError('')
     try {
@@ -927,33 +845,33 @@ function ComposeEditor({ slug }) {
   const canReset = original !== defaultContent || content !== defaultContent
 
   return (
-    <div className="h-full min-h-0 flex flex-col">
-      <div className="shrink-0 px-5 py-4 border-b border-outline-dim bg-surface-low/60">
+    <div className="h-[70dvh] min-h-0 flex flex-col xl:h-full">
+      <div className="shrink-0 px-4 py-4 sm:px-6 xl:px-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-64">
-            <h2 className="text-sm font-bold text-text font-display m-0">Compose Configuration</h2>
-            <p className="text-sm text-text-dim mt-1 mb-0 leading-relaxed">Edit the live `docker-compose.yml` for this recipe. Save keeps your custom version; restore brings back the default file from the registry.</p>
+            <h2 className="m-0 font-display text-lg font-bold tracking-tight text-text">How it runs</h2>
+            <p className="m-0 mt-1 text-sm text-text-muted">Its Docker Compose file. Change it here and relaunch.</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               disabled={!canReset || resetting || loading}
               onClick={resetToDefault}
-              className="px-4 py-2 bg-warning/10 text-warning border-none rounded-xl text-sm font-semibold cursor-pointer transition-all hover:bg-warning/15 disabled:opacity-40 disabled:cursor-default"
+              className="btn btn-sm btn-quiet"
             >
-              {resetting ? 'Restoring...' : 'Restore Default'}
+              {resetting ? 'Restoring…' : 'Restore original'}
             </button>
             <button
               disabled={!dirty || saving || loading}
               onClick={save}
-              className="px-4 py-2 bg-primary text-white border-none rounded-xl text-sm font-semibold cursor-pointer transition-all disabled:opacity-40 disabled:cursor-default"
+              className="btn btn-sm btn-primary"
             >
-              {saving ? 'Saving...' : 'Save Changes'}
+              {saving ? 'Saving…' : 'Save'}
             </button>
           </div>
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 p-5 flex flex-col">
+      <div className="flex-1 min-h-0 px-4 pb-4 sm:px-6 xl:px-5 flex flex-col">
         {loading ? (
           <div className="h-full rounded-2xl bg-[#08080F] border border-outline-dim flex items-center justify-center text-sm text-text-dim">
             Loading docker-compose.yml...
@@ -967,9 +885,9 @@ function ComposeEditor({ slug }) {
         )}
 
         <div className="flex flex-wrap items-center gap-3 mt-3 text-xs min-h-[20px]">
-          {saved && <span className="text-success font-label">Saved. Relaunch or reinstall to apply.</span>}
+          {saved && <span className="text-success font-label">Saved. Relaunch to apply it.</span>}
           {dirty && !saved && <span className="text-warning font-label">Unsaved changes</span>}
-          {!dirty && canReset && !saved && <span className="text-text-dim font-label">Using a customized compose file.</span>}
+          {!dirty && canReset && !saved && <span className="text-text-dim font-label">Not the original file: it was changed here.</span>}
           {error && <span className="text-error font-label">{error}</span>}
         </div>
       </div>
@@ -1104,7 +1022,7 @@ function BenchmarkBlock({ value, secret }) {
   return (
     <div className="pt-2">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[10px] text-text-dim font-label">benchmark inference speed</span>
+        <span className="text-[10px] text-text-dim font-label">Measure its speed yourself</span>
         {carries && (
           <button
             onClick={() => setShown(!shown)}

@@ -29,8 +29,6 @@ services:
     # variables; their scripts/prepare.sh ABLIT=1 step runs at build time.
     build:
       context: .
-      secrets:
-        - hf_token
       dockerfile_inline: |
         # --- engine: Mia's prepare.sh build of TensorFold's Zig engine -------
         # NVIDIA's PyTorch 26.07, Zig 0.17.0, TensorFold v1.2.7 (93a2e93) with
@@ -42,28 +40,6 @@ services:
         # every path the server probes; this puts its directory on the loader's
         # path, after what the base image already has there.
         ENV LD_LIBRARY_PATH=$${LD_LIBRARY_PATH}:/opt/tensorfold/libexec/tfvideo
-        # --- weights, baked in: `docker rmi` reclaims every byte -------------
-        # Downloaded straight into the image's own layer, so the build never
-        # holds a second copy.
-        RUN pip install --no-cache-dir "huggingface_hub>=1.0"
-        RUN HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60 python3 -c "from huggingface_hub import snapshot_download; snapshot_download('nvidia/Qwen3.8-Flash-Next-FP4-Local', revision='b9ce18a6887e18c089fdea8509a33e63429a3300', local_dir='/models/Qwen3.8-Flash-Next-FP4-Local', ignore_patterns=['.gitattributes'], max_workers=8)" && \
-            rm -rf /models/Qwen3.8-Flash-Next-FP4-Local/.cache
-        # --- the Keys overlay's sidecar, at the revision Mia pins -----------
-        # This repo is GATED (automatic approval): the build needs an HF_TOKEN
-        # whose account has accepted its Responsible Use Agreement. A 403 here
-        # means the terms have not been accepted, not that the token is missing.
-        RUN --mount=type=secret,id=hf_token \
-            HF_TOKEN="$$(cat /run/secrets/hf_token 2>/dev/null)" HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60 \
-            python3 -c "from huggingface_hub import hf_hub_download; hf_hub_download('drowzeys/keys-Qwen3.8-Flash-Next-NVFP4-FP4-QAD-house-qsa-L3-47', 'fp4-local/house-qsa-oproj-mxfp8-L3-47.safetensors', revision='c44f5b92ee3d307b82aab1c55f4cc4ae1d440344', local_dir='/models/keys-house-qsa')" && \
-            rm -rf /models/keys-house-qsa/.cache
-        # --- the ABLIT=1 checkpoint folder, built by Mia's own script ------
-        # Every file of the stock checkpoint linked, the sidecar added as
-        # tensors/house-qsa-... (it sorts before the stock shards, and the
-        # engine takes a tensor from the first shard that holds it), and an
-        # index that maps the 24 o_proj names to it. Nothing is copied: the
-        # folder is relative symlinks into the two downloads above.
-        ADD https://raw.githubusercontent.com/MiaAI-Lab/Qwen3.8-Flash-Next-Single-DGX-Spark-TensorFold/b956dba8a468f1cf376d60bbbd9b9ed51ff2f0a9/scripts/ablit_view.py /opt/mia/ablit_view.py
-        RUN python3 -I /opt/mia/ablit_view.py /models/Qwen3.8-Flash-Next-FP4-Local /models/keys-house-qsa/fp4-local/house-qsa-oproj-mxfp8-L3-47.safetensors /models/Qwen3.8-Flash-Next-FP4-Local-Keys-house-qsa
         WORKDIR /workspace
     image: spark-ai-hub/tensorfold-qwen38-flash-next-uncensored-keys-nvfp4:v1.2.7-93a2e93-8c6d4102b116
     container_name: spark-ai-hub-tensorfold-qwen38-flash-next-uncensored-keys-nvfp4
@@ -73,8 +49,22 @@ services:
     ulimits:
       memlock: -1
       stack: 67108864
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/tensorfold-qwen38-flash-next-uncensored-keys-nvfp4/nvidia/Qwen3.8-Flash-Next-FP4-Local:/models/Qwen3.8-Flash-Next-FP4-Local-Keys-house-qsa:ro
     environment:
-      # Offline: the checkpoint is in the image and served from its path.
+      # Offline: the checkpoint is in the Repos store, mounted below. It is
+      # Mia's ABLIT=1 folder, built the way her scripts/ablit_view.py builds it
+      # (b956dba): every file of NVIDIA's FP4-Local snapshot, plus the Keys
+      # house-qsa sidecar laid into it (recipe.yaml `into:`, at
+      # fp4-local/house-qsa-..., which sorts before every stock tensors/
+      # shard, and the engine takes a tensor from the first shard that holds
+      # it), and overlay/'s model.safetensors.index.json mapping the 24 o_proj
+      # names to it: her index, but for that path. The sidecar's repo is GATED
+      # (automatic approval): cloning it needs the Hub's HF token, from an
+      # account that accepted its Responsible Use Agreement.
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
       - TENSORFOLD_NO_UPDATE_CHECK=1
@@ -172,9 +162,6 @@ services:
     # that fails must stop instead of looping.
     restart: on-failure:1
 
-secrets:
-  hf_token:
-    environment: HF_TOKEN
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

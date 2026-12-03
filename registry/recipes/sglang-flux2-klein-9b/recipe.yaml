@@ -34,7 +34,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 20
   gpu: true
 status: experimental
@@ -44,6 +44,9 @@ params_b: 9
 arch: dense
 quantization: "BF16"
 weights_gb: 34.7
+weights:
+  - repo: black-forest-labs/FLUX.2-klein-9B
+    ignore: ["*.jpg", "*.png", "flux-2-klein-9b.safetensors"]
 render_seconds: 5.2
 render_workload: "1024x1024, 4 steps"
 load_seconds: 125
@@ -63,15 +66,15 @@ arena:
     task: text-to-image
     elo: 931
     entry: FLUX.2 [klein] 9B
-    votes: 10471
-    read: '2026-10-15'
+    votes: 11808
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/image/leaderboard/text-to-image
   - board: AA-Image-Editing v2.1
     task: image-editing
-    elo: 1015
+    elo: 1011
     entry: FLUX.2 [klein] 9B
-    votes: 6936
-    read: '2026-10-15'
+    votes: 8205
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/image/leaderboard/editing
 
 cover:

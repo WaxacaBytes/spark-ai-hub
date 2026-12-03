@@ -1,26 +1,12 @@
 services:
   llama-server:
-    build:
-      context: .
-      secrets:
-        - hf_token
-      dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        # NOTE the glob: UD-IQ2_M is a 3-shard GGUF and llama.cpp needs every
-        # shard present, not just 00001.
-        # HF_HUB_DOWNLOAD_TIMEOUT: without it a socket that goes quiet mid-shard
-        # blocks the whole download forever instead of failing and resuming.
-        ENV HF_HUB_DISABLE_XET=1 HF_HOME=/weights HF_HUB_DOWNLOAD_TIMEOUT=30
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN --mount=type=secret,id=hf_token \
-            HF_TOKEN="$(cat /run/secrets/hf_token 2>/dev/null)" \
-            python3 -c "from huggingface_hub import snapshot_download; snapshot_download('unsloth/MiMo-V2.5-GGUF', allow_patterns=['UD-IQ2_M/MiMo-V2.5-UD-IQ2_M-*-of-00003.gguf'])"
-        FROM ghcr.io/ggml-org/llama.cpp:full-cuda13-b10450
-        COPY --from=weights /weights /root/.cache/huggingface
-    image: spark-ai-hub/llamacpp-mimo-v25-iq2m:full-cuda13-b10450
+    image: ghcr.io/ggml-org/llama.cpp:full-cuda13-b10450
     container_name: spark-ai-hub-llamacpp-mimo-v25-iq2m
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/llamacpp-mimo-v25-iq2m/hub:/root/.cache/huggingface/hub:ro
     entrypoint:
       - /app/llama-server
     command:
@@ -74,10 +60,6 @@ services:
               count: all
               capabilities: [gpu]
     restart: unless-stopped
-
-secrets:
-  hf_token:
-    environment: HF_TOKEN
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

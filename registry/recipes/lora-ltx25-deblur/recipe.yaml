@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-09"
@@ -43,10 +42,17 @@ gated_repos:
 lora:
   bases:
     - ltxpipelines-ltx25-bf16
-  file: "/lora/ltx-2.5-22b-ic-lora-deblur-0.9.safetensors"
+  file: "Lightricks/LTX-2.5-22b-IC-LoRA-Deblur/ltx-2.5-22b-ic-lora-deblur-0.9.safetensors"
   strength: 1.0
 # Settings it brings on top of its base model's.
 video_defaults:
   seconds: 4
   notes: "Deblur: pass the blurred clip as `video`. The card's prompt pattern: Reference shows <the scene>, heavily out of focus with soft defocused blur and no fine detail. Edited shows the same scene in sharp focus with crisp detail and clean edges. DEBLUR <the scene>. Subject identity, framing, and background geometry are identical to the reference; only focus and sharpness differ between reference and edited."
   source: "https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Deblur"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Lightricks/LTX-2.5-22b-IC-LoRA-Deblur
+    revision: "7d0cf41dcc6c93d763346e17f76d5f8d64d0e2ff"
+    files:
+      - "ltx-2.5-22b-ic-lora-deblur-0.9.safetensors"

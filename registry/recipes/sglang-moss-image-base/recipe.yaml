@@ -43,6 +43,10 @@ params_b: 5
 arch: dense
 quantization: "BF16"
 weights_gb: 27.3
+weights:
+  - repo: OpenMOSS-Team/MOSS-Image-Base
+    revision: 1ceede80badddd6a7812069619edaa5633587192
+    ignore: ["assets/*"]
 render_seconds: 71.6
 render_workload: "1024x1024, 50 steps"
 load_seconds: 95

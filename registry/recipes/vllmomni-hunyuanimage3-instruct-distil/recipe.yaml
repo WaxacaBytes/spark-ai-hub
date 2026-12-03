@@ -33,7 +33,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 90
   gpu: true
 status: experimental
@@ -44,6 +44,9 @@ active_params_b: 13
 arch: moe
 quantization: "FP8"
 weights_gb: 157.1
+weights:
+  - repo: tencent/HunyuanImage-3.0-Instruct-Distil
+    ignore: ["*.gif", "*.jpg", "*.mp4", "*.png", "*.webp", "assets/*"]
 render_seconds: 38.6
 render_workload: "1024x1024, 8 steps"
 load_seconds: 827
@@ -60,17 +63,17 @@ image_defaults:
 arena:
   - board: AA-Image-T2I v2.1
     task: text-to-image
-    elo: 989
+    elo: 983
     entry: HunyuanImage 3.0 Instruct
-    votes: 5382
-    read: '2026-10-15'
+    votes: 6740
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/image/leaderboard/text-to-image
     base: true
   - board: AA-Image-Editing v2.1
     task: image-editing
-    elo: 1063
+    elo: 1064
     entry: HunyuanImage 3.0 Instruct
-    votes: 5844
-    read: '2026-10-15'
+    votes: 7248
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/image/leaderboard/editing
     base: true

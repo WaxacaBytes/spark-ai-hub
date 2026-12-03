@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -37,9 +36,18 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-qwen-image-21
-  file: "/lora/Qwen-Image-2.1-Object-Remover-Bbox-turbo-4000.safetensors"
+  file: "prithivMLmods/Qwen-Image-2.1-Object-Remover-Bbox-turbo/Qwen-Image-2.1-Object-Remover-Bbox-turbo-4000.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "qwen-image"
   strength: 1.0
 # The card's trigger prompt; the base model's steps.
 image_defaults:
   notes: "Object removal: draw a clear red box (outline) around what should go, pass that picture as `images`, and use the card's trigger prompt: Remove the red highlighted object from the scene. The box is removed with the object. Tested 2026-10-19 on a teapot on a table (two seeds): it erased the teapot and the box cleanly; the base model alone also removes it but left a dark stain where it stood on one seed. On the other seed both turned the plain wall into a noisy texture, so try another seed when that happens."
   source: "https://huggingface.co/prithivMLmods/Qwen-Image-2.1-Object-Remover-Bbox-turbo"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: prithivMLmods/Qwen-Image-2.1-Object-Remover-Bbox-turbo
+    revision: "90f708f53feb896a2873378629ffe414e0e584c0"
+    files:
+      - "Qwen-Image-2.1-Object-Remover-Bbox-turbo-4000.safetensors"

@@ -200,6 +200,9 @@ def video_fields(defaults, *, prompt: str, seconds: int | None, aspect_ratio: st
         if seconds and fps:
             frames = max(5, (seconds * fps - 1) // 4 * 4 + 1)
         fields["num_frames"] = frames
+        if "num_frames" in extra:
+            # Lance reads its clip length only from extra_params.num_frames.
+            extra["num_frames"] = frames
     elif "duration" in extra:
         # MiniMax-H3 reads its clip length from extra_params.duration.
         extra["duration"] = float(seconds or getattr(defaults, "seconds", None) or extra["duration"])

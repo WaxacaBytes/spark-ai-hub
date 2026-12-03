@@ -47,7 +47,7 @@ function Tile({ recipe }) {
             {displayName(recipe)}
           </div>
           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 font-label text-[11px] text-text-dim">
-            <KindTag recipe={recipe} specific />
+            <KindTag recipe={recipe} />
             <span className="min-w-0">{sub}</span>
           </div>
           <WhyKept why={why} />
@@ -154,7 +154,7 @@ function Action({ recipe }) {
           </span>
         )}
         <button type="button" onClick={(e) => { stop(e); installRecipe(recipe.slug) }}
-          className="cursor-pointer rounded-xl border border-outline bg-transparent px-3.5 py-1.5 font-label text-[12px] font-bold text-text-muted hover:border-primary hover:text-primary">
+          className="btn btn-sm btn-quiet">
           Install
         </button>
       </>
@@ -164,7 +164,7 @@ function Action({ recipe }) {
     <>
       <span className={`font-label text-[12px] font-semibold ${fit.ok ? 'text-success' : 'text-warning'}`}>{fit.text}</span>
       <button type="button" onClick={(e) => { stop(e); requestLaunch(recipe.slug) }}
-        className="btn-primary px-3.5 py-1.5 text-[12px] font-bold">
+        className="btn btn-sm btn-primary">
         Launch
       </button>
     </>

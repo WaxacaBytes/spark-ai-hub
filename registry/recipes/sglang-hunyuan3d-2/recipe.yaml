@@ -41,6 +41,10 @@ engine: "SGLang"
 params_b: 2.4
 quantization: "FP16"
 weights_gb: 13.1
+weights:
+  - repo: tencent/Hunyuan3D-2
+    revision: 9cd649ba6913f7a852e3286bad86bfa9a2d83dcf
+    files: ["LICENSE", "NOTICE", "config.json", "hunyuan3d-delight-v2-0/*", "hunyuan3d-dit-v2-0/config.yaml", "hunyuan3d-dit-v2-0/model.fp16.safetensors", "hunyuan3d-paint-v2-0/feature_extractor/*", "hunyuan3d-paint-v2-0/model_index.json", "hunyuan3d-paint-v2-0/scheduler/*", "hunyuan3d-paint-v2-0/unet/config.json", "hunyuan3d-paint-v2-0/unet/diffusion_pytorch_model.safetensors", "hunyuan3d-paint-v2-0/vae/config.json", "hunyuan3d-paint-v2-0/vae/diffusion_pytorch_model.safetensors"]
 render_seconds: 79.3
 render_workload: "one 1024x1024 picture, default steps, textured GLB (5.0 MB)"
 load_seconds: 171

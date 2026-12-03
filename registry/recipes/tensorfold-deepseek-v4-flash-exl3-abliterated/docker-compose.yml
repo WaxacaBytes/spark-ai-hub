@@ -1,0 +1,77 @@
+services:
+  tensorfold:
+    # DeepSeek-V4-Flash-0731 (284B MoE, 13B active) on TensorFold's native engine,
+    # one GPU: Arminova's single-Spark recipe, run from the image they publish
+    # (TensorFold 1.1.0 plus their deepseek_v4 family; no weights inside).
+    #   https://github.com/Arminova/DeepSeek-V4-Flash-Single-DGX-Spark-TensorFold
+    #   https://huggingface.co/0xSero/deepseek-v4-flash-0731-spark
+    # The checkpoint is read exactly as published: REAP-pruned to 216 of 256
+    # experts, the experts in EXL3 at 3.0 bits (four tensor-parallel slices a
+    # layer, joined while loading), attention and shared experts in FP8.
+    #
+    # Uncensored: the attention output matrices (attn.wo_b, every layer and the
+    # draft head: 92 tensors, 1.5 GB) come from cebeuq's abliterated edition
+    # (0% refusals on 48 harmful chat prompts against 95.8% on the base, tool calls
+    # unaffected, per its card). It removes safety refusals the upstream model
+    # was trained to have; supply your own guardrails.
+    #   https://huggingface.co/cebeuq/DeepSeek-V4-Flash-0731-abliterated
+    image: ghcr.io/arminova/deepseek-v4-flash-spark-tensorfold@sha256:7411e109698ce02d8a8a3c522a62595f09c0642181af296270ce798702766092
+    container_name: spark-ai-hub-tensorfold-deepseek-v4-flash-exl3-abliterated
+    networks:
+      - spark-ai-hub-net
+    ipc: host
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/tensorfold-deepseek-v4-flash-exl3-abliterated/0xSero/deepseek-v4-flash-0731-spark:/weights/base:ro
+      - ../../../data/app-weights/tensorfold-deepseek-v4-flash-exl3-abliterated/cebeuq/DeepSeek-V4-Flash-0731-abliterated:/weights/abliterated:ro
+    environment:
+      # Memory the engine leaves free after the weights (Arminova's 8 GiB, so
+      # the kept prompt states never fill the Spark).
+      - TENSORFOLD_MEMORY_RESERVE_GIB=8
+      - TENSORFOLD_NO_LIVE=1
+      - TENSORFOLD_NO_UPDATE_CHECK=1
+    # /model is links to both repos. The engine takes each tensor from the first
+    # file that holds it, in name order, so the edited tensors are linked under a
+    # name that sorts first.
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        mkdir /model
+        ln -s /weights/base/* /model/
+        ln -s /weights/abliterated/model-overlay-00001-of-00001.safetensors /model/00-abliterated.safetensors
+        exec /opt/tensorfold/bin/tensorfold-native "$$@"
+      - bash
+    command:
+      - serve
+      - /model
+      - --name
+      - deepseek-v4-flash-0731
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8888"
+      # One request at a time, up to 262,144 tokens; others wait their turn.
+      - --context
+      - "262144"
+      - --top-k
+      - "20"
+      - --no-update-check
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # NOT unless-stopped: the server holds most of unified memory, so a boot
+    # that fails must stop instead of looping.
+    restart: on-failure:1
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true

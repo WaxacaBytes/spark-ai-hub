@@ -47,6 +47,10 @@ quantization: "NVFP4"
 variant: "Ref2VA"
 prompt_guide: "minimax-h3-ref2va"
 weights_gb: 66.5
+weights:
+  - repo: FastVideo/FastH3-Omni-NVFP4-QAD
+    revision: f01e6a23ac6066aa9eb622cf94b6259442e70ec2
+    ignore: ["transformer/*", "assets/*", "*.mp4", "*.gif"]
 render_seconds: 142
 render_workload: "5 s 832x480 clip from one picture, 8 passes, warm (the first render after a start also compiles FP4 kernels: 783 s)"
 requires_hf_token: false

@@ -34,7 +34,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 25
   gpu: true
 status: experimental
@@ -44,6 +44,10 @@ params_b: 7
 arch: dense
 quantization: "BF16"
 weights_gb: 32.5
+weights:
+  - repo: Qwen/Qwen-Image-2.1-Turbo
+    revision: d65dbc9a7e8f6b5479e33dee6030eaab2a906509
+    ignore: ["*.jpg", "*.png", "*.webp", "assets/*"]
 render_seconds: 8.2
 render_workload: "1024x1024, 8 steps"
 load_seconds: 132
@@ -66,15 +70,15 @@ integration:
 arena:
   - board: AA-Image-T2I v2.1
     task: text-to-image
-    elo: 1029
+    elo: 1024
     entry: Qwen-Image-2.1-Turbo
-    votes: 4344
-    read: '2026-10-15'
+    votes: 5716
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/image/leaderboard/text-to-image
   - board: AA-Image-Editing v2.1
     task: image-editing
-    elo: 1064
+    elo: 1060
     entry: Qwen-Image-2.1-Turbo
-    votes: 4785
-    read: '2026-10-15'
+    votes: 6141
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/image/leaderboard/editing

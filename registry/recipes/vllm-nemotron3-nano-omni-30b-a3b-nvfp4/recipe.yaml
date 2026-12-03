@@ -43,8 +43,10 @@ active_params_b: 3
 arch: moe
 quantization: "NVFP4"
 speculative_method: ""
-artificial_analysis_index: 9
+artificial_analysis_index: null
 weights_gb: 22.4
+weights:
+  - repo: nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-NVFP4
 release_date: "2026-05"
 tested_on:
   dgx_os: "7.2"

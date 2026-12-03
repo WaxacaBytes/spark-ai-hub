@@ -39,8 +39,10 @@ active_params_b: 12
 arch: moe
 quantization: "NVFP4"
 speculative_method: ""
-artificial_analysis_index: 19
+artificial_analysis_index: null
 weights_gb: 80.3
+weights:
+  - repo: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
 release_date: "2026-03"
 tested_on:
   dgx_os: "7.2"

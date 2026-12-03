@@ -4,11 +4,12 @@ import subprocess
 from pathlib import Path
 
 _ANSI_RE = re.compile(r'\x1b\[[^A-Za-z]*[A-Za-z]')
-from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
 from daemon.services.connect_service import request_origin
 from daemon.services.docker_service import (
+    get_installed_slugs,
     install_recipe,
     update_recipe,
     launch_recipe,
@@ -202,16 +203,74 @@ async def stop(slug: str):
     return {"status": result, "slug": slug}
 
 
+async def _orphans(slug: str) -> list[dict]:
+    """The repos in the store this recipe loads that no other installed recipe
+    does: what uninstalling it leaves unused. Each with its size."""
+    from daemon.services import repo_store
+    recipe = get_recipe(slug)
+    if not recipe or not repo_store.uses_store(slug):
+        return []
+    others = [s for s in await get_installed_slugs() if s != slug]
+    out = []
+    for repo in dict.fromkeys(w.repo for w in recipe.weights or []):
+        if not repo_store.revisions(repo):
+            continue
+        users = repo_store.users_of(repo)
+        still = [o for o in others if o in users]
+        if not still:
+            out.append({"id": repo, "bytes": repo_store.disk_bytes(repo)})
+    return out
+
+
+@router.get("/api/recipes/{slug}/uninstall-plan")
+async def uninstall_plan(slug: str, user: dict = Depends(current_user)):
+    """What Uninstall frees, and the weights it may also delete: repos only
+    this recipe loads. They stay unless the user ticks them."""
+    if not get_recipe(slug):
+        raise HTTPException(status_code=404, detail="Recipe not found")
+    from daemon.services import repo_store
+    return {"repos": await _orphans(slug), "engines": await _orphan_engines(slug),
+            "uses_store": repo_store.uses_store(slug),
+            "can_delete_repos": user.get("role") == "admin"}
+
+
+async def _orphan_engines(slug: str) -> list[dict]:
+    """This recipe's engines on the Spark that no other installed recipe runs
+    on: the other thing uninstalling it may delete. Each with its size."""
+    from daemon.services import engine_store
+    others = [s for s in await get_installed_slugs() if s != slug]
+    return [{"ref": e["ref"], "bytes": e["unique_bytes"]} for e in await engine_store.list_engines()
+            if any(a["slug"] == slug for a in e["apps"])
+            and not any(a["slug"] in others for a in e["apps"])]
+
+
 @router.delete("/api/recipes/{slug}")
-async def remove(slug: str):
+async def remove(slug: str, remove_repos: list[str] = Query(default=[]),
+                 remove_engines: list[str] = Query(default=[]),
+                 user: dict = Depends(current_user)):
+    """Uninstall. `remove_repos` also deletes those repos from the store, each
+    only if no other installed recipe loads it, and `remove_engines` those
+    engines (admins only: it is the Spark's disk, shared by every app).
+    Engines not named stay, shown as Not used on the Engines page."""
+    from daemon.services import repo_store
     recipe = get_recipe(slug)
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
+    if (remove_repos or remove_engines) and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only an admin can delete repos.")
+    allowed = {r["id"] for r in await _orphans(slug)}
     set_pending(slug, "removing")
     clear_ready(slug)
-    result = await remove_recipe(slug)
+    result = await remove_recipe(slug, set(remove_engines))
     clear_pending(slug)
-    return {"status": result, "slug": slug}
+    deleted = []
+    if result == "removed":
+        for repo in remove_repos:
+            job = repo_store.job(repo)
+            if repo in allowed and not (job and job["state"] == "running"):
+                await asyncio.to_thread(repo_store.delete, repo)
+                deleted.append(repo)
+    return {"status": result, "slug": slug, "deleted_repos": deleted}
 
 
 @router.post("/api/recipes/{slug}/purge")

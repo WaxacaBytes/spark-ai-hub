@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -38,7 +37,9 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-moss-image-sft
-  file: "/lora/moss_image_sft_4step.safetensors"
+  file: "akhaliq/MOSS-Image-SFT-4-steps/lora.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "moss-image"
   strength: 1.0
   alpha: 128
 # The card's settings.
@@ -47,3 +48,10 @@ image_defaults:
   guidance_scale: 1.0
   notes: "Fast text-to-image: 4 steps, no CFG (guidance 1), strength 1, per its card; above 1024x1024 it recommends 6-8 steps. The default 25-50 steps with CFG gives smudged, overcooked pictures with this LoRA. Tested 2026-10-24 against SFT at 50 steps and akhaliq's 3-step draft LoRA (same prompts, seed 7): the only fast option that wrote a chart's 62% / 38% correctly; 7 s a picture against 69 s for SFT; the 3-step saved one second and garbled the numbers, so it was not kept."
   source: "https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: akhaliq/MOSS-Image-SFT-4-steps
+    revision: "6e9f9982df8fca8e6146c15dd8cea61ca2d0c100"
+    files:
+      - "lora.safetensors"

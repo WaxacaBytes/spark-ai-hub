@@ -13,13 +13,13 @@ from daemon.db import init_db
 from daemon.middleware.auth import AuthMiddleware
 from daemon.routers import (
     admin, anthropic_proxy, auth, containers, mcp, oauth, openai_proxy, recipes, system,
-    files, links, uploads,
+    files, links, repos, uploads,
 )
 from daemon.services.connect_service import compute_connect_info, request_origin
 from daemon.services.registry_service import load_recipes, get_recipes
 from daemon.services.auth_service import purge_expired_sessions
 from daemon.services.docker_service import is_recipe_running, start_health_check
-from daemon.services import favorites_service, link_service, media_store, oauth_service, proxy_service
+from daemon.services import hf_fork_safe, repo_store, favorites_service, link_service, media_store, oauth_service, proxy_service
 
 DIST_DIR = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
@@ -59,6 +59,7 @@ async def _session_janitor():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    hf_fork_safe.install()      # before anything talks to Hugging Face
     await init_db()
     load_recipes()
     await favorites_service.load()
@@ -67,6 +68,7 @@ async def lifespan(app: FastAPI):
     await proxy_service.ensure_proxy()
     asyncio.create_task(_check_running_readiness())
     asyncio.create_task(_session_janitor())
+    asyncio.create_task(repo_store.backfill_dates())
     yield
 
 
@@ -96,6 +98,9 @@ app.include_router(mcp.router)
 app.include_router(uploads.router)
 # Each account's own media and uploads, to list and delete (/api/media).
 app.include_router(files.router)
+# Repos: the Hub's clones of Hugging Face repos (/api/repos), and the same
+# store as the Hugging Face API at /hf for agents (HF_ENDPOINT=<hub>/hf).
+app.include_router(repos.router)
 # Key-less one-time upload / short-lived download links for sandboxed agents.
 app.include_router(links.router)
 # OAuth for /mcp, so Claude's hosted connectors can sign in with a Hub account.

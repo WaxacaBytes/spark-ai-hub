@@ -12,10 +12,11 @@ function conflictsWith(target, other) {
   return port != null && other.ui?.port === port
 }
 
+// Set on the page at once, so the sign-in screen has the theme too.
 const getInitialTheme = () => {
-  const saved = localStorage.getItem('spark-ai-hub-theme')
-  if (saved === 'light' || saved === 'dark') return saved
-  return 'dark'
+  const theme = localStorage.getItem('spark-ai-hub-theme') === 'light' ? 'light' : 'dark'
+  document.documentElement.setAttribute('data-theme', theme)
+  return theme
 }
 
 export const useStore = create((set, get) => ({
@@ -139,7 +140,7 @@ export const useStore = create((set, get) => ({
     if (req.action === 'install') {
       get().installRecipe(req.slug)
     } else if (req.action === 'launch') {
-      get().launchOrSwap(req.slug)
+      get().requestLaunch(req.slug)
     }
     return { ok: true }
   },
@@ -526,7 +527,8 @@ export const useStore = create((set, get) => ({
     }
   },
 
-  removeRecipe: async (slug) => {
+  // removeRepos: repos in the store only this recipe loaded, to delete too.
+  removeRecipe: async (slug, removeRepos = [], removeEngines = []) => {
     const override = { installed: false, running: false, ready: false, starting: false }
     set((s) => ({
       removing: { ...s.removing, [slug]: true },
@@ -534,7 +536,11 @@ export const useStore = create((set, get) => ({
       recipes: s.recipes.map(r => r.slug === slug ? { ...r, ...override } : r),
     }))
     try {
-      const res = await fetch(`/api/recipes/${slug}`, { method: 'DELETE' })
+      const qs = [
+        ...removeRepos.map((r) => `remove_repos=${encodeURIComponent(r)}`),
+        ...removeEngines.map((e) => `remove_engines=${encodeURIComponent(e)}`),
+      ].join('&')
+      const res = await fetch(`/api/recipes/${slug}${qs ? `?${qs}` : ''}`, { method: 'DELETE' })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
     } catch (e) {
       console.error('Remove failed:', e)

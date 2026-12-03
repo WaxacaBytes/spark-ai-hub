@@ -32,7 +32,7 @@ const VARIANTS = {
   build: {
     columns: 'minmax(0,1fr) 56px 44px 44px 66px 50px 34px 48px',
     headers: ['Engine'],
-    fixedHeaders: ['Writing', 'Editing', 'Params', 'On disk', 'Ctx'],
+    fixedHeaders: ['Writing', 'Editing', 'Params', 'Size', 'Ctx'],
     first: 'Build',
     lead: null,
     wrap: false,
@@ -41,7 +41,7 @@ const VARIANTS = {
   ranked: {
     columns: '26px minmax(200px,1fr) 56px 46px 50px 50px 74px 62px 42px 44px 62px',
     headers: ['Engine', 'Quant'],
-    fixedHeaders: ['Writing', 'Editing', 'Params', 'On disk', 'Ctx', 'AA Index'],
+    fixedHeaders: ['Writing', 'Editing', 'Params', 'Size', 'Ctx', 'AA Index'],
     first: 'Model · build',
     lead: 'rank',
     wrap: true,
@@ -81,7 +81,7 @@ const COMPACT_THIRD = { params: 'Params', 'aa-index': 'AA Index', arena: 'Arena'
 // Media models make pictures, clips and 3D models, not tokens: their two
 // figures are Time (one result, model loaded) and Ready in (stopped to
 // ready). Context and the AA Index mean nothing for them, so those go.
-const MEDIA_HEADERS = ['Time', 'Ready in', 'Arena', 'Params', 'On disk']
+const MEDIA_HEADERS = ['Time', 'Ready in', 'Arena', 'Params', 'Size']
 const MEDIA = {
   build: { columns: 'minmax(0,1fr) 56px 52px 52px 44px 66px 50px 48px', fixedHeaders: MEDIA_HEADERS },
   ranked: { columns: '26px minmax(200px,1fr) 56px 46px 56px 56px 50px 74px 62px 62px', fixedHeaders: MEDIA_HEADERS, aaIndex: false },
@@ -139,12 +139,12 @@ function tracksAfterLabel(w, narrow, media, variant = 'build') {
   if (variant === 'ranked') {
     const lead = [Math.max(40, w.engineRanked), Math.max(36, w.quant)]
     return media
-      ? [...lead, 56, 56, 50, params, 62, 62]      // Time, Ready in, Arena, Params, On disk, action
-      : [...lead, 50, 50, params, 62, 42, 44, 62]  // Writing, Editing, Params, On disk, Ctx, AA, action
+      ? [...lead, 56, 56, 50, params, 62, 62]      // Time, Ready in, Arena, Params, Size, action
+      : [...lead, 50, 50, params, 62, 42, 44, 62]  // Writing, Editing, Params, Size, Ctx, AA, action
   }
   return media
-    ? [w.engine, 52, 52, 44, params, 50, 48]       // Time, Ready in, Arena, Params, On disk, action
-    : [w.engine, 44, 44, params, 50, 34, 48]       // Writing, Editing, Params, On disk, Ctx, action
+    ? [w.engine, 52, 52, 44, params, 50, 48]       // Time, Ready in, Arena, Params, Size, action
+    : [w.engine, 44, 44, params, 50, 34, 48]       // Writing, Editing, Params, Size, Ctx, action
 }
 
 // A ranked table splits into side-by-side columns only when each can still
@@ -175,7 +175,7 @@ function variantFor(variant, narrow, highlight, media = false) {
   return {
     ...COMPACT[variant],
     headers: [],
-    fixedHeaders: [...(media ? ['Time', 'Ready in'] : ['Writing', 'Editing']), COMPACT_THIRD[highlight] || 'On disk'],
+    fixedHeaders: [...(media ? ['Time', 'Ready in'] : ['Writing', 'Editing']), COMPACT_THIRD[highlight] || 'Size'],
     aaIndex: !media && highlight === 'aa-index',
     sub: true,
     media,
@@ -472,7 +472,7 @@ function BuildRow({ recipe, variant, v, rank, highlight, onFrontier, why = null 
           {recipe.params_b != null ? formatParams(recipe) : null}
         </Cell>
       )}
-      {v.fixedHeaders.includes('On disk') && (
+      {v.fixedHeaders.includes('Size') && (
         <Cell className={`text-right ${highlight === 'size' ? 'text-secondary font-bold' : 'text-text-muted'}`}>
           {recipe.weights_gb != null ? `${recipe.weights_gb} GB` : null}
         </Cell>

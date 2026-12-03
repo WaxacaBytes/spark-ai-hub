@@ -61,8 +61,10 @@ export default function Hero({ picks }) {
       {/* Blend the art into the app background on the left and bottom. */}
       <div className="absolute inset-0" style={{ background: 'var(--hero-overlay-left)' }} />
       <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-bg to-transparent" />
+      {/* Where the text covers the whole picture, the picture steps back. */}
+      <div className="absolute inset-0 bg-bg/60 sm:hidden" />
 
-      <div className="relative flex h-full max-w-3xl flex-col justify-center gap-3 px-10">
+      <div className="relative flex h-full max-w-3xl flex-col justify-center gap-3 px-4 sm:px-6">
         <div className="flex items-center gap-3">
           {logoUrl && (
             <img
@@ -72,7 +74,7 @@ export default function Hero({ picks }) {
             />
           )}
           <span className="rounded-full bg-primary px-2.5 py-0.5 font-label text-[10px] font-bold uppercase tracking-wider text-primary-on">
-            {recipe.running || recipe.starting ? 'Now Running' : recipe.favorite ? '★ Recommended' : 'Featured'}
+            {recipe.favorite ? '★ Recommended' : 'New'}
           </span>
         </div>
 
@@ -83,29 +85,18 @@ export default function Hero({ picks }) {
 
         <p className="m-0 font-label text-xs text-text-muted drop-shadow">{meta.join('  ·  ')}</p>
 
-        <p className="m-0 max-w-xl text-sm leading-relaxed text-text-muted line-clamp-2 drop-shadow">
+        <p className="m-0 max-w-md text-sm leading-relaxed text-text line-clamp-3">
           {recipe.description}
         </p>
 
         <div className="mt-2 flex items-center gap-3">
           {recipe.running && recipe.ready ? (
-            <a href={openUrl} target="_blank" rel="noreferrer" className="btn-primary px-6 py-2 text-sm font-bold no-underline">
-              ▶  Open
-            </a>
-          ) : !recipe.installed && !recipe.starting ? (
-            <button onClick={() => installRecipe(recipe.slug)} className="btn-primary px-6 py-2 text-sm font-bold">
-              Install
-            </button>
-          ) : (
-            <button onClick={() => selectRecipe(recipe.slug)} className="btn-primary px-6 py-2 text-sm font-bold">
-              View Details
-            </button>
+            <a href={openUrl} target="_blank" rel="noreferrer" className="btn btn-primary">Open ↗</a>
+          ) : !recipe.installed && !recipe.starting && (
+            <button onClick={() => installRecipe(recipe.slug)} className="btn btn-primary">Install</button>
           )}
-          <button
-            onClick={() => selectRecipe(recipe.slug)}
-            className="cursor-pointer rounded-xl border border-glass-border bg-surface/40 px-5 py-2 text-sm font-medium text-text backdrop-blur transition-all hover:bg-surface/70"
-          >
-            More Info
+          <button onClick={() => selectRecipe(recipe.slug)} className={`btn ${recipe.installed && !recipe.ready ? 'btn-primary' : 'btn-quiet'}`}>
+            See the app
           </button>
         </div>
       </div>

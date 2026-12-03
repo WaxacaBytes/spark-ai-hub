@@ -47,8 +47,11 @@ active_params_b: 6
 arch: moe
 quantization: "EXL3"
 speculative_method: "mtp"
-artificial_analysis_index: 46
+artificial_analysis_index: 28
 weights_gb: 101.6
+weights:
+  - repo: Lygodactylus/Qwen3.8-Flash-Next-Uncensored-exl3-4bpw
+    revision: 66a899fa363e43bb1791a4d169d953058284c168
 release_date: "2026-08-26"
 requires_hf_token: false
 tokens_per_second: 48.7

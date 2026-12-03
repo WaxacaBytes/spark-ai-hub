@@ -28,7 +28,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 5
   gpu: true
 status: community-verified
@@ -39,8 +39,11 @@ params_b: 0.8
 arch: dense
 quantization: "BF16"
 speculative_method: "mtp"
-artificial_analysis_index: 1
+artificial_analysis_index: null
 weights_gb: 1.7
+weights:
+  - repo: Qwen/Qwen3.5-0.8B
+    revision: 2fc06364715b967f1860aea9cf38778875588b17
 release_date: "2026-02"
 tested_on:
   dgx_os: "7.2"

@@ -1,24 +1,14 @@
 services:
   vllm:
-    build:
-      context: .
-      secrets:
-        - hf_token
-      dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        ENV HF_HUB_DISABLE_XET=1 HF_HOME=/weights
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN --mount=type=secret,id=hf_token \
-            HF_TOKEN="$(cat /run/secrets/hf_token 2>/dev/null)" \
-            python3 -c "from huggingface_hub import snapshot_download; snapshot_download('nvidia/Nemotron-Cascade-2-30B-A3B')"
-        FROM nvcr.io/nvidia/vllm:26.03-py3
-        COPY --from=weights /weights /root/.cache/huggingface
-    image: spark-ai-hub/vllm-nemotron-cascade2-30b-a3b:26.03-py3
+    image: nvcr.io/nvidia/vllm:26.03-py3
     container_name: spark-ai-hub-vllm-nemotron-cascade2-30b-a3b
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/vllm-nemotron-cascade2-30b-a3b/hub:/root/.cache/huggingface/hub:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
@@ -50,10 +40,6 @@ services:
               count: all
               capabilities: [gpu]
     restart: unless-stopped
-
-secrets:
-  hf_token:
-    environment: HF_TOKEN
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

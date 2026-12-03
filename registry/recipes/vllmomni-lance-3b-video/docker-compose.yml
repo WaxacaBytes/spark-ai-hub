@@ -1,0 +1,73 @@
+services:
+  vllm-omni:
+    # Lance 3B Video (ByteDance), served by vLLM-Omni's own Lance pipeline on
+    # the OpenAI videos API (POST /v1/videos), from the stock arm64 image.
+    # Pointed at the video checkpoint; the pipeline finds the VAE and the
+    # vision encoder beside it in the same repo.
+    # v0.34.0 is the first release that serves Lance video: v0.32.0 refuses the
+    # checkpoint at startup (vllm-omni #4304).
+    image: vllm/vllm-omni:v0.34.0-aarch64
+    container_name: spark-ai-hub-vllmomni-lance-3b-video
+    # No published port: the Hub reaches this container by name through its
+    # front door at /run/vllmomni-lance-3b-video/.
+    networks:
+      - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/vllmomni-lance-3b-video/bytedance-research/Lance:/models/Lance:ro
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      - VLLM_WORKER_MULTIPROC_METHOD=spawn
+    ipc: host
+    shm_size: 16gb
+    # Lance's config.json names no model type, so the server is told which
+    # pipeline it is: vLLM-Omni's deploy/lance.yaml, written out.
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        cat > /tmp/lance.yaml <<'YAML'
+        pipeline: lance
+        async_chunk: false
+        stages:
+          - stage_id: 0
+            max_num_batched_tokens: 32768
+            max_num_seqs: 1
+            enforce_eager: true
+            trust_remote_code: true
+            enable_prefix_caching: false
+            devices: "0"
+            default_sampling_params:
+              seed: 42
+        YAML
+        exec vllm "$$@"
+      - bash
+    command:
+      - serve
+      - /models/Lance/Lance_3B_Video
+      - --omni
+      - --deploy-config
+      - /tmp/lance.yaml
+      - --served-model-name
+      - bytedance-research/Lance
+      - --host
+      - 0.0.0.0
+      - --port
+      - "30000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true

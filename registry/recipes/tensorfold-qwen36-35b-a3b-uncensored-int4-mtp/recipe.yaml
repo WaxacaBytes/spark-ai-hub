@@ -45,8 +45,16 @@ active_params_b: 3
 arch: moe
 quantization: "INT4"
 speculative_method: "mtp"
-artificial_analysis_index: 26
+artificial_analysis_index: null
 weights_gb: 19.5
+weights:
+  - repo: froggeric/Qwen3.6-35B-A3B-Uncensored-Heretic-MLX-4bit
+    revision: 32939a6cef2750f18ccf352443f22f2e4dfe3613
+    ignore: ["README.md", "chat_template.README.md"]
+  - repo: TensorFold/Qwen3.6-35B-A3B-MLX-4bit-MTP
+    revision: f84b054c5677b6e59bdb969ae61915b0983d68bb
+    files: ["mtp-4bit.safetensors", "chat_template.jinja", "tokenizer_config.json"]
+    into: froggeric/Qwen3.6-35B-A3B-Uncensored-Heretic-MLX-4bit
 release_date: "2026-06-01"
 context_length: 262144
 requires_hf_token: false

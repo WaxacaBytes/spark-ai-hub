@@ -35,27 +35,19 @@ services:
     # build vLLM-Omni published for this model on its release day (vLLM 0.33.0
     # + vLLM-Omni with MiniMax-H3-Image support), the image its model recipe
     # names. No numbered release carries the model yet. Pinned by digest.
-    build:
-      context: .
-      dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        # Plain directories, not the HF cache, so nothing is resolved at launch.
-        ENV HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('MiniMaxAI/MiniMax-H3-Image', revision='492fd8c4eca666f1085f57e30738c1e0d86b3439', local_dir='/models/MiniMax-H3-Image', allow_patterns=['model_index.json', 'pdd_config.json', 'pdd_fused_heads.safetensors', 'LICENSE', 'transformer/*', 'vae/*', 'tokenizer/*', 'processor/*', 'scheduler/*'], max_workers=8)"
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('MiniMaxAI/MiniMax-H3', revision='0919fb684102ef115126612f3fbb84d1027e7317', local_dir='/models/MiniMaxAI/MiniMax-H3', allow_patterns=['text_encoder/*'], max_workers=8)"
-        RUN rm -rf /models/MiniMax-H3-Image/.cache /models/MiniMaxAI/MiniMax-H3/.cache
-        FROM vllm/vllm-omni@sha256:f0808ae5141b5100a156bc8d09abc9a04556769cc9a32e44b19251fe68543638
-        COPY --from=weights /models /models
-    image: spark-ai-hub/vllmomni-minimax-h3-image:minimax-h3-image-arm64-cu130
+    image: vllm/vllm-omni@sha256:f0808ae5141b5100a156bc8d09abc9a04556769cc9a32e44b19251fe68543638
     container_name: spark-ai-hub-vllmomni-minimax-h3-image
     # No published port: the Hub reaches this container by name through its
     # front door at /run/vllmomni-minimax-h3-image/, so it never collides with
     # the LLM or with another media model.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/vllmomni-minimax-h3-image/MiniMaxAI/MiniMax-H3-Image:/models/MiniMax-H3-Image:ro
+      - ../../../data/app-weights/vllmomni-minimax-h3-image/MiniMaxAI/MiniMax-H3:/models/MiniMaxAI/MiniMax-H3:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}

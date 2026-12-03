@@ -44,8 +44,11 @@ active_params_b: 3
 arch: moe
 quantization: "INT4"
 speculative_method: "mtp"
-artificial_analysis_index: 16
+artificial_analysis_index: 6
 weights_gb: 17.3
+weights:
+  - repo: TensorFold/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit
+    revision: d9d758fb83953437f7263256b0d96157e2a348b8
 release_date: "2026-08-11"
 context_length: 262144
 requires_hf_token: false

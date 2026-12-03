@@ -71,14 +71,12 @@ STYLES: dict[str, tuple[str, dict[str, dict]]] = {
         "medium": {"reasoning_effort": "medium"},
         "high": {"reasoning_effort": "high"},
     }),
-    # DeepSeek-V4.x: thinking_mode chat|thinking, reasoning_effort
-    # low/medium/high/max (default high).
+    # DeepSeek-V4-Flash (TensorFold's deepseek_v4 encoder): thinking on or off,
+    # plus a "Reasoning Effort: Absolute maximum" line at max.
     "deepseek-v4": ("high", {
-        "none": {"thinking_mode": "chat"},
-        "low": {"reasoning_effort": "low"},
-        "medium": {"reasoning_effort": "medium"},
-        "high": {"reasoning_effort": "high"},
-        "max": {"reasoning_effort": "max"},
+        "none": {"enable_thinking": False},
+        "high": {"enable_thinking": True, "reasoning_effort": "high"},
+        "max": {"enable_thinking": True, "reasoning_effort": "max"},
     }),
     # DeepSeek-V4.1 (vLLM's deepseek_v41 tokenizer): `thinking` on/off and
     # reasoning_effort minimal..max (default high), which it turns into a

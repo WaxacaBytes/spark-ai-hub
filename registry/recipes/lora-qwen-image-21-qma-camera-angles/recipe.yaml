@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -37,7 +36,9 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-qwen-image-21
-  file: "/lora/qwen-image-2.1-qma-camera-angles.safetensors"
+  file: "gribbliest/qwen-image-2.1-qma-camera-angles/qwen-image-2.1-qma-camera-angles.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "qwen-image"
   strength: 1.0
 # The card's settings: strength 1.0, 30 steps, CFG 3.
 image_defaults:
@@ -45,3 +46,10 @@ image_defaults:
   true_cfg_scale: 3.0
   notes: "Move the camera: pass the picture as `images` and the camera position as the prompt, in the card's grammar: <qma> {azimuth} {elevation} {distance}. Azimuth (relative to the original camera): front view, front-right quarter view, right side view, back-right quarter view, back view, back-left quarter view, left side view, front-left quarter view. Elevation: low-angle shot, eye-level shot, elevated shot, high-angle shot. Distance: close-up, medium shot, wide shot. Example: <qma> right side view eye-level shot medium shot. Other edit instructions may follow the camera part. What the picture does not show (a back) is imagined. The card: quarter views, elevated shots and distance changes are the most reliable; big orbits on wide scenes can stop short (a new seed or the neighbouring view helps). Tested 2026-10-18 on a photo (woman, dogs, terrace) and a studio object (pocket watch): back, side and high-angle views of the photo and side and high-angle views of the watch moved as asked; the back of the front-facing watch stayed a front view."
   source: "https://huggingface.co/gribbliest/qwen-image-2.1-qma-camera-angles"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: gribbliest/qwen-image-2.1-qma-camera-angles
+    revision: "13007eec2648c09529e930164c2ccc9c8c12428c"
+    files:
+      - "qwen-image-2.1-qma-camera-angles.safetensors"

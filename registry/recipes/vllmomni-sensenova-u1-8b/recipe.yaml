@@ -33,7 +33,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 25
   gpu: true
 status: experimental
@@ -42,6 +42,9 @@ engine: "vLLM-Omni"
 params_b: 8
 quantization: "BF16"
 weights_gb: 35.2
+weights:
+  - repo: sensenova/SenseNova-U1-8B-MoT
+    ignore: ["*.gif", "*.jpg", "*.mp4", "*.png", "*.webp", "assets/*", "docs/*", "examples/*"]
 requires_hf_token: false
 # From SenseNova's own inference examples: --num_steps 50 --cfg_scale 4.0
 # --timestep_shift 3.0.

@@ -28,7 +28,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 5
   gpu: true
 status: community-verified
@@ -40,8 +40,10 @@ active_params_b: 3
 arch: moe
 quantization: "INT4"
 speculative_method: "mtp"
-artificial_analysis_index: 23
+artificial_analysis_index: null
 weights_gb: 24.4
+weights:
+  - repo: Qwen/Qwen3.5-35B-A3B-GPTQ-Int4
 release_date: "2026-02"
 tested_on:
   dgx_os: "7.2"

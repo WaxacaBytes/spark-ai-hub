@@ -31,8 +31,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
-  build_time_minutes: 15
+  build: false
   gpu: true
 status: community-verified
 engine: "vLLM"
@@ -43,7 +42,17 @@ active_params_b: 3
 arch: moe
 quantization: "FP8"
 speculative_method: "dspark"
+artificial_analysis_index: null
 weights_gb: 38.8
+weights:
+  - repo: openbmb/MiniCPM-V-4.7-35B-A3B-FP8
+    revision: d5ea92c82d0d49c78bd7dd5cd58cc7a0e899a1d8
+  - repo: openbmb/MiniCPM-V-4.7-35B-A3B-DSpark
+    revision: 55249d3e69315892ca07bc956228b404f2526f9a
+  - repo: openbmb/MiniCPM-V-4.7-35B-A3B
+    revision: 0bbda78419a0b505a58234574ff40b1c344a86fc
+    files: ["preprocessor_config.json", "processor_config.json", "tokenizer_config.json"]
+    into: openbmb/MiniCPM-V-4.7-35B-A3B-FP8
 tokens_per_second: 46.2
 tokens_per_second_editing: 150.4
 editing_workload: "code-edit"

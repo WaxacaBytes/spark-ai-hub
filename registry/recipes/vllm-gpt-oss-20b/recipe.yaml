@@ -38,8 +38,11 @@ active_params_b: 3.6
 arch: moe
 quantization: "MXFP4"
 speculative_method: ""
-artificial_analysis_index: 9
+artificial_analysis_index: null
 weights_gb: 13.8
+weights:
+  - repo: openai/gpt-oss-20b
+    ignore: ["metal/*", "original/*"]
 release_date: "2025-08"
 tested_on:
   dgx_os: "7.2"

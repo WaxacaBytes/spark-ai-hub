@@ -41,8 +41,11 @@ active_params_b: 12
 arch: moe
 quantization: "IQ2_M"
 speculative_method: ""
-artificial_analysis_index: 32
+artificial_analysis_index: 13
 weights_gb: 82.4
+weights:
+  - repo: unsloth/Inkling-Small-GGUF
+    files: ["*UD-IQ2_M/Inkling-Small-UD-IQ2_M-*-of-00003.gguf*"]
 release_date: "2026-07-30"
 tested_on:
   dgx_os: "7.2"

@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-09"
@@ -43,10 +42,17 @@ gated_repos:
 lora:
   bases:
     - ltxpipelines-ltx25-bf16
-  file: "/lora/ltx-2.5-22b-ic-lora-clean-plate-1.0.safetensors"
+  file: "Lightricks/LTX-2.5-22b-IC-LoRA-Clean-Plate/ltx-2.5-22b-ic-lora-clean-plate-1.0.safetensors"
   strength: 1.0
 # Settings it brings on top of its base model's.
 video_defaults:
   seconds: 4
   notes: "Clean plate: pass the clip as `video` and describe the empty scene, naming what must be gone, the card's way: An empty clean plate of the exact same scene: <describe the location and what stays>, but with no one in it. No people, no humans, no figures, and no body parts such as heads, arms, hands or legs anywhere in the frame. No cast shadows or reflections of people. Static photorealistic footage, natural light, high detail."
   source: "https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Clean-Plate"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Lightricks/LTX-2.5-22b-IC-LoRA-Clean-Plate
+    revision: "5403b2b77e9994e0ae2e549e9933d06c9e8df26f"
+    files:
+      - "ltx-2.5-22b-ic-lora-clean-plate-1.0.safetensors"

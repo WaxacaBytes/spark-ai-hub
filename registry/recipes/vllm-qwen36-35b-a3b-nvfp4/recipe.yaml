@@ -30,7 +30,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 6
   gpu: true
 status: community-verified
@@ -42,8 +42,10 @@ active_params_b: 3
 arch: moe
 quantization: "NVFP4"
 speculative_method: "mtp"
-artificial_analysis_index: 26
+artificial_analysis_index: null
 weights_gb: 23.4
+weights:
+  - repo: nvidia/Qwen3.6-35B-A3B-NVFP4
 release_date: "2026-06-01"
 requires_hf_token: true
 tested_on:

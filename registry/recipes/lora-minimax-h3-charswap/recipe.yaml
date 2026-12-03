@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -41,10 +40,19 @@ lora:
   bases:
     - sglang-minimax-h3-ref2va-int8-turbo
     - sglang-minimax-h3-ref2va-fp8
-  file: "/lora/charswap_v15_ref2va_diffusers.safetensors"
+  file: "akatz-ai/MiniMax-H3-Character-Swap-LoRA/h3_character_swap_v1.5.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "minimax-h3"
   strength: 1.0
   alpha: 16
 # Settings it brings on top of its base model's.
 video_defaults:
   notes: "Character swap: pass the source clip as `video` AND the character picture as `image` in the same call, and say who to replace, e.g. the card's prompt: Replace the selected person in <Video 1> with the character in <Picture 1>. Keep the reference character's face, hair and clothing. Follow the source performance's pose, gaze, expression and movement. Preserve the scene and the other people. Its author recommends short continuous shots (no cuts). Tested by its author on the Ref2VA INT8 Turbo model. 8 denoising passes on the Turbo base (steps 9), 768p short edge at 24 fps, clips 4-15 s. References: a clip (video), pictures (image, then images), a sound (audio); name them in the prompt as <Video 1>, <Picture 1>, <Picture 2>, <Audio 1>."
   source: "https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: akatz-ai/MiniMax-H3-Character-Swap-LoRA
+    revision: "d06323b7c8e70e97cdab48b78a1e05f786c8cba9"
+    files:
+      - "h3_character_swap_v1.5.safetensors"

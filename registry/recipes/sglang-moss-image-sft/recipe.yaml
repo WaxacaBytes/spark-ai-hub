@@ -43,6 +43,10 @@ params_b: 5
 arch: dense
 quantization: "BF16"
 weights_gb: 27.3
+weights:
+  - repo: OpenMOSS-Team/MOSS-Image-SFT
+    revision: fc5de0d56fc910cbca6f6625a70f5f582b26deb1
+    ignore: ["assets/*"]
 render_seconds: 71.4
 render_workload: "1024x1024, 50 steps"
 load_seconds: 93

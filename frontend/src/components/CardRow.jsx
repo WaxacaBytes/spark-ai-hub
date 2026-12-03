@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { SectionHead } from './Page'
 
 // A shelf of cards. By default it scrolls horizontally with arrow controls that
 // hide when there is nothing further to scroll to; with `wrap` it lays every
 // card out on a wrapping grid instead, so nothing is hidden off-screen.
-export default function CardRow({ title, subtitle, actions, wrap = false, children }) {
+export default function CardRow({ title, note, actions, wrap = false, children }) {
   const scroller = useRef(null)
   const [atStart, setAtStart] = useState(true)
   const [atEnd, setAtEnd] = useState(true)
@@ -34,10 +35,9 @@ export default function CardRow({ title, subtitle, actions, wrap = false, childr
 
   return (
     <section className="group/row">
-      <div className="mb-3 flex flex-wrap items-end gap-x-3 gap-y-1 px-6">
+      <div className="mb-3 flex flex-wrap items-end gap-x-3 gap-y-1 px-4 sm:px-6">
         <div className="min-w-0">
-          <h2 className="m-0 font-display text-base font-bold tracking-tight text-text">{title}</h2>
-          {subtitle && <p className="m-0 mt-0.5 text-xs text-text-dim">{subtitle}</p>}
+          <SectionHead title={title} note={note} />
         </div>
         {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
         {canScroll && (
@@ -49,13 +49,13 @@ export default function CardRow({ title, subtitle, actions, wrap = false, childr
       </div>
 
       {wrap ? (
-        <div className="flex flex-wrap gap-3 px-6 pb-2">{children}</div>
+        <div className="flex flex-wrap gap-3 px-4 pb-2 sm:px-6">{children}</div>
       ) : (
         <div className="relative">
           <div
             ref={scroller}
             onScroll={sync}
-            className="row-scroller flex gap-3 overflow-x-auto scroll-smooth px-6 pb-2"
+            className="row-scroller flex gap-3 overflow-x-auto scroll-smooth px-4 pb-2 sm:px-6"
           >
             {children}
           </div>

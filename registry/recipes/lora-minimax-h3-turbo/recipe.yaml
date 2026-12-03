@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 6
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -41,7 +40,7 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-minimax-h3-fp8
-  file: "/lora/minimax_h3_fl2v_turbo_8step_v1.1_768p_bf16.safetensors"
+  file: "lightx2v/Minimax-h3-Turbo/minimax_h3_fl2v_turbo_8step_v1.1_768p_bf16.safetensors"
   strength: 1.0
   alpha: 8
 # Settings it brings on top of its base model's.
@@ -50,3 +49,10 @@ video_defaults:
   flow_shift: 6.0
   notes: "Text-to-video, or pin a first frame (image), a last frame (last_image) or both. lightx2v's FL2V 8-step v1.1 768p settings: 8 transformer evaluations (steps 9 on this server), video shift 6, audio shift 3, 1344x768 at 16:9. List it with another FL2VA LoRA to run that one in 8 steps too. Tested 2026-10-23 through the Hub on a red balloon rising over a field, seed 1234: a clean clip in 541 s; lightx2v's FL2VA 4-step v1.3 made the same clip in 365 s but turned the toy balloon into a hot-air balloon with ghosted double edges, so it was not kept. Against the TaoMate FL2VA LoRA on the same first frame, prompt and seed (2026-10-23): this one took 716 s and came out clean; TaoMate took 314 s but left stray hair-like strands and specks over skin, clothes and fur in every frame, so TaoMate was removed."
   source: "https://huggingface.co/lightx2v/Minimax-h3-Turbo/discussions/57"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: lightx2v/Minimax-h3-Turbo
+    revision: "30f485ed874aa44c8183348ad361c5eabad318da"
+    files:
+      - "minimax_h3_fl2v_turbo_8step_v1.1_768p_bf16.safetensors"

@@ -33,7 +33,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 40
   gpu: true
 status: community-verified
@@ -45,8 +45,11 @@ active_params_b: 5.1
 arch: moe
 quantization: "INT4"
 speculative_method: "dspark"
-artificial_analysis_index: 27
+artificial_analysis_index: null
 weights_gb: 79.7
+weights:
+  - repo: inclusionAI/Ling-3.0-flash-int4
+  - repo: inclusionAI/Ling-3.0-flash-dspark
 release_date: "2026-08-21"
 requires_hf_token: false
 context_length: 262144

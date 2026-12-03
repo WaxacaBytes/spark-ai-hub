@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import { Modal } from './Page'
 
 // Models run side by side while they fit in memory. When the next one does not
 // fit, launching it has to stop some of what is up, and stopping a running
@@ -24,37 +25,25 @@ export default function LaunchConflictModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-md rounded-2xl border border-outline-dim bg-surface-high p-6 shadow-2xl">
-        <h3 className="m-0 font-display text-lg font-bold text-text">Swap running model?</h3>
-        <p className="m-0 mt-1 text-sm text-text-dim">They don&apos;t fit in memory together.</p>
-
-        {/* The swap, drawn rather than described — the names appear once, and
-            the shape of the trade reads before the words do. */}
-        <div className="mt-4 flex items-center gap-3 rounded-xl bg-surface-low p-3">
-          <Endpoint label="Stopping" name={outgoing.join(' and ')} dot="bg-text-dim" tone="text-text-muted" />
-          <span aria-hidden className="shrink-0 text-lg leading-none text-text-dim">→</span>
-          <Endpoint label="Starting" name={incoming} dot="bg-primary" tone="text-text" />
-        </div>
-
-        <div className="mt-5 flex justify-end gap-3">
-          <button
-            onClick={cancelLaunch}
-            disabled={swapping}
-            className="cursor-pointer rounded-xl border border-outline-dim bg-transparent px-4 py-2 text-sm font-semibold text-text-muted transition-colors hover:text-text disabled:opacity-40"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={confirm}
-            disabled={swapping}
-            className="cursor-pointer rounded-xl border-none bg-primary px-5 py-2 text-sm font-bold text-primary-on disabled:cursor-default disabled:opacity-40"
-          >
-            {swapping ? 'Swapping…' : 'Stop & Launch'}
-          </button>
-        </div>
+    <Modal
+      title="Stop what is running?"
+      about="They don't fit in memory together."
+      onClose={() => !swapping && cancelLaunch()}
+      actions={<>
+        <button type="button" onClick={cancelLaunch} disabled={swapping} className="btn btn-quiet">Cancel</button>
+        <button type="button" onClick={confirm} disabled={swapping} className="btn btn-primary">
+          {swapping ? 'Swapping…' : 'Stop and launch'}
+        </button>
+      </>}
+    >
+      {/* The swap, drawn rather than described — the names appear once, and
+          the shape of the trade reads before the words do. */}
+      <div className="flex items-start gap-3 rounded-xl bg-surface-high p-4">
+        <Endpoint label="Stopping" name={outgoing.join(' and ')} dot="bg-text-dim" tone="text-text-muted" />
+        <span aria-hidden className="shrink-0 self-center text-lg leading-none text-text-dim">→</span>
+        <Endpoint label="Starting" name={incoming} dot="bg-primary" tone="text-text" />
       </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -65,7 +54,7 @@ function Endpoint({ label, name, dot, tone }) {
         <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
         {label}
       </p>
-      <p className={`m-0 mt-0.5 truncate text-sm font-semibold ${tone}`} title={name}>{name}</p>
+      <p className={`m-0 mt-0.5 text-sm font-semibold leading-snug [overflow-wrap:anywhere] ${tone}`}>{name}</p>
     </div>
   )
 }

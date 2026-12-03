@@ -1,0 +1,67 @@
+name: "Lance-3B-Video"
+slug: vllmomni-lance-3b-video
+version: "1.0.0"
+description: "Generate short 480p videos from a text prompt with Lance-3B-Video, ByteDance's compact 3B multimodal model. Served by vLLM-Omni on the OpenAI videos API; your coding agents reach it through the Hub's video tools (generate_video / get_video). Apache 2.0."
+author: "ByteDance"
+source: "community"
+website: "https://huggingface.co/bytedance-research/Lance"
+upstream: "https://github.com/bytedance/Lance"
+category: video-gen
+categories:
+  - video-gen
+tags:
+  - openai-videos
+  - text-to-video
+  - lance
+  - vllm-omni
+  - bf16
+icon: "\U0001F3AC"
+logo: "/logos/bytedance.png"
+requirements:
+  min_memory_gb: 48
+  recommended_memory_gb: 64
+  disk_gb: 60
+  cuda_compute: "12.1"
+ui:
+  # No web page of its own: the Hub's MCP tools call its API. Proxied so the
+  # Hub reaches it at /run/vllmomni-lance-3b-video/ with no host port.
+  type: api-only
+  port: 30000
+  proxy: true
+  path: "/v1/models"
+  health_path: "/health"
+docker:
+  build: false
+  gpu: true
+status: experimental
+release_date: "2026-05"
+engine: "vLLM-Omni"
+params_b: 3
+arch: dense
+quantization: "BF16"
+weights:
+  # The video checkpoint with the VAE and vision encoder beside it; the image
+  # checkpoint (Lance_3B, 12.4 GB) is not used here.
+  - repo: bytedance-research/Lance
+    revision: 7395315758865e6f56ab87ad06a88c7ac172f056
+    ignore: ["Lance_3B/*", "assets/*"]
+requires_hf_token: false
+# Measured on the Spark: one 61-frame clip from a warm model, and stopped to ready offline.
+render_seconds: 250
+render_workload: "5 s clip, 768x480, 30 steps"
+load_seconds: 40
+# ByteDance's own inference script: 30 steps, text CFG 4.0, timestep shift 3.5,
+# 480p at 12 fps, at most 121 frames (10 s). The pipeline reads its options,
+# clip length included, from extra_params.
+video_defaults:
+  steps: 30
+  fps: 12
+  num_frames: 61
+  size: "768x480"
+  max_seconds: 10
+  extra_params:
+    num_frames: 61
+    cfg_text_scale: 4.0
+    timestep_shift: 3.5
+  notes: "ByteDance's settings: 30 steps, text CFG 4.0, shift 3.5. 768x480 at 12 fps, 61 frames (~5 s) by default, up to 121 (~10 s)."
+  source: "https://github.com/bytedance/Lance"

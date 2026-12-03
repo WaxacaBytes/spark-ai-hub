@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-09"
@@ -43,12 +42,20 @@ gated_repos:
 lora:
   bases:
     - ltxpipelines-ltx25-bf16
-  file: "/lora/ltx-2.5-22b-ic-lora-sdr-to-hdr-1.0.safetensors"
+  file: "Lightricks/LTX-2.5-22b-IC-LoRA-SDR-To-HDR/ltx-2.5-22b-ic-lora-sdr-to-hdr-1.0.safetensors"
   strength: 1.0
   pipeline: "hdr"
-  text_embeddings: "/lora/ltx-2.5-22b-ic-lora-sdr-to-hdr-scene-emb.safetensors"
+  text_embeddings: "Lightricks/LTX-2.5-22b-IC-LoRA-SDR-To-HDR/ltx-2.5-22b-ic-lora-sdr-to-hdr-scene-emb.safetensors"
 # Settings it brings on top of its base model's.
 video_defaults:
   seconds: 4
   notes: "SDR to HDR: pass the clip as `video` and a few words describing it as the prompt (the tool needs one; the LoRA ignores it and uses the text embedding it ships with). Runs Lightricks' one-stage HDRICLoraPipeline. The result is a 10-bit HLG MP4: it looks right on HDR screens and flat on ordinary ones."
   source: "https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-SDR-To-HDR"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Lightricks/LTX-2.5-22b-IC-LoRA-SDR-To-HDR
+    revision: "c7578ebddb54f4210e534e4d8cad698a5a520692"
+    files:
+      - "ltx-2.5-22b-ic-lora-sdr-to-hdr-1.0.safetensors"
+      - "ltx-2.5-22b-ic-lora-sdr-to-hdr-scene-emb.safetensors"

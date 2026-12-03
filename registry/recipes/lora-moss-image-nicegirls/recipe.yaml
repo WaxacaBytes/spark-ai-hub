@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -37,10 +36,19 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-moss-image-base
-  file: "/lora/nicegirls-v2-moss.safetensors"
+  file: "Danrisi/nicegirls_v2_moss/nicegirls_v2_moss.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "moss-image"
   strength: 1.0
   alpha: 16
 # No settings on its card: strength 1, the base model's steps and CFG.
 image_defaults:
   notes: "Realistic portraits: no trigger word; write a detailed photographic prompt (film stock, grain, lens, light, skin texture), as in the card's sample. Tested 2026-10-21 on the card's style of prompt (film-grain candid close-up), seed 7: against the base model's smoother skin, the LoRA gave natural skin texture with pores and freckles; the composition stayed the same."
   source: "https://huggingface.co/Danrisi/nicegirls_v2_moss"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Danrisi/nicegirls_v2_moss
+    revision: "0528bc1cdd08a18dc4158cfa1c0f8e4e29c96d8b"
+    files:
+      - "nicegirls_v2_moss.safetensors"

@@ -33,7 +33,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 20
   gpu: true
 status: community-verified
@@ -45,7 +45,11 @@ active_params_b: 12
 arch: moe
 quantization: "NVFP4"
 speculative_method: "mtp"
+artificial_analysis_index: null
 weights_gb: 40.5
+weights:
+  - repo: MultiverseComputingCAI/Comet_60B_A12B_NVFP4
+    revision: 16aaedf9ec791fb77b0b0430c2a87631905763fd
 tokens_per_second: 36.3
 tokens_per_second_editing: 44.8
 editing_workload: "code-edit"

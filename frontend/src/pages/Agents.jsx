@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Page, PageHead } from '../components/Page'
 import { useStore } from '../store'
 import { useAuth } from '../auth'
 import { useApiKey } from '../hooks/useApiKey'
@@ -6,15 +8,12 @@ import { useThemedLogo } from '../hooks/useThemedLogo'
 import { copyText } from '../lib/clipboard'
 import { hasSecret, maskIn } from '../lib/secret'
 import { hubOrigin, openUrl } from '../lib/urls'
-import { formatParams, groupModels, isAgentModel, isMediaModel, speedLabel } from '../models'
+import { formatParams, isAgentModel, isMediaModel, speedLabel } from '../models'
 import { formatContext } from '../components/ModelList'
-import ModelShelves from '../components/ModelShelves'
 
 // Everything an agent needs from this Spark, on one page: what is serving
-// right now, the two ways to connect (sah, or plain OpenAI/Anthropic
-// settings), and the catalog to pick from -- the language models an agent
-// talks to, then the media models it calls as tools, kept apart. The page answers "how do I
-// use these models with my agent" before it asks you to choose one.
+// right now, and the two ways to connect (sah, or plain OpenAI/Anthropic
+// settings). The models themselves are on the Models page.
 
 const KIND_LABEL = {
   // "origin" is the address this page was actually loaded from. The daemon
@@ -27,7 +26,7 @@ const KIND_LABEL = {
 }
 
 // The Hub's MCP tools, as an agent sees them (daemon/routers/mcp.py).
-const MCP_TOOLS = ['Web search', 'Web fetch', 'Images', 'Video', 'Music', 'Decisions', 'File links']
+const MCP_TOOLS = ['Web search', 'Web fetch', 'Images', 'Video', '3D', 'Music', 'Decisions', 'File links']
 
 const AGENT_STORAGE_KEY = 'spark-ai-hub-agent'
 
@@ -76,7 +75,7 @@ function useConnectInfo() {
   return info
 }
 
-export default function Agents({ search = '' }) {
+export default function Agents() {
   const recipes = useStore((s) => s.recipes)
   const authEnabled = useAuth((s) => s.authEnabled)
   const apiKey = useApiKey()
@@ -84,12 +83,6 @@ export default function Agents({ search = '' }) {
 
   const models = useMemo(() => recipes.filter(isAgentModel), [recipes])
   const media = useMemo(() => recipes.filter(isMediaModel), [recipes])
-  const matches = useMemo(() => {
-    const q = search.toLowerCase()
-    return (r) => !q || r.name.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q))
-  }, [search])
-  const visible = useMemo(() => models.filter(matches), [models, matches])
-  const mediaVisible = useMemo(() => media.filter(matches), [media, matches])
 
   const runningKey = models
     .filter((r) => r.running || r.starting)
@@ -106,128 +99,42 @@ export default function Agents({ search = '' }) {
 
   const tools = media.filter((r) => r.running || r.starting)
 
-  const scrollToModels = () => document.getElementById('agent-models')?.scrollIntoView({ behavior: 'smooth' })
-
   return (
-    <div className="pb-14 animate-fadeIn">
-      {/* ─── Hero: what this is, and what is serving right now ─── */}
-      <section className="relative overflow-hidden border-b border-outline-dim">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-70"
-          style={{
-            background: 'radial-gradient(60% 90% at 0% 0%, color-mix(in srgb, var(--secondary) 22%, transparent), transparent 70%),'
-              + 'radial-gradient(50% 80% at 100% 100%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%)',
-          }}
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.35]"
-          style={{
-            backgroundImage: 'linear-gradient(var(--outline-dim) 1px, transparent 1px), linear-gradient(90deg, var(--outline-dim) 1px, transparent 1px)',
-            backgroundSize: '32px 32px',
-            maskImage: 'linear-gradient(to bottom, black, transparent 85%)',
-            WebkitMaskImage: 'linear-gradient(to bottom, black, transparent 85%)',
-          }}
-        />
-        <div className="relative grid grid-cols-1 items-start gap-6 px-4 pb-8 pt-7 sm:px-6 sm:pt-9 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-          <div className="min-w-0">
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-label text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
-              <AgentIcon className="h-3.5 w-3.5" />
-              Agents
-            </span>
-            <h1 className="m-0 mt-4 font-display text-[clamp(28px,3.4vw,44px)] font-bold leading-[1.08] tracking-tight text-text">
-              Your Spark, behind
-              <br />
-              <span className="bg-gradient-to-r from-primary to-tertiary bg-clip-text text-transparent">every coding agent.</span>
-            </h1>
-            <p className="m-0 mt-4 max-w-xl text-[15px] leading-7 text-text-muted">
-              Every model here speaks the OpenAI and Anthropic APIs at one address, signed with
-              your key. Wire an agent with a single <code className="font-mono text-text">sah</code>{' '}
-              command, or paste three settings into anything else. Launch a different model and
-              connected agents pick it up without being touched.
-            </p>
-          </div>
-
-          <ServingPanel
-            served={served}
-            starting={starting}
-            tools={tools}
-            recipes={recipes}
-            onBrowse={scrollToModels}
-          />
-        </div>
-      </section>
+    <Page>
+      <PageHead title="Agents" about="Use the models on this Spark from your coding agent or chat app." />
+      <ServingPanel served={served} starting={starting} tools={tools} recipes={recipes} />
 
       {/* ─── Connect: one question, then the steps for the answer ─── */}
       <ConnectAgent info={info} apiKey={apiKey} keyValue={key} modelId={modelId} hasModel={Boolean(served?.length)} />
-
-      {/* ─── The catalog: what agents talk to, then what they call ─── */}
-      <CatalogNav
-        sections={[
-          { id: 'agent-models', label: 'Language models', count: groupModels(visible, () => 0).length, where: '/v1' },
-          { id: 'media-models', label: 'Media models', count: groupModels(mediaVisible, () => 0).length, where: '/mcp' },
-        ]}
-      />
-      <div className="pt-8">
-        <ModelShelves
-          id="agent-models"
-          models={models}
-          visible={visible}
-          eyebrow="The brain · /v1"
-          title="Language models"
-        />
-      </div>
-      <div className="mt-14 border-t border-outline-dim pt-10">
-        <ModelShelves
-          id="media-models"
-          models={media}
-          visible={mediaVisible}
-          eyebrow="The tools · /mcp"
-          title="Media models"
-          subtitle="Image, video, 3D, music and decision models. Agents call them through the Hub's MCP tools, and can start them on demand."
-          sorts={['lab', 'time', 'arena', 'release', 'params', 'size']}
-          media
-        />
-      </div>
-    </div>
+    </Page>
   )
 }
 
 /* ─── Serving now ─── */
 
-function ServingPanel({ served, starting, tools, recipes, onBrowse }) {
+function ServingPanel({ served, starting, tools, recipes }) {
   const bySlug = useMemo(() => new Map(recipes.map((r) => [r.slug, r])), [recipes])
   const live = served || []
   const liveSlugs = new Set(live.map((m) => m.recipe))
   const pending = starting.filter((r) => !liveSlugs.has(r.slug))
 
   return (
-    <div className="rounded-2xl border border-outline-dim bg-surface/80 p-4 shadow-xl shadow-black/10 backdrop-blur-md">
+    <div className="rounded-2xl border border-outline-dim bg-surface p-4">
       <div className="mb-3 flex items-center gap-2">
         <span className="relative flex h-2.5 w-2.5">
           {live.length > 0 && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />}
           <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${live.length > 0 ? 'bg-primary' : 'bg-text-dim'}`} />
         </span>
-        <h2 className="m-0 font-display text-sm font-bold tracking-tight text-text">Serving now</h2>
+        <h2 className="m-0 font-display text-lg font-bold tracking-tight text-text">Ready for agents</h2>
         <code className="ml-auto rounded-md bg-surface-high px-2 py-0.5 font-mono text-[11px] text-text-muted">/v1</code>
       </div>
 
       {served === null ? (
         <p className="m-0 py-6 text-center text-sm text-text-dim">Asking the Hub…</p>
       ) : live.length === 0 && pending.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-outline px-4 py-6 text-center">
-          <p className="m-0 font-display text-sm font-semibold text-text">No model is running yet</p>
-          <p className="m-0 mx-auto mt-1 max-w-sm text-xs leading-5 text-text-dim">
-            Launch one below. Agents you have already connected pick it up as it comes up,
-            with nothing to change on their side.
-          </p>
-          <button
-            onClick={onBrowse}
-            className="mt-4 cursor-pointer rounded-xl border-none bg-primary px-4 py-2 text-xs font-bold text-primary-on transition-opacity hover:opacity-90"
-          >
-            Choose a model ↓
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-outline px-4 py-4">
+          <p className="m-0 min-w-0 text-sm text-text-muted">No LLM is running. Launch one and your connected agents use it.</p>
+          <Link to="/models?kind=llm" className="btn btn-primary">Choose an LLM</Link>
         </div>
       ) : (
         <div className="flex flex-col gap-2">
@@ -274,50 +181,6 @@ function ToolModels({ tools }) {
         ))}
       </div>
     </div>
-  )
-}
-
-// Two catalogs on one page: a bar that stays put while you scroll and says
-// which one you are in.
-function CatalogNav({ sections }) {
-  const [active, setActive] = useState(sections[0].id)
-  const ids = sections.map((x) => x.id).join()
-  useEffect(() => {
-    const order = ids.split(',')
-    const els = order.map((id) => document.getElementById(id)).filter(Boolean)
-    if (!els.length || typeof IntersectionObserver === 'undefined') return
-    const seen = new Map()
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) seen.set(e.target.id, e.isIntersecting)
-      const current = order.filter((id) => seen.get(id)).pop()
-      if (current) setActive(current)
-    }, { rootMargin: '-15% 0px -70% 0px' })
-    els.forEach((el) => io.observe(el))
-    return () => io.disconnect()
-  }, [ids])
-
-  return (
-    <nav className="sticky top-0 z-20 mt-10 border-y border-outline-dim bg-bg/85 px-4 py-2.5 backdrop-blur-md sm:px-6">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 hidden font-label text-[10px] font-bold uppercase tracking-[0.14em] text-text-dim sm:inline">Catalog</span>
-        {sections.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            onClick={() => document.getElementById(x.id)?.scrollIntoView({ behavior: 'smooth' })}
-            className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
-              active === x.id
-                ? 'border-primary/40 bg-primary/10 text-text'
-                : 'border-transparent bg-transparent text-text-muted hover:text-text'
-            }`}
-          >
-            {x.label}
-            <span className="rounded-md bg-surface-high px-1.5 py-0.5 font-label text-[10px] tabular-nums text-text-dim">{x.count}</span>
-            <code className="hidden font-mono text-[10px] text-text-dim sm:inline">{x.where}</code>
-          </button>
-        ))}
-      </div>
-    </nav>
   )
 }
 
@@ -419,16 +282,13 @@ function ConnectAgent({ info, apiKey, keyValue, modelId, hasModel }) {
   const desktop = agents.filter((a) => a.kind === 'Desktop')
 
   return (
-    <section className="px-4 pt-10 sm:px-6">
-      <div className="font-label text-[11px] font-bold uppercase tracking-[0.14em] text-primary">Connect an agent</div>
-      <h2 className="m-0 mt-1 font-display text-2xl font-bold tracking-tight text-text sm:text-3xl">
-        Which agent do you want to use?
-      </h2>
+    <section>
+      <h2 className="m-0 font-display text-xl font-bold tracking-tight text-text">Which agent do you want to use?</h2>
 
       {!info ? (
         <p className="m-0 mt-6 text-sm text-text-dim">Loading…</p>
       ) : (
-        <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           <div className="flex flex-col gap-5">
             <TileGroup label="In the terminal" agents={terminal} selected={choice?.id} onPick={pick} />
             {desktop.length > 0 && (
@@ -568,7 +428,6 @@ function HubAppSteps({ agent }) {
   if (!recipe) return null
   const installed = recipe.installed && !building
   const up = recipe.running && recipe.ready
-  const button = 'inline-flex cursor-pointer items-center rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-on transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-60'
   return (
     <StepsCard agent={agent} title={`Use ${agent.name} with this Spark`}>
       <BigStep
@@ -577,7 +436,7 @@ function HubAppSteps({ agent }) {
         sub={installed ? 'Installed.' : 'Only once. It runs here on the Spark, so there is nothing to put on your computer.'}
       >
         {!installed && (
-          <button type="button" className={button} disabled={building} onClick={() => installRecipe(agent.slug)}>
+          <button type="button" className="btn btn-primary" disabled={building} onClick={() => installRecipe(agent.slug)}>
             {building ? 'Installing…' : 'Install'}
           </button>
         )}
@@ -588,11 +447,11 @@ function HubAppSteps({ agent }) {
         sub={up ? 'Open it in your browser.' : 'It starts already connected to this Spark.'}
       >
         {up ? (
-          <a href={openUrl(recipe)} target="_blank" rel="noopener noreferrer" className={`${button} no-underline`}>
+          <a href={openUrl(recipe)} target="_blank" rel="noopener noreferrer" className="btn btn-primary no-underline">
             Open {agent.name} ↗
           </a>
         ) : (
-          <button type="button" className={button} disabled={!installed || recipe.starting || recipe.running} onClick={() => requestLaunch(agent.slug)}>
+          <button type="button" className="btn btn-primary" disabled={!installed || recipe.starting || recipe.running} onClick={() => requestLaunch(agent.slug)}>
             {recipe.starting || recipe.running ? 'Starting…' : 'Launch'}
           </button>
         )}

@@ -33,7 +33,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
+  build: false
   build_time_minutes: 20
   gpu: true
 status: experimental
@@ -43,6 +43,9 @@ params_b: 20
 arch: dense
 quantization: "NVFP4"
 weights_gb: 30.4
+weights:
+  - repo: lmsys/qwen-image-edit-2511-modelopt-nvfp4-sglang
+    ignore: ["*.jpg", "*.png", "*.webp", "assets/*"]
 requires_hf_token: false
 # From Comfy-Org's official ComfyUI template (image_qwen_image_edit_2511.json):
 # 40 steps at CFG 3. The model card's example uses true CFG 4.0; 3 keeps edits

@@ -32,12 +32,6 @@ services:
         # every path the server probes; this puts its directory on the loader's
         # path, after what the base image already has there.
         ENV LD_LIBRARY_PATH=$${LD_LIBRARY_PATH}:/opt/tensorfold/libexec/tfvideo
-        # --- weights, baked in: `docker rmi` reclaims every byte -------------
-        # Downloaded straight into the image's own layer, so the build never
-        # holds a second copy.
-        RUN pip install --no-cache-dir "huggingface_hub>=1.0"
-        RUN HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60 python3 -c "from huggingface_hub import snapshot_download; snapshot_download('nvidia/Qwen3.8-Flash-Next-FP4-Local', revision='b9ce18a6887e18c089fdea8509a33e63429a3300', local_dir='/models/Qwen3.8-Flash-Next-FP4-Local', ignore_patterns=['.gitattributes'], max_workers=8)" && \
-            rm -rf /models/Qwen3.8-Flash-Next-FP4-Local/.cache
         WORKDIR /workspace
     image: spark-ai-hub/tensorfold-qwen38-flash-next-nvfp4:v1.2.7-93a2e93-8c6d4102b116
     container_name: spark-ai-hub-tensorfold-qwen38-flash-next-nvfp4
@@ -47,8 +41,13 @@ services:
     ulimits:
       memlock: -1
       stack: 67108864
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/tensorfold-qwen38-flash-next-nvfp4/nvidia/Qwen3.8-Flash-Next-FP4-Local:/models/Qwen3.8-Flash-Next-FP4-Local:ro
     environment:
-      # Offline: the checkpoint is in the image and served from its path.
+      # Offline: the checkpoint is in the Repos store, mounted below.
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
       - TENSORFOLD_NO_UPDATE_CHECK=1

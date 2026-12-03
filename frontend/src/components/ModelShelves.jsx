@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react'
 import CardRow from './CardRow'
 import FavoriteTiles from './FavoriteTiles'
-import Hint from './Hint'
+import SortBar from './SortBar'
 import ModelList, { ModelBlock, buildBlockWidth, useBuildColumns, useNarrow } from './ModelList'
 import { vendorKey, vendorLabel } from '../covers'
-import { formatDuration, groupModels, mediaKind, primaryArena, starredByLine } from '../models'
+import { groupModels, mediaKind, primaryArena, starredByLine } from '../models'
 
-// The model catalog as shelves. The Agents page draws two of them: the LLMs
-// agents talk to at /v1, and the media models they call as tools through
-// /mcp. Same shelves, same sorts; each passes its subset and the sorts that
-// mean something for it.
+// The model catalog as shelves. The Models page draws one per kind (LLMs,
+// image, 3D...). Same shelves, same sorts; each passes its subset and the
+// sorts that mean something for it.
 
 // Every sort mode draws shelves. "AI Lab" (the default) shelves by vendor;
 // the rest rank all models against each other and shelve them into bands of
@@ -53,7 +52,7 @@ const MODEL_SORTS = [
   },
   {
     id: 'size',
-    label: 'Size on disk',
+    label: 'Size',
     key: (r) => r.weights_gb,
     band: (r) => bands([[80, '80 GB+'], [50, '50–80 GB'], [20, '20–50 GB'], [0, 'Under 20 GB']],
       'Unmeasured')(r.weights_gb),
@@ -159,8 +158,8 @@ const MODEL_SORTS = [
       + 'published capability score for the base model — quantization and speculative '
       + 'drafter do not change it, so every build of one model shares its score. Community '
       + 'finetunes and models with no independent evaluation have none and sort last.',
-    band: (r) => bands([[40, '40+ AA Index'], [25, '25–40 AA Index'], [10, '10–25 AA Index'],
-      [0, 'Under 10 AA Index']], 'No published score')(r.artificial_analysis_index),
+    band: (r) => bands([[25, '25+ AA Index'], [15, '15–25 AA Index'], [5, '5–15 AA Index'],
+      [0, 'Under 5 AA Index']], 'No published score')(r.artificial_analysis_index),
   },
 ]
 
@@ -195,7 +194,7 @@ function makeComparator(sort) {
 
 // "6 models · 19 builds" — the second number is the one the old shelves showed,
 // and on its own it overstated how many things there are to choose between.
-function shelfSubtitle(groups) {
+function shelfNote(groups) {
   const builds = groups.reduce((n, g) => n + g.items.length, 0)
   const models = `${groups.length} model${groups.length > 1 ? 's' : ''}`
   return builds === groups.length ? models : `${models} · ${builds} builds`
@@ -205,8 +204,7 @@ function shelfSubtitle(groups) {
 // it. The frontier is computed over `models` so the badge means the same thing
 // whatever is being searched for.
 export default function ModelShelves({
-  models, visible = models, eyebrow = null, title, subtitle, sorts = null, actions = null, id,
-  media = false,
+  models, visible = models, title, about, sorts = null, media = false,
 }) {
   const [sortId, setSortId] = useState('lab')
   // Every block on the shelf gets the same Build/Engine widths, from all its
@@ -290,49 +288,22 @@ export default function ModelShelves({
   if (models.length === 0) return null
 
   return (
-    <div id={id} className="space-y-7 scroll-mt-16">
-      <div className="space-y-2 px-6">
-        <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-          <div>
-            {eyebrow && (
-              <div className="mb-1 font-label text-[10px] font-bold uppercase tracking-[0.14em] text-primary">{eyebrow}</div>
-            )}
-            <h2 className="m-0 font-display text-xl font-bold tracking-tight text-text">{title}</h2>
-            {subtitle && <p className="m-0 mt-0.5 text-xs text-text-dim">{subtitle}</p>}
-          </div>
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:ml-auto">
-            {offered.length > 1 && (
-              <div className="row-scroller flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-outline-dim bg-surface-high p-0.5">
-                <span className="shrink-0 px-2 font-label text-[10px] text-text-dim">Sort</span>
-                {/* What a sort ranks on, in full, on hover. A tap sorts. */}
-                {offered.map((s) => (
-                  <Hint key={s.id} text={s.note} tap={false} className="shrink-0">
-                    <button
-                      onClick={() => setSortId(s.id)}
-                      className={`cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all ${
-                        sort.id === s.id ? 'bg-primary text-primary-on' : 'bg-transparent text-text-muted hover:text-text'
-                      }`}
-                    >
-                      {s.label}
-                    </button>
-                  </Hint>
-                ))}
-              </div>
-            )}
-            {actions}
-          </div>
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 sm:px-6">
+        <div className="min-w-0">
+          {title && <h2 className="m-0 font-display text-xl font-bold tracking-tight text-text">{title}</h2>}
+          {about && <p className="m-0 text-sm text-text-muted">{about}</p>}
         </div>
+        {offered.length > 1 && (
+          <div className="min-w-0 max-w-full sm:ml-auto"><SortBar sorts={offered} value={sort.id} onPick={setSortId} /></div>
+        )}
       </div>
-
-      {visible.length === 0 && (
-        <p className="m-0 px-6 text-sm text-text-dim">No models match this search.</p>
-      )}
 
       {/* What the admin says to use, before any table. */}
       {favorites.length > 0 && (
         <CardRow
           title={<><span className="text-fav">★</span> Recommended on this Spark</>}
-          subtitle={starredByLine(favorites)}
+          note={starredByLine(favorites)}
           wrap
         >
           <FavoriteTiles recipes={favorites} />
@@ -345,7 +316,7 @@ export default function ModelShelves({
           every build is on screen. */}
       {groupByLab
         ? shelves.map(({ key, items }) => (
-            <CardRow key={key} title={vendorLabel(key)} subtitle={shelfSubtitle(items)} wrap>
+            <CardRow key={key} title={vendorLabel(key)} note={shelfNote(items)} wrap>
               {/* Columns, not a grid: the blocks are different heights
                   because models have different numbers of builds, and a grid
                   reserves the tallest block's height for its whole row —
@@ -363,7 +334,7 @@ export default function ModelShelves({
             <CardRow
               key={key}
               title={key}
-              subtitle={`${items.length} build${items.length > 1 ? 's' : ''}`}
+              note={`${items.length} build${items.length > 1 ? 's' : ''}`}
               wrap
             >
               <div className="w-full">

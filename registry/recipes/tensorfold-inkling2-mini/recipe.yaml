@@ -36,8 +36,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
-  build_time_minutes: 15
+  build: false
   gpu: true
 status: experimental
 engine: "TensorFold"
@@ -48,7 +47,15 @@ active_params_b: 3.4
 arch: moe
 quantization: "NVFP4"
 speculative_method: "dflash2"
+artificial_analysis_index: 20
 weights_gb: 21.2
+weights:
+  - repo: thinkingmachines/Inkling-2-Mini
+    revision: 7a67ae2314b44ef05c87fd1d4d311c58aaeb18f6
+    files: ["config.json", "generation_config.json", "hf_quant_config.json", "chat_template.jinja", "processor_config.json", "special_tokens_map.json", "tokenizer.json", "tokenizer_config.json", "tiktoken/tokenizer.model", "model.safetensors.index.json", "README.md", "mtp.safetensors", "model-00001-of-00001.safetensors"]
+  - repo: incoai/Inkling-2-Mini-DFlash2
+    revision: 4f9088ea66c21f2b99ed657d1941c306b03e84d2
+    files: ["config.json", "README.md", "model.safetensors"]
 release_date: "2026-11-17"
 requires_hf_token: false
 tokens_per_second: 78.9

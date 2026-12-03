@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../store'
-import { buildLabel, displayName, formatDuration, isAgentModel, isLora, isModel, kindOf, publishers, starredByLine } from '../models'
+import UninstallConfirm from '../components/UninstallConfirm'
+import { KINDS, buildLabel, displayName, formatDuration, isAgentModel, isLora, isModel, kindInfo, kindOf, publishers, starredByLine } from '../models'
 import { openUrl } from '../lib/urls'
 import { copyText } from '../lib/clipboard'
 import FavoriteTiles from '../components/FavoriteTiles'
@@ -9,6 +10,11 @@ import FavStar from '../components/FavStar'
 import PosterCard from '../components/PosterCard'
 import KindTag from '../components/KindTag'
 import RecipeLogo from '../components/RecipeLogo'
+import Pills from '../components/Pills'
+import SortBar from '../components/SortBar'
+import { Empty, Page, PageHead, SectionHead } from '../components/Page'
+import { size } from '../lib/size'
+import { useSort } from '../lib/sort'
 
 // Everything on this Spark, in the order you ask about it: what is up right
 // now, what the admin recommends launching, and everything installed with
@@ -123,30 +129,19 @@ export default function Library({ search = '' }) {
   const upSorted = [...up].sort((a, b) => order[kindOf(a)] - order[kindOf(b)] || a.name.localeCompare(b.name))
 
   return (
-    <div className="space-y-10 px-4 py-6 pb-14 sm:px-6">
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="m-0 font-display text-2xl font-bold tracking-tight text-text">Library</h1>
-        <span className="font-label text-xs text-text-dim">
-          {[
-            `${installed.length} installed`,
-            onDisk > 0 && `${onDisk >= 1000 ? `${(onDisk / 1000).toFixed(1)} TB` : `${Math.round(onDisk)} GB`} of models`,
-            metrics?.disk_free_gb != null && `${Math.round(metrics.disk_free_gb)} GB disk free`,
-          ].filter(Boolean).join(' · ')}
-        </span>
-      </header>
+    <Page>
+      <PageHead title="Library" about="Everything installed on this Spark. Launch it, open it or uninstall it here."
+        note={[
+          `${installed.length} installed`,
+          onDisk > 0 && `${size(onDisk * 1e9)} of models`,
+          metrics?.disk_free_gb != null && `${size(metrics.disk_free_gb * 1024 ** 3)} disk free`,
+        ].filter(Boolean).join(' · ')} />
 
       <section className="space-y-3">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="m-0 font-display text-lg font-bold tracking-tight text-text">Running now</h2>
-          <span className="font-label text-xs text-text-dim">
-            {[up.length > 0 && `${up.length}`, memFree != null && `${Math.round(memFree)} GB memory free`].filter(Boolean).join(' · ')}
-          </span>
-        </div>
+        <SectionHead title="Running now"
+          note={[up.length > 0 && `${up.length}`, memFree != null && `${Math.round(memFree)} GB memory free`].filter(Boolean).join(' · ')} />
         {upSorted.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-outline px-4 py-6 text-center">
-            <p className="m-0 font-display text-sm font-semibold text-text">Nothing is running</p>
-            <p className="m-0 mt-1 text-xs text-text-dim">Launch something from the list below.</p>
-          </div>
+          <Empty title="Nothing is running">Launch something from the list below.</Empty>
         ) : (
           <div className="space-y-2">
             {upSorted.map((r) => (
@@ -167,14 +162,9 @@ export default function Library({ search = '' }) {
 
       {starred.length > 0 && (
         <section className="space-y-3">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="m-0 font-display text-lg font-bold tracking-tight text-text">
-              <span className="text-fav">★</span> Recommended on this Spark
-            </h2>
-            {starredByLine(starred) && <span className="font-label text-xs text-text-dim">{starredByLine(starred)}</span>}
-          </div>
+          <SectionHead title={<><span className="text-fav">★</span> Recommended on this Spark</>} note={starredByLine(starred)} />
           {/* Each kind as it looks everywhere else: models as the tiles of
-              Agents, apps as the posters of the Store. */}
+              Models, apps as the posters of the Store. */}
           {starredModels.length > 0 && <FavoriteTiles recipes={starredModels} />}
           {starredApps.length > 0 && (
             <div className="flex flex-wrap gap-3">
@@ -185,7 +175,7 @@ export default function Library({ search = '' }) {
       )}
 
       <Installed recipes={installed} lastUsed={activity.last_used} now={now} busy={busy} search={search} />
-    </div>
+    </Page>
   )
 }
 
@@ -234,7 +224,7 @@ function RunningRow({ recipe, building, updatingNow, upSince, servedId, isDefaul
           <Link to={`/app/${recipe.slug}`} className="font-display text-[15px] font-bold leading-snug text-text no-underline hover:underline">
             {model ? displayName(recipe) : recipe.name}
           </Link>
-          <KindTag recipe={recipe} specific />
+          <KindTag recipe={recipe} />
           {isDefault && <span className="font-label text-[10px] font-bold text-primary">/v1 default</span>}
         </div>
         <div className="mt-0.5 font-label text-[11px] text-text-dim">{sub}</div>
@@ -247,7 +237,7 @@ function RunningRow({ recipe, building, updatingNow, upSince, servedId, isDefaul
 
       <div className="col-span-2 flex flex-wrap items-end gap-x-5 gap-y-2 font-label tabular-nums lg:col-span-1 lg:justify-end">
         {building ? (
-          <Figure value={updatingNow ? 'Updating…' : 'Building…'} label="see its page for the log" tone="text-secondary" />
+          <Figure value={updatingNow ? 'Updating…' : 'Building…'} label="log on its page" tone="text-secondary" />
         ) : starting ? (
           <Figure
             value={left != null ? (left > 0 ? `~${formatDuration(left)}` : 'any moment') : 'Starting…'}
@@ -265,19 +255,19 @@ function RunningRow({ recipe, building, updatingNow, upSince, servedId, isDefaul
 
       <div className="col-span-2 flex flex-wrap items-center gap-2 lg:col-span-1 lg:justify-end">
         {ready && kind === 'app' && (
-          <a href={openUrl(recipe)} target="_blank" rel="noreferrer" className="btn-primary px-3.5 py-1.5 text-xs font-bold no-underline">
+          <a href={openUrl(recipe)} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">
             Open ↗
           </a>
         )}
         {ready && kind === 'llm' && (
           <button type="button" onClick={copy}
-            className="cursor-pointer rounded-xl border border-outline bg-transparent px-3 py-1.5 font-label text-xs font-semibold text-text-muted hover:border-text-dim hover:text-text">
+            className="btn btn-sm btn-quiet">
             {copied ? 'Copied ✓' : 'Copy model id'}
           </button>
         )}
         {!building && (
           <button type="button" onClick={stop} disabled={stopping}
-            className="cursor-pointer rounded-xl border border-outline-dim bg-surface-high px-3 py-1.5 font-label text-xs font-medium text-text-muted hover:border-error hover:text-error disabled:opacity-50">
+            className="btn btn-sm btn-quiet">
             {stopping ? 'Stopping…' : 'Stop'}
           </button>
         )}
@@ -297,26 +287,17 @@ function Figure({ value, label, tone = 'text-text' }) {
 
 /* ─── Installed ─── */
 
-const FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'llm', label: 'Language' },
-  { id: 'media', label: 'Media' },
-  { id: 'app', label: 'Apps' },
-]
-
-const SORTS = [
-  { id: 'used', label: 'Last used' },
-  { id: 'disk', label: 'On disk' },
-  { id: 'name', label: 'Name' },
-]
-
 function nameOf(r) {
   return isModel(r) ? displayName(r) : r.name
 }
 
 function Installed({ recipes, lastUsed, now, busy, search }) {
   const [filter, setFilter] = useState('all')
-  const [sort, setSort] = useState('used')
+  const { apply, bar } = useSort('library.sort', [
+    { id: 'used', label: 'Last used', of: (r) => lastUsed[r.slug] || null },
+    { id: 'disk', label: 'Size', of: (r) => r.weights_gb },
+    { id: 'name', label: 'Name', asc: true, of: nameOf },
+  ], 'used')
 
   // A LoRA sits on the row of the model it loads into: it never runs on its
   // own, so it gets no row, no Launch and no count of its own. One whose
@@ -337,54 +318,40 @@ function Installed({ recipes, lastUsed, now, busy, search }) {
     return { rows, lorasOf }
   }, [recipes])
 
-  const counts = useMemo(() => {
-    const c = { all: rows.length, llm: 0, media: 0, app: 0 }
-    rows.forEach((r) => { c[kindOf(r)] += 1 })
-    return c
-  }, [rows])
-
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const out = rows.filter((r) => (filter === 'all' || kindOf(r) === filter)
-      && (!q || nameOf(r).toLowerCase().includes(q) || r.slug.includes(q)
-        || (lorasOf[r.slug] || []).some((l) => l.name.toLowerCase().includes(q))))
-    const used = (r) => lastUsed[r.slug] || ''
-    const byName = (a, b) => nameOf(a).localeCompare(nameOf(b))
-    return out.sort(
-      sort === 'disk' ? (a, b) => (b.weights_gb ?? -1) - (a.weights_gb ?? -1) || byName(a, b)
-        : sort === 'name' ? byName
-          : (a, b) => used(b).localeCompare(used(a)) || byName(a, b),
-    )
-  }, [rows, lorasOf, filter, sort, lastUsed, search])
+  const q = search.trim().toLowerCase()
+  const matching = rows.filter((r) => !q || nameOf(r).toLowerCase().includes(q) || r.slug.includes(q)
+    || (lorasOf[r.slug] || []).some((l) => l.name.toLowerCase().includes(q)))
+  const kinds = [{ id: 'all', label: 'All', count: matching.length },
+    ...KINDS.map((k) => ({ ...k, count: matching.filter((r) => kindInfo(r).id === k.id).length })).filter((k) => k.count > 0)]
+  // A kind that a search or an uninstall emptied shows everything again.
+  const picked = kinds.some((k) => k.id === filter) ? filter : 'all'
+  const shown = apply(matching.filter((r) => picked === 'all' || kindInfo(r).id === picked))
 
   if (recipes.length === 0) {
     return (
       <section className="space-y-3">
-        <h2 className="m-0 font-display text-lg font-bold tracking-tight text-text">Installed</h2>
-        <p className="m-0 text-sm text-text-dim">
-          Nothing installed yet. Pick an app in the <Link to="/" className="text-primary">Store</Link> or a model on <Link to="/agents" className="text-primary">Agents</Link>.
-        </p>
+        <SectionHead title="Installed" />
+        <Empty title="Nothing installed yet">
+          Pick an app in the <Link to="/" className="text-primary">Store</Link> or a model in <Link to="/models" className="text-primary">Models</Link>.
+        </Empty>
       </section>
     )
   }
 
   return (
     <section className="space-y-3">
-      <h2 className="m-0 font-display text-lg font-bold tracking-tight text-text">Installed</h2>
-      <div className="flex flex-wrap items-center gap-2">
-        <Segmented options={FILTERS.map((f) => ({ ...f, label: `${f.label} ${counts[f.id]}` }))} value={filter} onChange={setFilter} quiet />
-        <div className="flex items-center gap-2 sm:ml-auto">
-          <span className="font-label text-[10px] uppercase tracking-wider text-text-dim">Sort</span>
-          <Segmented options={SORTS} value={sort} onChange={setSort} />
-        </div>
+      <SectionHead title="Installed" />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <Pills wrap options={kinds} value={picked} onPick={setFilter} />
+        <div className="min-w-0 max-w-full md:ml-auto"><SortBar {...bar} /></div>
       </div>
 
       <div>
         <div className={`${ROW_GRID} border-b border-outline-dim px-2 pb-1.5 font-label text-[9px] font-semibold uppercase tracking-wider text-text-dim`}>
-          <span>Build</span>
+          <span>Name</span>
           <span className="hidden sm:block">Kind</span>
           <span className="hidden sm:block">Last used</span>
-          <span className="hidden text-right sm:block">On disk</span>
+          <span className="hidden text-right sm:block">Size</span>
           <span />
           <span />
         </div>
@@ -407,33 +374,10 @@ function Installed({ recipes, lastUsed, now, busy, search }) {
 
 // Phones keep the name, the action and the menu; kind, last use and size
 // move under the name.
-const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_64px_100px_72px_84px_28px]'
-
-function Segmented({ options, value, onChange, quiet = false }) {
-  return (
-    <div className="row-scroller flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-outline-dim bg-surface-high p-0.5">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          aria-pressed={value === o.id}
-          onClick={() => onChange(o.id)}
-          className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg border-none px-2.5 py-1 font-label text-[11px] font-semibold transition-colors ${
-            value === o.id
-              ? quiet ? 'bg-surface-highest text-text' : 'bg-primary text-primary-on'
-              : 'bg-transparent text-text-muted hover:text-text'
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
+const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_64px_100px_72px_88px_28px]'
 
 function InstalledRow({ recipe, loras, used, building }) {
   const requestLaunch = useStore((s) => s.requestLaunch)
-  const removeRecipe = useStore((s) => s.removeRecipe)
   const removing = useStore((s) => !!s.removing?.[recipe.slug])
   const [confirming, setConfirming] = useState(false)
   const model = isModel(recipe)
@@ -455,7 +399,7 @@ function InstalledRow({ recipe, loras, used, building }) {
   ) : isLora(recipe) ? (
     <span className="font-label text-[11px] text-text-dim">LoRA</span>
   ) : (
-    <button type="button" onClick={() => requestLaunch(recipe.slug)} className="btn-primary w-full px-3 py-1.5 text-[11px] font-bold">
+    <button type="button" onClick={() => requestLaunch(recipe.slug)} className="btn btn-sm btn-primary">
       Launch
     </button>
   )
@@ -483,7 +427,7 @@ function InstalledRow({ recipe, loras, used, building }) {
             </div>
           </div>
         </div>
-        <span className="hidden sm:block"><KindTag recipe={recipe} specific /></span>
+        <span className="hidden sm:block"><KindTag recipe={recipe} /></span>
         <span className={`hidden font-label text-[12px] sm:block ${used.old ? 'text-warning' : 'text-text-muted'}`}>{used.text}</span>
         <span className="hidden text-right font-label text-[12px] tabular-nums text-text-muted sm:block">{disk ?? '—'}</span>
         <span className="flex justify-end">{action}</span>
@@ -511,24 +455,10 @@ function InstalledRow({ recipe, loras, used, building }) {
       )}
 
       {confirming && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-error/30 bg-error/10 px-3 py-2 text-[12.5px] text-text">
-          <span className="min-w-0">
-            Uninstall <b>{name}</b>?{disk && <> Frees <b>{disk}</b>.</>}
-            {recipe.running && ' It stops first.'}
-            {loras.length > 0 && ` Its ${loras.length} LoRA${loras.length > 1 ? 's' : ''} stay installed.`}
-          </span>
-          <span className="flex gap-2">
-            <button type="button" disabled={removing}
-              onClick={async () => { await removeRecipe(recipe.slug); setConfirming(false) }}
-              className="cursor-pointer rounded-lg border-none bg-error px-3 py-1 font-label text-xs font-bold text-white disabled:opacity-50">
-              Uninstall
-            </button>
-            <button type="button" onClick={() => setConfirming(false)}
-              className="cursor-pointer rounded-lg border border-outline bg-transparent px-3 py-1 font-label text-xs font-semibold text-text-muted hover:text-text">
-              Keep
-            </button>
-          </span>
-        </div>
+        <UninstallConfirm recipe={recipe} name={name}
+          notes={[recipe.running && 'It stops first.',
+            loras.length > 0 && `Its ${loras.length} LoRA${loras.length > 1 ? 's' : ''} stay installed.`].filter(Boolean)}
+          onClose={() => setConfirming(false)} />
       )}
     </div>
   )

@@ -21,25 +21,19 @@ services:
     # with one copy of each weight file: Tencent's paint UNet loader reads its
     # .bin by name, the VAE loads from safetensors, and the paint text encoder
     # ships only as .bin.
-    build:
-      context: .
-      dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        ENV HF_HUB_DISABLE_XET=1
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('tencent/Hunyuan3D-2mv', revision='3a761b539b29fe4ff64714813aa9560fd66f5de0', local_dir='/models/tencent/Hunyuan3D-2mv', allow_patterns=['config.json', 'LICENSE', 'NOTICE', 'hunyuan3d-dit-v2-mv/config.yaml', 'hunyuan3d-dit-v2-mv/model.fp16.safetensors'])"
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('tencent/Hunyuan3D-2', revision='9cd649ba6913f7a852e3286bad86bfa9a2d83dcf', local_dir='/models/tencent/Hunyuan3D-2', allow_patterns=['LICENSE', 'NOTICE', 'hunyuan3d-paint-v2-0/*', 'hunyuan3d-delight-v2-0/*'], ignore_patterns=['hunyuan3d-paint-v2-0/unet/diffusion_pytorch_model.safetensors', 'hunyuan3d-paint-v2-0/vae/diffusion_pytorch_model.bin'])"
-        FROM ghcr.io/waxacabytes/hunyuan3d-2mv-spark-ai-hub:latest
-        COPY --from=weights /models /models
-    image: spark-ai-hub/hy3dgen-hunyuan3d-2mv:latest
+    image: ghcr.io/waxacabytes/hunyuan3d-2mv-spark-ai-hub:latest
     container_name: spark-ai-hub-hy3dgen-hunyuan3d-2mv
     # No published port: the Hub reaches this container by name through its
     # front door at /run/hy3dgen-hunyuan3d-2mv/, so it never collides with the
     # LLM or with another media model.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/hy3dgen-hunyuan3d-2mv/tencent/Hunyuan3D-2:/models/tencent/Hunyuan3D-2:ro
+      - ../../../data/app-weights/hy3dgen-hunyuan3d-2mv/tencent/Hunyuan3D-2mv:/models/tencent/Hunyuan3D-2mv:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}

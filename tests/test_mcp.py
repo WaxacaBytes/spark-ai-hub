@@ -1133,6 +1133,12 @@ class UnifiedVideoEditAndMusicTests(unittest.TestCase):
         self.assertNotIn("seconds", f)
         f3 = video_service.video_fields(d, prompt="p", seconds=3, aspect_ratio="16:9", seed=1, steps=None)
         self.assertEqual(f3["num_frames"], 45)   # 3 s x 16 fps = 48 -> 45, the nearest 4k+1
+        self.assertEqual(f3["extra_params"], {"task": "x"})
+        # Lance reads the frame count from extra_params, so it goes there too.
+        lance = RecipeVideoDefaults(fps=12, num_frames=61, extra_params={"num_frames": 61})
+        f = video_service.video_fields(lance, prompt="p", seconds=3, aspect_ratio="16:9", seed=1, steps=None)
+        self.assertEqual((f["num_frames"], f["extra_params"]), (33, {"num_frames": 33}))
+        self.assertEqual(lance.extra_params, {"num_frames": 61})   # defaults not mutated
 
     def test_duration_in_extra_params_and_aspect_ratio_field(self):
         from daemon.models.recipe import RecipeVideoDefaults

@@ -36,8 +36,7 @@ ui:
   path: "/v1/models"
   health_path: "/health"
 docker:
-  build: true
-  build_time_minutes: 45
+  build: false
   gpu: true
 status: experimental
 release_date: "2025-12"
@@ -47,6 +46,11 @@ active_params_b: 14
 arch: moe
 quantization: "BF16"
 weights_gb: 82.4
+weights:
+  - repo: Pyros13/Wan2.2-VACE-Fun-A14B-Diffusers
+    ignore: ["*.jpg", "*.png", "*.gif", "*.webp", "*.mp4", "assets/*", "docs/*", "examples/*"]
+  - repo: lightx2v/Wan2.2-Distill-Loras
+    files: ["wan2.2_t2v_A14b_high_noise_lora_rank64_lightx2v_4step_1217.safetensors", "wan2.2_t2v_A14b_low_noise_lora_rank64_lightx2v_4step_1217.safetensors"]
 render_seconds: 191.1
 render_workload: "4.8 s 16:9 clip from a first frame, 832x480, 4 steps"
 load_seconds: 613

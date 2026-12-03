@@ -28,7 +28,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 35
   gpu: true
 status: community-verified
@@ -40,8 +40,11 @@ active_params_b: 15
 arch: moe
 quantization: "IQ2_M"
 speculative_method: ""
-artificial_analysis_index: 28
+artificial_analysis_index: null
 weights_gb: 96.6
+weights:
+  - repo: unsloth/MiMo-V2.5-GGUF
+    files: ["UD-IQ2_M/MiMo-V2.5-UD-IQ2_M-*-of-00003.gguf"]
 release_date: "2026-05"
 tested_on:
   dgx_os: "7.2"

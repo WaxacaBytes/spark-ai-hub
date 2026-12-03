@@ -9,28 +9,17 @@ services:
     # Image: lmsysorg/sglang:v0.5.22-cu130 -- a stable numbered release with an
     # arm64 manifest; native Kandinsky 6 (PR #42743, merged 2026-10-06) ships in
     # it, PiFlow sampler included.
-    build:
-      context: .
-      dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        #
-        # A plain directory, not the HF cache: offline, SGLang loads a local
-        # path as-is. Its name must keep "Kandinsky-6.0" and "distill": SGLang
-        # picks the Kandinsky 6 pipeline and the distilled (PiFlow) sampling
-        # defaults from the directory name.
-        ENV HF_HUB_DISABLE_XET=1
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers', revision='4c487e8b4aeeb9059e5a77905aa2ddb59ec28f81', local_dir='/models/Kandinsky-6.0-Lite-distill-5s-Diffusers', ignore_patterns=['assets/*', '*.mp4', '*.gif', '*.jpg', '*.png'])"
-        FROM lmsysorg/sglang:v0.5.22-cu130
-        COPY --from=weights /models /models
-    image: spark-ai-hub/sglang-kandinsky6-lite-distill:v0.5.22-cu130
+    image: lmsysorg/sglang:v0.5.22-cu130
     container_name: spark-ai-hub-sglang-kandinsky6-lite-distill
     # No published port: the Hub reaches this container by name through its
     # front door at /run/sglang-kandinsky6-lite-distill/.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/sglang-kandinsky6-lite-distill/kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers:/models/Kandinsky-6.0-Lite-distill-5s-Diffusers:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}

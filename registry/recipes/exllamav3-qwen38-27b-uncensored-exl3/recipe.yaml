@@ -46,9 +46,12 @@ params_b: 27
 arch: dense
 quantization: "EXL3 2.75bpw"
 speculative_method: "mtp"
-artificial_analysis_index: null
+artificial_analysis_index: 20
 context_tokens: 262144
 weights_gb: 12.3
+weights:
+  - repo: dr-housemd/orcarouter-Qwen3.8-27B-Uncensored-exl3-2.75bpw-H4-V4
+    revision: 97f90844025c293f0c1a2a57b4fe569275cf9937
 release_date: "2026-08"
 requires_hf_token: false
 tested_on:

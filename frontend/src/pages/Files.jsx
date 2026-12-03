@@ -1,6 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { copyText } from '../lib/clipboard'
 import { size } from '../lib/size'
+import Pills from '../components/Pills'
+import { Empty, PageHead } from '../components/Page'
 
 const MeshView = lazy(() => import('../components/MeshView'))
 const SphereView = lazy(() => import('../components/SphereView'))
@@ -21,7 +23,7 @@ const FILTERS = [
   { id: 'image', label: 'Images', test: (f) => f.kind === 'image' },
   { id: 'video', label: 'Videos', test: (f) => f.kind === 'video' },
   { id: 'mesh', label: '3D', test: (f) => is3d(f) },
-  { id: 'audio', label: 'Music', test: (f) => f.kind === 'audio' },
+  { id: 'audio', label: 'Audio', test: (f) => f.kind === 'audio' },
   { id: 'lora', label: 'LoRAs', test: (f) => f.kind === 'lora' },
   { id: 'upload', label: 'Uploads', test: (f) => f.upload },
 ]
@@ -133,20 +135,14 @@ export default function Files() {
 
   return (
     <div
-      className="px-6 py-6 pb-12 animate-fadeIn flex flex-col gap-4"
+      className="flex flex-col gap-4 px-4 py-6 pb-14 animate-fadeIn sm:px-6"
       onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false) }}
       onDrop={(e) => { e.preventDefault(); setDragging(false); upload([...e.dataTransfer.files]) }}
     >
-      <div className="flex items-end justify-between gap-3 flex-wrap mb-1">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight font-display m-0">My files</h1>
-          <p className="text-sm text-text-dim m-0 mt-1">
-            Images, videos, 3D models and songs you made with the Hub, and files you uploaded for it. Only you can
-            open them. Upload a file to get a link you can give the image and video tools. Everything here
-            stays until you delete it.
-          </p>
-        </div>
+      <div>
+        <PageHead title="My files" about="What you made with the Hub and what you uploaded to it. Only you can see them."
+          note={`${data.files.length} files · ${size(data.files.reduce((n, f) => n + f.bytes, 0))}`} />
         <input
           ref={picker}
           type="file"
@@ -161,26 +157,15 @@ export default function Files() {
         <div key={msg} className="text-xs text-error bg-error-surface rounded-xl px-3 py-2.5">{msg}</div>
       ))}
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            onClick={() => setFilter(f.id)}
-            className={`shrink-0 cursor-pointer rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200 ${
-              filter === f.id
-                ? 'border-primary bg-primary text-primary-on shadow-md shadow-primary/15'
-                : 'border-outline bg-transparent text-text-muted hover:border-text-dim hover:text-text'
-            }`}
-          >
-            {f.label} <span className="opacity-70">{data.files.filter(f.test).length}</span>
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <Pills wrap options={FILTERS.map((f) => ({ ...f, count: data.files.filter(f.test).length })).filter((f) => f.count > 0 || f.id === filter || f.id === 'upload')}
+          value={filter} onPick={setFilter} />
         {shown.length > 1 && (
           <button
             onClick={() => setSelected(allShown
               ? new Set([...selected].filter((name) => !shown.some((f) => f.name === name)))
               : new Set([...selected, ...shown.map((f) => f.name)]))}
-            className={`${btnQuiet} ml-auto self-center`}
+            className="btn btn-sm btn-quiet ml-auto"
           >
             {allShown ? 'Deselect all' : `Select all ${shown.length}`}
           </button>
@@ -189,15 +174,11 @@ export default function Files() {
 
       {/* Songs and LoRAs cannot be uploaded, so their filters get no upload tile. */}
       {shown.length === 0 && (filter === 'audio' || filter === 'lora') ? (
-        <div className="text-center py-14 text-text-dim">
-          <div className="text-4xl mb-3">🗂️</div>
-          <div className="text-base font-semibold font-display">Nothing here yet</div>
-          <div className="text-sm mt-1">
-            {filter === 'lora'
-              ? 'LoRAs an agent adds from a Civitai or Hugging Face link show up here.'
-              : 'Songs you make with the Hub’s music tool show up here.'}
-          </div>
-        </div>
+        <Empty title="Nothing here yet">
+          {filter === 'lora'
+            ? 'LoRAs an agent adds from a Civitai or Hugging Face link show up here.'
+            : 'What you make with the Hub’s music and voice models shows up here.'}
+        </Empty>
       ) : (
         <FileGrid
           files={shown}
@@ -223,8 +204,8 @@ export default function Files() {
           <span className="text-sm font-label">
             {chosen.length} selected · {size(chosen.reduce((sum, f) => sum + f.bytes, 0))}
           </span>
-          <button onClick={() => setSelected(new Set())} className={btnQuiet}>Clear</button>
-          <button onClick={() => remove(chosen.map((f) => f.name))} className={btnReject}>Delete selected</button>
+          <button onClick={() => setSelected(new Set())} className="btn btn-sm btn-quiet">Clear</button>
+          <button onClick={() => remove(chosen.map((f) => f.name))} className="btn btn-sm btn-danger">Delete selected</button>
         </div>
       )}
 
@@ -765,7 +746,5 @@ function when(seconds) {
   return new Date(seconds * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-const btnReject = 'px-3 py-1.5 rounded-lg bg-error-surface text-error border border-error/30 text-xs font-semibold cursor-pointer hover:bg-error/15 disabled:opacity-50 transition-colors whitespace-nowrap'
 const iconBtn = 'w-8 h-8 rounded-lg flex items-center justify-center bg-black/55 text-white backdrop-blur-sm border-none cursor-pointer no-underline hover:bg-black/75 transition-colors'
 const bigIconBtn = 'w-11 h-11 rounded-full flex items-center justify-center bg-black/55 text-white backdrop-blur-sm border-none cursor-pointer no-underline hover:bg-black/80 transition-colors'
-const btnQuiet = 'px-3 py-1.5 rounded-lg bg-surface-high text-text border border-outline-dim text-xs font-semibold cursor-pointer hover:bg-surface-highest transition-colors whitespace-nowrap'

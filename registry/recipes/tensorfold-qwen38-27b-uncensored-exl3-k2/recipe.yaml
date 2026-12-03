@@ -44,8 +44,13 @@ params_b: 27
 arch: dense
 quantization: "EXL3"
 speculative_method: "dflash2"
-artificial_analysis_index: 41
+artificial_analysis_index: 20
 weights_gb: 10.8
+weights:
+  - repo: bombdefuser-124/Qwen3.8-27B-heretic-ara-exl3-2.00bpw
+    revision: 2fb90080537554e0cf506626202cd1f3bdff0b8a
+  - repo: z-lab/Qwen3.8-27B-DFlash2
+    revision: 50307d4c4cde6860d4eee73e2547cd786fe8e8a4
 release_date: "2026-08-26"
 context_length: 262144
 requires_hf_token: false

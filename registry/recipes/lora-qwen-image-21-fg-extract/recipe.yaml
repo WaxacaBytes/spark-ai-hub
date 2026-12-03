@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -38,10 +37,19 @@ lora:
   bases:
     - sglang-qwen-image-21-turbo
     - sglang-qwen-image-21
-  file: "/lora/qwen-image-2.1-fg-extract-v4.safetensors"
+  file: "trmz/qwen-image-2.1-fg-extract-lora/qwen-image-2.1-fg-extract-v4.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "qwen-image"
   strength: 1.0
   alpha: 32
 # Trained on a 4-step distilled Qwen-Image-2.1 with CFG off: the Turbo base's own few steps.
 image_defaults:
   notes: "Cut one element out as a transparent PNG: pass two pictures as `images`, in this order: (1) the picture with everything outside the element darkened to about 20% brightness (a rough box or mask is enough; never a black-and-white mask, it gets copied), (2) the original picture. Ask for the same size as the input, and use the card's v4 prompt with {el} replaced by the element's name: Extract the {el} from Picture 2 and output it alone as an RGBA image with a transparent background. Picture 1 is Picture 2 with everything except the {el} darkened. The bright area is only a rough hint: it can be too small, too big or shifted, so trust this description over the highlight and keep the whole {el}, no more and no less. Copy the {el} pixel for pixel: same position, same size, same colours, including its border, shading and any symbol or text that belongs to it. Do not redraw, restyle, move or resize it. Everything else, including the background and any neighbouring elements, must become fully transparent. The image has alpha channel and the background is transparent. Tested 2026-10-21 on the Turbo base, extracting a brown dog from a 1344x768 photo with a rough box hint, seed 7: the base alone also returned a cut-out but with a hard, invented outline; with the LoRA the fur edges stayed soft and the dog stayed in place."
   source: "https://huggingface.co/trmz/qwen-image-2.1-fg-extract-lora"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: trmz/qwen-image-2.1-fg-extract-lora
+    revision: "09a019626d162657fcf8322de3a93de554c3e0a7"
+    files:
+      - "qwen-image-2.1-fg-extract-v4.safetensors"

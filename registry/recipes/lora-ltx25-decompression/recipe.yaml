@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-09"
@@ -43,10 +42,17 @@ gated_repos:
 lora:
   bases:
     - ltxpipelines-ltx25-bf16
-  file: "/lora/ltx-2.5-22b-ic-lora-decompression-0.9.safetensors"
+  file: "Lightricks/LTX-2.5-22b-IC-LoRA-Decompression/ltx-2.5-22b-ic-lora-decompression-0.9.safetensors"
   strength: 1.0
 # Settings it brings on top of its base model's.
 video_defaults:
   seconds: 4
   notes: "Decompression: pass the compressed clip as `video`. The card's prompt pattern: Reference shows <the scene>, heavily compressed with visible macroblocking, chroma bleed, and ringing artifacts. Edited shows the same scene restored to high quality with sharp detail, clean edges, and no compression artifacts. ENHANCE QUALITY <the scene>. Subject identity, framing, and background geometry are identical to the reference; only compression artifacts and image quality differ between reference and edited."
   source: "https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Decompression"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: Lightricks/LTX-2.5-22b-IC-LoRA-Decompression
+    revision: "25f4a063c188c05a9e0485d211aa5df7f5596bd6"
+    files:
+      - "ltx-2.5-22b-ic-lora-decompression-0.9.safetensors"

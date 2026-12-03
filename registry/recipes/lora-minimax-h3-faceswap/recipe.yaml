@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-09"
@@ -41,10 +40,19 @@ lora:
   bases:
     - sglang-minimax-h3-ref2va-int8-turbo
     - sglang-minimax-h3-ref2va-fp8
-  file: "/lora/faceswap_ref2va_diffusers.safetensors"
+  file: "UntMods/FaceSwap_MiniMaxH3_REF2VA/SS_FaceSwap_MiniMax_H3_REF2VA.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "minimax-h3"
   strength: 1.0
   alpha: 16
 # Settings it brings on top of its base model's.
 video_defaults:
   notes: "Face swap: pass the clip as `video` AND the new face as `image` in the same call, and include the word Faceswap in the prompt, e.g. Faceswap: replace the woman's face in <Video 1> with the face of <Picture 1>. 8 denoising passes on the Turbo base (steps 9), 768p short edge at 24 fps, clips 4-15 s. References: a clip (video), pictures (image, then images), a sound (audio); name them in the prompt as <Video 1>, <Picture 1>, <Picture 2>, <Audio 1>."
   source: "https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: UntMods/FaceSwap_MiniMaxH3_REF2VA
+    revision: ""
+    files:
+      - "SS_FaceSwap_MiniMax_H3_REF2VA.safetensors"

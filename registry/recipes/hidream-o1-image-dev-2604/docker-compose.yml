@@ -17,24 +17,18 @@ services:
     # Image: the runtime is published by the WaxacaBytes/hidream-o1-spark-ai-hub
     # repo (pinned to its build of commit 8111dae); only the weights are added
     # here.
-    build:
-      context: .
-      dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        ENV HF_HUB_DISABLE_XET=1
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('HiDream-ai/HiDream-O1-Image-Dev-2604', local_dir='/models/HiDream-O1-Image-Dev-2604', ignore_patterns=['*.jpg', '*.png', '*.webp', 'assets/*'])"
-        FROM ghcr.io/waxacabytes/hidream-o1-spark-ai-hub:sha-8111dae
-        COPY --from=weights /models /models
-    image: spark-ai-hub/hidream-o1-image-dev-2604:sha-8111dae
+    image: ghcr.io/waxacabytes/hidream-o1-spark-ai-hub:sha-8111dae
     container_name: spark-ai-hub-hidream-o1-image-dev-2604
     # No published port: the Hub reaches this container by name through its
     # front door at /run/hidream-o1-image-dev-2604/, so it never collides with
     # the LLM or with another image model.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/hidream-o1-image-dev-2604/HiDream-ai/HiDream-O1-Image-Dev-2604:/models/HiDream-O1-Image-Dev-2604:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}

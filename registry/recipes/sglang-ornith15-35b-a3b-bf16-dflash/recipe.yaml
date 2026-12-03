@@ -29,7 +29,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 25
   gpu: true
 status: community-verified
@@ -43,6 +43,9 @@ quantization: "BF16"
 speculative_method: "dflash"
 artificial_analysis_index: null
 weights_gb: 71.9
+weights:
+  - repo: ornith-ai/Ornith-1.5-35B-A3B
+  - repo: z-lab/Qwen3.6-35B-A3B-DFlash
 release_date: "2026-08"
 requires_hf_token: false
 tested_on:

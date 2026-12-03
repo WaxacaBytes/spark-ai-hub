@@ -42,8 +42,13 @@ params_b: 27
 arch: dense
 quantization: "EXL3"
 speculative_method: "dflash2"
-artificial_analysis_index: 41
+artificial_analysis_index: 20
 weights_gb: 10.8
+weights:
+  - repo: turboderp/Qwen3.8-27B-exl3
+    revision: 5fce94d8233690102891329ac3dfca626ece4807
+  - repo: z-lab/Qwen3.8-27B-DFlash2
+    revision: 50307d4c4cde6860d4eee73e2547cd786fe8e8a4
 release_date: "2026-08-26"
 context_length: 262144
 requires_hf_token: false

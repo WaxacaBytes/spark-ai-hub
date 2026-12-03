@@ -9,24 +9,18 @@ services:
     #
     # Image: vllm/vllm-omni:v0.28.0 -- the latest stable release (not a nightly
     # or rc), arm64 manifest present, and this model is in its model list.
-    build:
-      context: .
-      dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        ENV HF_HUB_DISABLE_XET=1
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('Pyros13/Wan2.2-VACE-Fun-A14B-Diffusers', local_dir='/models/Wan2.2-VACE-Fun-A14B-Diffusers', ignore_patterns=['*.jpg', '*.png', '*.gif', '*.webp', '*.mp4', 'assets/*', 'docs/*', 'examples/*'])"
-        FROM vllm/vllm-omni:v0.28.0
-        COPY --from=weights /models /models
-    image: spark-ai-hub/vllmomni-wan22-vace-fun-a14b:v0.28.0
+    image: vllm/vllm-omni:v0.28.0
     container_name: spark-ai-hub-vllmomni-wan22-vace-fun-a14b
     # No published port: the Hub reaches this container by name through its
     # front door at /run/vllmomni-wan22-vace-fun-a14b/, so it never collides with the LLM
     # or with another media model.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/vllmomni-wan22-vace-fun-a14b/Pyros13/Wan2.2-VACE-Fun-A14B-Diffusers:/models/Wan2.2-VACE-Fun-A14B-Diffusers:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}

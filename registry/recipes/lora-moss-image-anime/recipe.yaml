@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -39,10 +38,19 @@ lora:
   bases:
     - sglang-moss-image-sft
     - sglang-moss-image-base
-  file: "/lora/moss-image-anime.safetensors"
+  file: "axiomofmind/Moss-image-anime-lora/MOSS-Image-Anime-LoRA-ComfyUI.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "moss-image"
   strength: 1.0
   alpha: 16
 # The card's settings: strength 1.0 on SFT, no trigger; the base model's steps and CFG.
 image_defaults:
   notes: "Describe adult anime characters in plain words (an adult woman anime character ...), with clothing, action, setting and light. The card found natural wording better than its trigger moss_seinen_style; with the trigger at the start, use strength 0.7. Tested 2026-10-23 on MOSS-Image SFT, 1024x1024, seed 7, three prompts (two from the card, one new) against SFT alone: SFT already draws clean anime; the LoRA gives the seinen look the card describes, with more dramatic camera angles, grittier line work, denser backgrounds and darker, more cinematic light. 80 s per image against 68 s."
   source: "https://huggingface.co/axiomofmind/Moss-image-anime-lora"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: axiomofmind/Moss-image-anime-lora
+    revision: "38fa56fa567b70412828ac67c050a4c2c1a5c40a"
+    files:
+      - "MOSS-Image-Anime-LoRA-ComfyUI.safetensors"

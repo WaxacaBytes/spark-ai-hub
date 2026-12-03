@@ -1,11 +1,11 @@
-name: "GLM-5.3-Flash (EXL3 K2)"
+name: "GLM-5.3-Flash (EXL3 2.05bpw)"
 slug: vllm-glm53-flash-exl3-k2
 version: "1.0.0"
-description: "Z.AI GLM-5.3-Flash, 320B total / 18B active on a hybrid stack alternating linear attention with DeepSeek-style sparse attention, as an EXL3 K2 pack: a QTIP-style 2-bit MCG trellis applied to the 288 routed MoE experts only, with attention, shared experts, embeddings, lm_head, the vision tower and the MTP block all left at source-native BF16. 91.0 GiB against a GGUF Q2_K_XL build's 108.7 GB, and unlike llama.cpp this runtime uses the checkpoint's own MTP block for speculative decoding, which is where the speed comes from. 64K context. EXPERIMENTAL: served by a community vLLM fork shipped as prebuilt aarch64 wheels; stock vLLM cannot load this pack."
+description: "Z.AI GLM-5.3-Flash, 320B total and 18B active, alternating linear attention with DeepSeek-style sparse attention, on one DGX Spark. turboderp's 2.05-bpw EXL3 quant (85 GB, vision tower included) served by gitcommit90's vLLM build with Inco AI's DFlash2 draft model. 262K context, up to four requests at once, images, reasoning and tool calling. At this size it keeps 88.9% top-1 agreement with the full-precision model in an independent test. The draft model is licensed for noncommercial use only (CC BY-NC-ND 4.0)."
 author: "Z.AI"
 source: "community"
 website: "https://huggingface.co/zai-org/GLM-5.3-Flash"
-upstream: "https://huggingface.co/vcruz305/GLM-5.3-Flash-EXL3-K2"
+upstream: "https://github.com/gitcommit90/glm-5.3-one-spark"
 category: llm
 tags:
   - llm
@@ -18,7 +18,8 @@ tags:
   - reasoning
   - tool-use
   - speculative-decoding
-  - mtp
+  - dflash2
+  - long-context
   - experimental
   - 2-bit
 logo: "/logos/zai.svg"
@@ -33,8 +34,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
-  build_time_minutes: 90
+  build: false
   gpu: true
 status: experimental
 engine: "vLLM"
@@ -43,26 +43,32 @@ reasoning: "glm-5.3"
 params_b: 320
 active_params_b: 18
 arch: moe
-quantization: "EXL3 K2"
-speculative_method: "mtp"
-artificial_analysis_index: 46
-context_tokens: 65536
-weights_gb: 97.7
+quantization: "EXL3 2.05bpw"
+speculative_method: "dflash2"
+artificial_analysis_index: 28
+context_tokens: 262144
+weights_gb: 87.5
+weights:
+  - repo: turboderp/GLM-5.3-Flash-exl3
+    revision: 51058cd551c7e570d87bd32a4adee720edce2349
+  - repo: incoai/GLM-5.3-Flash-DFlash2
+    revision: bf582e4eacc1810f76656d1811693ff6c6737d2a
 release_date: "2026-08-30"
 requires_hf_token: false
 tested_on:
   dgx_os: "7.2"
-  date: "2026-08-31"
-tokens_per_second: 16.2
-tokens_per_second_editing: 19.9
+  date: "2026-12-02"
+tokens_per_second: 27.6
+tokens_per_second_editing: 43.6
 editing_workload: "code-edit"
 benchmarks:
-  prose: 14.27
-  explainer: 16.91
-  code: 18.05
-  code-edit: 19.9
+  prose: 24.41
+  explainer: 25.16
+  code: 35.77
+  code-edit: 43.56
 integration:
   api_url: "<HUB>/v1"
   model_id: "glm-5.3-flash-exl3"
   api_key: "<API_KEY>"
+  max_context: "262144"
   curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"glm-5.3-flash-exl3\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}], \"max_tokens\": 512}'"

@@ -43,13 +43,16 @@ params_b: 8
 arch: dense
 quantization: "BF16"
 weights_gb: 25.5
+weights:
+  - repo: briaai/Fibo-2.0-edit-turbo
+    revision: f14db8d1c94a314a5cb803d2fafb9db5664e1ddc
+    files: ["model_index.json", "processor/*", "scheduler/*", "text_encoder/*", "transformer/*", "vae/*", "fonts/*"]
 render_seconds: 20
 render_workload: "one ~1 MP edit of one picture, 4 steps, guidance 1"
 requires_hf_token: true
 # Bria's access form (non-commercial): the token's account must accept it on the web.
 gated_repos:
   - "briaai/Fibo-2.0-edit-turbo"
-  - "briaai/Fibo-2.0-dev"
 # Trained on VGL captions; a plain prompt works, a caption gives more control.
 prompt_guide: "fibo-2"
 image_defaults:
@@ -62,9 +65,9 @@ image_defaults:
 arena:
   - board: AA-Image-Editing v2.1
     task: image-editing
-    elo: 1089
+    elo: 1088
     entry: Fibo 2.0
-    votes: 4945
-    read: '2026-10-21'
+    votes: 6125
+    read: '2026-12-02'
     url: https://artificialanalysis.ai/image/leaderboard/editing
     base: true

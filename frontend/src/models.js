@@ -24,12 +24,9 @@ const BUILD_TOKENS = new Set([
   'k2',
   'bf16head',
   'dflash', 'dflash2', 'dspark', 'mtp', 'eagle',
-  // `abliterated` earns its place here for the same reason `bf16head` does:
-  // the EXL3 DeepSeek-V4-Flash pair ships one checkpoint, and the uncensored
-  // build differs only by a refusal direction projected out at runtime. Same
-  // weights, same decode path, same speed — a build of the model, not another
-  // model. A finetune that ships genuinely abliterated *weights* would be a
-  // row of its own and should not use this token in its slug.
+  // `abliterated` is the uncensored build of the EXL3 DeepSeek-V4-Flash pair:
+  // the same checkpoint and engine with 92 small attention matrices swapped
+  // for edited ones. A build of the model, not another model.
   'abliterated',
   // `ple` marks the Qwen3.8-Flash-Next build whose PLE n-gram table is packed
   // to NVFP4 and decoded CPU-side. Same checkpoint lineage and same decode
@@ -105,6 +102,60 @@ export function mediaKind(recipe) {
   if (caps.includes('image-generation') || caps.includes('image-editing')) return 'image'
   if (caps.includes('music-generation')) return 'song'
   return null
+}
+
+// Every kind of thing in the Hub, in the order filters show them. `label` is
+// the filter's word and `one` the tag's: the same words on every page.
+export const KINDS = [
+  { id: 'llm', label: 'LLMs', one: 'LLM', about: 'Chat, coding and reasoning. Agents and chat apps talk to them.' },
+  { id: 'image', label: 'Image', one: 'Image', about: 'Make and edit pictures.' },
+  { id: 'video', label: 'Video', one: 'Video', about: 'Make and edit clips.' },
+  { id: '3d', label: '3D', one: '3D', about: 'Turn a picture into a 3D object.' },
+  { id: 'audio', label: 'Audio', one: 'Audio', about: 'Talk out loud, or write songs.' },
+  { id: 'decision', label: 'Decisions', one: 'Decision', about: 'Answer set questions about text, pictures or video with a probability.' },
+  { id: 'lora', label: 'LoRAs', one: 'LoRA', about: 'Small add-ons that change what an image or video model does. Each needs its model installed.' },
+  { id: 'app', label: 'Web apps', one: 'Web app' },
+  { id: 'other', label: 'Other', one: 'Model' },
+]
+
+// Which of those a recipe is.
+export function kindInfo(recipe) {
+  const id = modelKind(recipe) || 'app'
+  return KINDS.find((k) => k.id === id)
+}
+
+// What a model is; null for an app.
+export function modelKind(recipe) {
+  if (isLora(recipe)) return 'lora'
+  if (!isModel(recipe)) return null
+  if (isAgentModel(recipe)) return 'llm'
+  const makes = { image: 'image', video: 'video', '3D model': '3d', song: 'audio' }[mediaKind(recipe)]
+  if (makes) return makes
+  if (recipe.tags.includes('decision-model')) return 'decision'
+  return recipe.tags.includes('speech') ? 'audio' : 'other'
+}
+
+// What an app is for. One can be for several things (ComfyUI makes pictures,
+// clips and 3D); what is for none of them is a tool.
+export const APP_KINDS = [
+  { id: 'chat', label: 'Chat' },
+  { id: 'image', label: 'Image' },
+  { id: 'video', label: 'Video' },
+  { id: '3d', label: '3D' },
+  { id: 'audio', label: 'Audio' },
+  { id: 'tool', label: 'Tools' },
+]
+export function appKinds(recipe) {
+  const cats = recipe.categories?.length ? recipe.categories : [recipe.category]
+  const has = (...tags) => tags.some((t) => recipe.tags.includes(t))
+  const out = [
+    (cats.includes('llm') || has('chat', 'llm')) && 'chat',
+    cats.includes('image-gen') && 'image',
+    cats.includes('video-gen') && 'video',
+    cats.includes('3d-gen') && '3d',
+    has('audio', 'music', 'tts', 'speech') && 'audio',
+  ].filter(Boolean)
+  return out.length ? out : ['tool']
 }
 
 // A media model's main arena score: the first the recipe lists (its main

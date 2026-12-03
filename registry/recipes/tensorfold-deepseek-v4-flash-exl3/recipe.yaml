@@ -1,0 +1,77 @@
+name: "DeepSeek-V4-Flash-0731 (EXL3 3.0bpw)"
+slug: tensorfold-deepseek-v4-flash-exl3
+version: "1.0.0"
+description: "DeepSeek-V4-Flash-0731, 284B MoE with 13B active, on one DGX Spark: the experts in EXL3 at 3.0 bits (REAP-pruned to 216 of 256), attention and shared experts in FP8, served by TensorFold's native engine with drafts from the checkpoint's own DSpark head, each verified so replies match undrafted ones. 262K context, reasoning and tool calling, text only, one request at a time."
+author: "DeepSeek AI"
+source: "community"
+website: "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731"
+upstream: "https://github.com/Arminova/DeepSeek-V4-Flash-Single-DGX-Spark-TensorFold"
+category: llm
+tags:
+  - llm
+  - moe
+  - deepseek
+  - deepseek-v4
+  - exl3
+  - trellis
+  - tensorfold
+  - reasoning
+  - agentic
+  - tool-use
+  - long-context
+  - speculative-decoding
+  - dspark
+logo: "/logos/deepseek.png"
+requirements:
+  min_memory_gb: 120
+  recommended_memory_gb: 128
+  disk_gb: 112
+  cuda_compute: "12.1"
+ui:
+  type: api-only
+  port: 8888
+  proxy: true
+  path: "/v1/models"
+docker:
+  build: false
+  gpu: true
+status: community-verified
+engine: "TensorFold"
+# Effort levels its encoder takes (daemon/models/reasoning.py).
+reasoning: "deepseek-v4"
+params_b: 284
+active_params_b: 13
+arch: moe
+quantization: "EXL3 3.0bpw"
+speculative_method: "dspark"
+artificial_analysis_index: null
+context_tokens: 262144
+weights_gb: 106.9
+weights:
+  - repo: 0xSero/deepseek-v4-flash-0731-spark
+    revision: 22f28d32b9b29b4352eaa380ff8c2c170b2847ab
+release_date: "2026-07-31"
+requires_hf_token: false
+tested_on:
+  dgx_os: "7.2"
+  date: "2026-12-02"
+tokens_per_second: 34.4
+tokens_per_second_editing: 125.1
+editing_workload: "code-edit"
+benchmarks:
+  prose: 29.45
+  explainer: 36.76
+  code: 38.31
+  code-edit: 125.15
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "deepseek-v4-flash-0731"
+  api_key: "<API_KEY>"
+  max_context: "262144"
+  curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"deepseek-v4-flash-0731\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a correct Python function that returns the first n Fibonacci numbers.\"}], \"max_tokens\": 512, \"temperature\": 0}'"
+
+cover:
+  image: deepseek-hangzhou.jpg
+  caption: "Qianjiang New City in Hangzhou at night — the city DeepSeek and its parent High-Flyer are based in."
+  credit: "Light show in Qianjiang New City 05.png · Y Chen · CC BY-SA 4.0"
+  source: "https://commons.wikimedia.org/wiki/File%3ALight%20show%20in%20Qianjiang%20New%20City%2005.png"

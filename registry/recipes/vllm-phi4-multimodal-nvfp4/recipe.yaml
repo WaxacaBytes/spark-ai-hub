@@ -36,8 +36,10 @@ params_b: 5.6
 arch: dense
 quantization: "NVFP4"
 speculative_method: ""
-artificial_analysis_index: 1
+artificial_analysis_index: null
 weights_gb: 9.0
+weights:
+  - repo: nvidia/Phi-4-multimodal-instruct-NVFP4
 release_date: "2025-09"
 tokens_per_second: 63.4
 tokens_per_second_editing: 43.7

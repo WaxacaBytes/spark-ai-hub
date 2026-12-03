@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 2
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -39,7 +38,9 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-qwen-image-21
-  file: "/lora/qwen-image-2.1-outfit-swap.safetensors"
+  file: "ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA/qwen-image-2.1-outfit-swap.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "qwen-image"
   strength: 1.0
   alpha: 32
 # The card's workflow: strength 1.0, 25 steps, CFG 1.
@@ -48,3 +49,10 @@ image_defaults:
   true_cfg_scale: 1.0
   notes: "Outfit swap: pass two pictures as `images`, the person first and the outfit second, and ask for the swap, e.g. Dress the person in image 1 in the outfit from image 2. Replace everything they wear. No trigger word. Strength 1.0 (at 0.5 about half of the drift comes back). Tested 2026-10-21 on a photo (woman with dogs, terrace) and a flat-lay outfit (plaid shirt, denim overalls), seed 7: both the base model and the LoRA swapped the outfit without moving the frame, and with the LoRA the untouched background stayed twice as close to the original (mean difference 3.4 against 7.7 on a 0-255 scale)."
   source: "https://huggingface.co/ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA
+    revision: "3ae2a126eff7c3eb4e3721d89a6f9f06a1f61704"
+    files:
+      - "qwen-image-2.1-outfit-swap.safetensors"

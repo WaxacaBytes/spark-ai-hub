@@ -12,21 +12,15 @@
 //     /covers/<stem>-poster.jpg     600x900
 //     /covers/<stem>-backdrop.jpg   2560x1000
 
-const FALLBACK = 'generic'
+// Null for a recipe with no picture: its logo stands in, larger.
 
-function stem(recipe) {
+function shape(recipe, name) {
   const image = recipe?.cover?.image
-  if (!image) return FALLBACK
-  return image.replace(/\.[^./]+$/, '')
+  return image ? `/covers/${image.replace(/\.[^./]+$/, '')}-${name}.jpg` : null
 }
 
-export function posterFor(recipe) {
-  return `/covers/${stem(recipe)}-poster.jpg`
-}
-
-export function backdropFor(recipe) {
-  return `/covers/${stem(recipe)}-backdrop.jpg`
-}
+export const posterFor = (recipe) => shape(recipe, 'poster')
+export const backdropFor = (recipe) => shape(recipe, 'backdrop')
 
 // The unmodified source image, served straight out of registry/covers/.
 // Everything under /covers is a cropped, graded, scrimmed derivative — this
@@ -36,7 +30,7 @@ export function originalFor(recipe) {
   return image ? `/cover-sources/${image}` : null
 }
 
-// The recipe carries its own description and credit, so "About this image"
+// The recipe carries its own description and credit, so "About this picture"
 // needs no separate manifest.
 export function coverInfo(recipe) {
   return recipe?.cover?.image ? recipe.cover : null

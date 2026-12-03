@@ -7,23 +7,7 @@ services:
     #   https://github.com/ashhart/TensorFold/blob/v0.6.0/docs/recipes/qwen3.8-27b.md
     build:
       context: .
-      secrets:
-        - hf_token
       dockerfile_inline: |
-        # --- weights stage ---------------------------------------------------
-        # Model and drafter weights are part of the app artifact: baked into
-        # the final image below, so `docker rmi` reclaims every byte this
-        # recipe added. Both pinned to the revisions measured.
-        FROM python:3.12-slim AS weights
-        ENV HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=60
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN --mount=type=secret,id=hf_token \
-            HF_TOKEN="$(cat /run/secrets/hf_token 2>/dev/null)" \
-            python3 -c "from huggingface_hub import snapshot_download; snapshot_download('orcarouter/Qwen3.8-27B-Uncensored-MLX', revision='14963e70f886455cf93090ac95bdbf4c8730cbe1', allow_patterns=['4-bit/*'], local_dir='/weights/model', max_workers=8)"
-        RUN --mount=type=secret,id=hf_token \
-            HF_TOKEN="$(cat /run/secrets/hf_token 2>/dev/null)" \
-            python3 -c "from huggingface_hub import snapshot_download; snapshot_download('z-lab/Qwen3.8-27B-DFlash2', revision='50307d4c4cde6860d4eee73e2547cd786fe8e8a4', local_dir='/weights/drafter', ignore_patterns=['.gitattributes'])"
-
         # --- runtime stage ---------------------------------------------------
         # TensorFold v0.6.0 with Mia's five 27B patches (many images and
         # video, YaRN, FP8 KV cache, memory reserve, pinned KV pool) on
@@ -54,18 +38,22 @@ services:
                 ext()
                 print("built", m.name, flush=True)
         PY
-        COPY --from=weights /weights/model/4-bit /models/Qwen3.8-27B-Uncensored-MLX-4bit
-        COPY --from=weights /weights/drafter /models/Qwen3.8-27B-DFlash2
     image: spark-ai-hub/tensorfold-qwen38-27b-uncensored-int4:tf-v0.6.0-14963e7
     container_name: spark-ai-hub-tensorfold-qwen38-27b-uncensored-int4
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/tensorfold-qwen38-27b-uncensored-int4/z-lab/Qwen3.8-27B-DFlash2:/models/Qwen3.8-27B-DFlash2:ro
+      - ../../../data/app-weights/tensorfold-qwen38-27b-uncensored-int4/orcarouter/Qwen3.8-27B-Uncensored-MLX/4-bit:/models/Qwen3.8-27B-Uncensored-MLX-4bit:ro
     ipc: host
     ulimits:
       memlock: -1
       stack: 67108864
     environment:
-      # Offline-first: model and drafter are in the image and are served from
+      # Offline-first: model and drafter come from the Hub's Repos, served from
       # directory paths, so nothing is resolved against the Hub.
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
@@ -132,10 +120,6 @@ services:
               capabilities: [gpu]
     # NOT unless-stopped: a boot that fails must stop instead of looping.
     restart: on-failure:1
-
-secrets:
-  hf_token:
-    environment: HF_TOKEN
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

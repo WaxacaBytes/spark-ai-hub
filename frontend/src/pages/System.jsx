@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useStore } from '../store'
+import { size } from '../lib/size'
+import { Page, PageHead } from '../components/Page'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
 // `pair`: two figures that matter equally (used and free), shown big side by
@@ -56,11 +58,8 @@ function CircularGauge({ value, max, label, sublabel, unit, pair, color = 'var(-
 
 export default function System() {
   const metrics = useStore((s) => s.metrics)
-  const recipes = useStore((s) => s.recipes)
   const theme = useStore((s) => s.theme)
   const [history, setHistory] = useState([])
-
-  const runningApps = recipes.filter((r) => r.running || r.starting)
 
   useEffect(() => {
     if (!metrics) return
@@ -80,8 +79,7 @@ export default function System() {
   if (!metrics) {
     return (
       <div className="p-6 text-center text-text-dim py-20 animate-fadeIn">
-        <div className="text-4xl mb-3">📊</div>
-        <div className="text-base font-semibold font-display">Waiting for metrics...</div>
+        <div className="text-sm">Reading the Spark…</div>
       </div>
     )
   }
@@ -101,20 +99,15 @@ export default function System() {
     ? 'var(--error)'
     : headroom != null && headroom < 15 ? 'var(--warning)' : 'var(--tertiary)'
   const ramFree = metrics.ram_total_gb - metrics.ram_used_gb
-  const size = (gb) => (gb >= 1000 ? `${(gb / 1024).toFixed(1)} TB` : `${Math.round(gb)} GB`)
+  const disk = (gb) => size(gb * 1024 ** 3)
   const freeColor = (free, total) => (free / total <= 0.1 ? 'var(--error)' : free / total <= 0.25 ? 'var(--warning)' : 'var(--primary)')
 
   return (
-    <div className="px-6 py-6 pb-12">
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold tracking-tight font-display m-0">System Monitor</h2>
-        <p className="text-sm text-text-dim m-0 mt-1 font-label">
-          {metrics.gpu_name || 'NVIDIA DGX Spark'} — {metrics.ram_total_gb} GB Unified Memory
-        </p>
-      </div>
+    <Page>
+      <PageHead title="System" about="How hard this Spark is working right now." note={metrics.gpu_name} />
 
       {/* Circular Gauges */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <CircularGauge
           value={metrics.gpu_utilization} max={100}
           label="GPU" sublabel={metrics.gpu_name || 'Blackwell'}
@@ -133,11 +126,11 @@ export default function System() {
         />
         <CircularGauge
           value={Math.round((metrics.disk_used_gb / metrics.disk_total_gb) * 100)} max={100}
-          label="Disk" sublabel={`${(metrics.disk_total_gb / 1024).toFixed(1)} TB`}
+          label="Disk" sublabel={disk(metrics.disk_total_gb)}
           unit="% used" color="var(--primary)"
           pair={[
-            { value: size(metrics.disk_used_gb), label: 'used' },
-            { value: size(metrics.disk_free_gb), label: 'free', color: freeColor(metrics.disk_free_gb, metrics.disk_total_gb) },
+            { value: disk(metrics.disk_used_gb), label: 'used' },
+            { value: disk(metrics.disk_free_gb), label: 'free', color: freeColor(metrics.disk_free_gb, metrics.disk_total_gb) },
           ]}
         />
         <CircularGauge
@@ -158,11 +151,10 @@ export default function System() {
 
       {/* Performance Chart */}
       {history.length > 2 && (
-        <div className="bg-surface rounded-2xl p-5 card-hover mb-8">
+        <div className="bg-surface rounded-2xl p-5 card-hover">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-sm font-semibold font-display text-text m-0">Performance History</h3>
-              <p className="text-[11px] text-text-dim font-label m-0 mt-0.5">Last 60 seconds</p>
+              <h3 className="text-sm font-semibold font-display text-text m-0">The last minute</h3>
             </div>
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1.5 text-[11px] font-label text-tertiary">
@@ -194,46 +186,6 @@ export default function System() {
           </ResponsiveContainer>
         </div>
       )}
-
-      {/* Running Processes */}
-      {runningApps.length > 0 && (
-        <div className="bg-surface rounded-2xl p-5 card-hover">
-          <h3 className="text-sm font-semibold font-display text-text m-0 mb-4">Active Processes</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-[11px] text-text-dim font-label border-b border-outline-dim">
-                  <th className="text-left pb-2 font-medium">App</th>
-                  <th className="hidden sm:table-cell text-right pb-2 font-medium">Port</th>
-                  <th className="text-right pb-2 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runningApps.map((r) => (
-                  <tr key={r.slug} className="border-b border-outline-dim last:border-0">
-                    <td className="py-2.5 flex items-center gap-2">
-                      {r.logo ? (
-                        <img src={r.logo} alt="" className="w-6 h-6 rounded-md object-contain bg-surface-high p-0.5" />
-                      ) : (
-                        <span className="text-sm">{r.icon || '◻'}</span>
-                      )}
-                      <span className="font-medium text-text">{r.name}</span>
-                    </td>
-                    <td className="hidden sm:table-cell text-right text-text-dim font-label">{r.app_url ? `/run/${r.slug}/` : (r.ui?.port || '—')}</td>
-                    <td className="text-right">
-                      {r.ready ? (
-                        <span className="text-success text-xs font-label">Running</span>
-                      ) : (
-                        <span className="text-warning text-xs font-label animate-pulse">Starting</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
+    </Page>
   )
 }

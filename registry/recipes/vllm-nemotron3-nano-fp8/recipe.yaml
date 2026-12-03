@@ -26,7 +26,7 @@ ui:
   proxy: true
   path: "/v1/models"
 docker:
-  build: true
+  build: false
   build_time_minutes: 5
   gpu: true
 status: community-verified
@@ -38,8 +38,10 @@ active_params_b: 3
 arch: moe
 quantization: "FP8"
 speculative_method: ""
-artificial_analysis_index: 9
+artificial_analysis_index: null
 weights_gb: 32.7
+weights:
+  - repo: nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8
 release_date: "2025-12"
 tested_on:
   dgx_os: "7.2"

@@ -8,28 +8,18 @@ services:
     # Image: lmsysorg/sglang:v0.5.19-cu130 -- a stable numbered release (not a
     # rolling dev/nightly tag), arm64 manifest present, and this model is in
     # its diffusion registry.
-    build:
-      context: .
-      dockerfile_inline: |
-        FROM python:3.13-slim AS weights
-        # Model weights are part of the app artifact: they are baked into the
-        # image below, so `docker rmi` reclaims every byte this recipe added.
-        #
-        # Downloaded to a plain directory, not the HF cache: SGLang resolves a
-        # repo id through snapshot_download, and offline that refuses a cached
-        # snapshot with any file missing. A local path is loaded as-is.
-        ENV HF_HUB_DISABLE_XET=1
-        RUN pip install --no-cache-dir huggingface_hub
-        RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('Tongyi-MAI/Z-Image-Turbo', local_dir='/models/Z-Image-Turbo', ignore_patterns=['*.jpg', '*.png', '*.webp', 'assets/*'])"
-        FROM lmsysorg/sglang:v0.5.19-cu130
-        COPY --from=weights /models /models
-    image: spark-ai-hub/sglang-z-image-turbo:v0.5.19-cu130
+    image: lmsysorg/sglang:v0.5.19-cu130
     container_name: spark-ai-hub-sglang-z-image-turbo
     # No published port: the Hub reaches this container by name through its
     # front door at /run/sglang-z-image-turbo/, so it never collides with the LLM or
     # with another image model.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/sglang-z-image-turbo/Tongyi-MAI/Z-Image-Turbo:/models/Z-Image-Turbo:ro
     environment:
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}

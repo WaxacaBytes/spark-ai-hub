@@ -19,8 +19,7 @@ ui:
   # No server and no page: the Hub loads it into a running base model.
   type: none
 docker:
-  build: true
-  build_time_minutes: 3
+  build: false
   gpu: false
 status: experimental
 release_date: "2026-10"
@@ -38,7 +37,9 @@ requires_hf_token: false
 lora:
   bases:
     - sglang-moss-image-base
-  file: "/lora/moss_image_base_dmd_8step.safetensors"
+  file: "lodestones/MOSS-Image-Base-8-steps-dmd/lora.safetensors"
+  # Rewritten for the base at install (daemon/services/lora_keys.py).
+  convert: "moss-image"
   strength: 1.0
   alpha: 128
 # The card's settings.
@@ -47,3 +48,10 @@ image_defaults:
   guidance_scale: 1.0
   notes: "Fast text-to-image: 8 steps (4-8 work), no CFG (guidance 1), the release scheduler (shift 5), strength 1, per its card. Trained on compact-JSON scene_graph captions; plain prompts work too. A work in progress per its card."
   source: "https://huggingface.co/lodestones/MOSS-Image-Base-8-steps-dmd"
+# The publisher's file, kept in your repos; the Hub copies it into a running
+# base when a render asks for this LoRA (lora_service).
+weights:
+  - repo: lodestones/MOSS-Image-Base-8-steps-dmd
+    revision: "b9ea04f07123bc4e80b2e07a6eea756b92b25ef5"
+    files:
+      - "lora.safetensors"
