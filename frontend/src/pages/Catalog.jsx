@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
 import PosterCard from '../components/PosterCard'
 import CardRow from '../components/CardRow'
@@ -7,10 +7,10 @@ import { byLab, byRelease } from '../components/ModelShelves'
 import { APP_KINDS, appKinds, isLora, isModel, starredByLine } from '../models'
 import Hero from '../components/Hero'
 import { backdropFor } from '../covers'
-import Pills from '../components/Pills'
+import Pills, { InstalledPill } from '../components/Pills'
 import { Empty } from '../components/Page'
 
-// The Store is apps. Every model, and every LoRA, is on the Models page.
+// Web apps. Every model, and every LoRA, is on the Agent models page.
 function getSectionId(recipe) {
   if ((recipe.source || 'community') === 'spark-ai-hub') return 'spark-ai-hub'
   return 'official'
@@ -19,20 +19,22 @@ function getSectionId(recipe) {
 export default function Catalog({ search = '' }) {
   const recipes = useStore((s) => s.recipes)
   const [category, setCategory] = useState('all')
+  const [params, setParams] = useSearchParams()
+  const onlyInstalled = params.get('installed') === '1'
 
   const apps = useMemo(() => recipes.filter((r) => !isModel(r) && !isLora(r)), [recipes])
   const found = useMemo(() => (r) => {
     const q = search.trim().toLowerCase()
     return !q || r.name.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q))
   }, [search])
-  const searched = useMemo(() => apps.filter(found), [apps, found])
+  const searched = useMemo(() => apps.filter((r) => found(r) && (!onlyInstalled || r.installed)), [apps, found, onlyInstalled])
   const pills = useMemo(() => [
     { id: 'all', label: 'All', count: searched.length },
     ...APP_KINDS.map((k) => ({ ...k, count: searched.filter((r) => appKinds(r).includes(k.id)).length })).filter((k) => k.count > 0 || k.id === category),
   ], [searched, category])
   const filtered = useMemo(() => searched.filter((r) => category === 'all' || appKinds(r).includes(category)), [searched, category])
   // A search for "qwen" here should not come back empty just because the
-  // Qwen models are elsewhere: say how many are waiting on the Models page. The search
+  // Qwen models are elsewhere: say how many are waiting on the Agent models page. The search
   // box is shared, so following the link keeps the query.
   const modelHits = useMemo(
     () => (search ? recipes.filter((r) => (isModel(r) || isLora(r)) && found(r)).length : 0),
@@ -55,7 +57,7 @@ export default function Catalog({ search = '' }) {
     ...apps.filter((r) => !r.favorite && getSectionId(r) === 'spark-ai-hub').sort(byRelease),
   ].filter(backdropFor).slice(0, 5), [apps])
 
-  const isBrowsing = !search && category === 'all'
+  const isBrowsing = !search && category === 'all' && !onlyInstalled
 
   return (
     <div className="pb-14">
@@ -63,7 +65,11 @@ export default function Catalog({ search = '' }) {
 
       {/* ─── Category filters ─── */}
       <div className={`px-4 pb-2 sm:px-6 ${isBrowsing ? 'pt-2' : 'pt-6'}`}>
-        <Pills wrap options={pills} value={category} onPick={setCategory} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Pills wrap options={pills} value={category} onPick={setCategory} />
+          <InstalledPill count={apps.filter((r) => r.installed).length} on={onlyInstalled}
+            onToggle={() => setParams(onlyInstalled ? {} : { installed: '1' }, { replace: true })} />
+        </div>
       </div>
 
       {modelHits > 0 && (
@@ -72,7 +78,7 @@ export default function Catalog({ search = '' }) {
             to="/models"
             className="inline-flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2 text-xs font-semibold text-primary no-underline transition-colors hover:bg-primary/15"
           >
-            {modelHits} match{modelHits > 1 ? 'es' : ''} in Models
+            {modelHits} match{modelHits > 1 ? 'es' : ''} in Agent models
             <span aria-hidden>→</span>
           </Link>
         </div>

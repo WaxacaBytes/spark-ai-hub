@@ -18,7 +18,7 @@ import Files from './pages/Files'
 import Catalog from './pages/Catalog'
 import Models from './pages/Models'
 import Agents, { AgentIcon } from './pages/Agents'
-import Library from './pages/Library'
+import Installed from './pages/Installed'
 import Repos from './pages/Repos'
 import RepoDetail from './pages/RepoDetail'
 import Engines from './pages/Engines'
@@ -26,20 +26,22 @@ import EngineDetail from './pages/EngineDetail'
 import System from './pages/System'
 import RecipeDetail from './pages/RecipeDetail'
 
-// The menu, in the order things happen: get something, use it, see what it
-// keeps on the disk, look after the Hub. `tab`: in the phone's bottom bar; the
-// rest are behind its "More".
+// The menu, by who each thing is for: apps you open yourself; the models your
+// agents run on and the agents that connect to them, side by side because one
+// is turned on for the other; then what this Spark keeps, and the Hub itself.
+// `tab`: in the phone's bottom bar; the rest are behind its "More". `full`: the
+// name where the group's is not there to complete it (the icons' tooltips).
 const NAV = [
-  { title: 'Install', items: [
-    { path: '/', label: 'Store', icon: StorefrontIcon, tab: true },
-    { path: '/models', label: 'Models', icon: ModelIcon, tab: true },
+  { title: 'For you', items: [
+    { path: '/', label: 'Web apps', icon: StorefrontIcon, tab: true },
   ] },
-  { title: 'Use', items: [
-    { path: '/library', label: 'Library', icon: LibraryIcon, tab: true },
-    { path: '/agents', label: 'Agents', icon: AgentIcon, tab: true },
-    { path: '/files', label: 'My files', icon: FolderIcon },
+  { title: 'For your agents', items: [
+    { path: '/models', label: 'Models', full: 'Agent models', icon: ModelIcon, tab: true },
+    { path: '/agents', label: 'Integrations', full: 'Agent integrations', icon: AgentIcon, tab: true },
   ] },
-  { title: 'On disk', items: [
+  { title: 'Storage', items: [
+    { path: '/installed', label: 'Installed', icon: LibraryIcon },
+    { path: '/files', label: 'My files', icon: FolderIcon, tab: true },
     { path: '/repos', label: 'Repos', icon: RepoIcon },
     { path: '/engines', label: 'Engines', icon: EngineIcon },
   ] },
@@ -55,16 +57,16 @@ const NAV = [
 const SEARCH = {
   '/': 'Search apps',
   '/models': 'Search models',
-  '/library': 'Search library',
+  '/installed': 'Search installed',
   '/repos': 'Search repos',
   '/engines': 'Search engines',
 }
 
 const PAGE_TITLES = {
-  '/': 'Store',
-  '/models': 'Models',
-  '/agents': 'Agents',
-  '/library': 'Library',
+  '/': 'Web apps',
+  '/models': 'Agent models',
+  '/agents': 'Agent integrations',
+  '/installed': 'Installed',
   '/repos': 'Repos',
   '/engines': 'Engines',
   '/system': 'System',
@@ -160,7 +162,7 @@ export default function App() {
                   <Link
                     key={item.path}
                     to={item.path}
-                    title={item.label}
+                    title={item.full || item.label}
                     className={`relative h-10 [@media(max-height:940px)]:h-9 shrink-0 rounded-xl flex items-center border-none cursor-pointer no-underline sidebar-link ${
                       wide ? 'w-11 justify-center lg:w-auto lg:justify-start lg:gap-3 lg:px-3' : 'w-11 justify-center'
                     } ${isActivePath(item.path) ? 'active' : 'bg-transparent text-text-muted hover:text-text'}`}
@@ -296,8 +298,9 @@ export default function App() {
             <Route path="/" element={<div className="animate-fadeIn"><Catalog search={search} /></div>} />
             <Route path="/models" element={<div className="animate-fadeIn"><Models search={search} /></div>} />
             <Route path="/agents" element={<Agents />} />
-            <Route path="/library" element={<div className="animate-fadeIn"><Library search={search} /></div>} />
-            <Route path="/running" element={<Navigate to="/library" replace />} />
+            <Route path="/installed" element={<div className="animate-fadeIn"><Installed search={search} /></div>} />
+            <Route path="/library" element={<Navigate to="/installed" replace />} />
+            <Route path="/running" element={<Navigate to="/installed" replace />} />
             <Route path="/repos" element={<div className="animate-fadeIn"><Repos search={search} /></div>} />
             <Route path="/engines" element={<div className="animate-fadeIn"><Engines search={search} /></div>} />
             <Route path="/engines/*" element={<EngineDetail key={location.pathname} />} />

@@ -80,7 +80,7 @@ async def list_recipes(category: str | None = None, search: str | None = None):
 @router.get("/activity")
 async def activity():
     """When each installed recipe was last used, and since when each running
-    one has been up, for the Library page. Kept out of the recipe list, which
+    one has been up, for the Installed page. Kept out of the recipe list, which
     every page polls: this one is read only where it is shown.
 
     Last use is the latest of a /v1 call it answered, a render it made and a

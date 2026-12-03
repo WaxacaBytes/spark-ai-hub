@@ -19,7 +19,7 @@ const MAX_PILLS = 4
 
 // The /v1 default is the starred LLM up, else the largest -- the same order
 // the daemon's router uses (starred, then params, then memory held).
-function byDefault(a, b) {
+export function byDefault(a, b) {
   return (!!b.favorite - !!a.favorite)
     || (b.params_b || 0) - (a.params_b || 0) || (b.memory_gb || 0) - (a.memory_gb || 0)
 }
@@ -47,7 +47,7 @@ export default function RunningTray({ scroll = false }) {
   return (
     <div className={`flex items-center gap-1.5 ${scroll ? 'w-max' : 'min-w-0 flex-1'}`}>
       {items.length === 0 ? (
-        <Link to="/library" className="flex items-center gap-2 rounded-xl px-2 py-1 font-label text-[11px] text-text-dim no-underline hover:text-text">
+        <Link to="/installed" className="flex items-center gap-2 rounded-xl px-2 py-1 font-label text-[11px] text-text-dim no-underline hover:text-text">
           <span className="h-1.5 w-1.5 rounded-full bg-text-dim" />
           Nothing running
         </Link>
@@ -64,7 +64,7 @@ export default function RunningTray({ scroll = false }) {
           ))}
           {hidden > 0 && (
             <Link
-              to="/library"
+              to="/installed"
               title="Everything on this Spark"
               className="shrink-0 rounded-xl border border-outline-dim px-2.5 py-2 font-label text-[11px] font-bold text-text-muted no-underline hover:border-text-dim hover:text-text"
             >

@@ -832,6 +832,7 @@ class Integration:
     launchable = True   # bare `sah <name>` runs the client
     writes_config = False   # has a plain-client config → --install/--restore
     opens_folder = False   # an editor: `sah <name> .` opens the current folder
+    hub_tools = False   # wired to the Hub's MCP server too, not only its models
 
     # -- binary ---------------------------------------------------------------
 
@@ -987,6 +988,7 @@ class Claude(Integration):
     sah used to also rewrite ~/.claude/settings.json under --install; Ollama
     does not, and the env vars alone are sufficient, so that is gone.
     """
+    hub_tools = True
     name, display, binary = "claude", "Claude Code", "claude"
     description = "Anthropic's coding tool with subagents"
     install_hint = "https://code.claude.com/docs/en/quickstart"
@@ -1054,6 +1056,7 @@ class OpenCode(Integration):
     OpenCode inline through OPENCODE_CONFIG_CONTENT, so opencode.json is never
     touched. Only the model-picker state file is written, so Hub models show up
     in the picker."""
+    hub_tools = True
     name, display, binary = "opencode", "OpenCode", "opencode"
     description = "Anomaly's open-source coding agent"
     install_hint = "https://opencode.ai"
@@ -1218,6 +1221,7 @@ class Codex(Integration):
     sah previously wrote root keys via -c overrides and --install; that is what
     made codex and chatgpt fight over the same file.
     """
+    hub_tools = True
     name, display, binary = "codex", "Codex", "codex"
     description = "OpenAI's open-source coding agent"
     install_hint = "npm install -g @openai/codex"
@@ -1375,6 +1379,7 @@ class Codex(Integration):
 class Qwen(Integration):
     """Ollama's cmd/launch/qwen.go: env + `--auth-type openai --model`, and a
     Configure() that writes ~/.qwen/settings.json."""
+    hub_tools = True
     name, display, binary = "qwen", "Qwen Code", "qwen"
     description = "Qwen's AI coding agent with tool use"
     install_hint = "https://qwen.ai/qwencode"
@@ -1491,6 +1496,7 @@ class Hermes(Integration):
     parser. sah is stdlib-only, so it does targeted block replacement — which
     preserves sibling keys but cannot merge inside the blocks it owns.
     """
+    hub_tools = True
     name, display, binary = "hermes", "Hermes Agent", "hermes"
     description = "Self-improving AI agent built by Nous Research"
     install_hint = "https://hermes-agent.nousresearch.com/docs/getting-started/installation/"
@@ -1612,6 +1618,7 @@ class OpenClaw(Integration):
     the real config; that is what sah does now, with a backup so --restore puts
     the original back.
     """
+    hub_tools = True
     name, display, binary = "openclaw", "OpenClaw", "openclaw"
     description = "Personal AI with 100+ skills"
     aliases = ("clawdbot", "moltbot")
@@ -1999,6 +2006,7 @@ class DeepSeekHarness(Integration):
     redirected, for this invocation, to an sah-owned document passed as
     --patch. The user's DSH_HOME, profiles, sessions and credentials are
     untouched."""
+    hub_tools = True
     name, display, binary = "dsh", "DeepSeek Harness", "dsh"
     description = "DeepSeek's open-source agent harness"
     aliases = ("deepseek-harness",)
@@ -2807,6 +2815,7 @@ class VSCode(Integration):
     --user-data-dir on a sah-owned folder whose User directory is built from
     the user's own (read, never written) plus the Hub wiring. --install is the
     deliberate, permanent version that edits the user's real files."""
+    hub_tools = True
     name, display, binary = "vscode", "Visual Studio Code", "code"
     description = "Microsoft's open-source AI code editor"
     aliases = ("code",)
@@ -2961,6 +2970,7 @@ class Zed(Integration):
     goes in the login keychain instead, as the same internet password Zed
     writes itself when you paste a key: server = the provider's api_url,
     account = "Bearer"."""
+    hub_tools = True
     name, display, binary = "zed", "Zed", "zed"
     description = "Use Hub models in the Zed editor"
     kind = "Desktop"

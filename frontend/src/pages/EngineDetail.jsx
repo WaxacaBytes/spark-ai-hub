@@ -73,7 +73,7 @@ export default function EngineDetail() {
 
       {engine.apps.length > 0
         ? <AppList label={appsLabel(engine, recipes)} apps={engine.apps} />
-        : <p className="m-0 text-sm text-text-dim">No app in the Store runs on it any more.</p>}
+        : <p className="m-0 text-sm text-text-dim">No app in the Hub runs on it any more.</p>}
 
       <Section title={built ? 'Built from' : 'Downloaded from'}>
         {built

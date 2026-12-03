@@ -13,7 +13,7 @@ import { formatContext } from '../components/ModelList'
 
 // Everything an agent needs from this Spark, on one page: what is serving
 // right now, and the two ways to connect (sah, or plain OpenAI/Anthropic
-// settings). The models themselves are on the Models page.
+// settings). The models themselves are on the Agent models page.
 
 const KIND_LABEL = {
   // "origin" is the address this page was actually loaded from. The daemon
@@ -25,8 +25,17 @@ const KIND_LABEL = {
   ip: 'LAN IP',
 }
 
-// The Hub's MCP tools, as an agent sees them (daemon/routers/mcp.py).
-const MCP_TOOLS = ['Web search', 'Web fetch', 'Images', 'Video', '3D', 'Music', 'Decisions', 'File links']
+// The Hub's MCP tools (daemon/routers/mcp.py), as what an agent can do.
+const TOOLS = [
+  { name: 'Images', about: 'Make and edit pictures' },
+  { name: 'Video', about: 'Make and edit clips' },
+  { name: '3D', about: 'Turn a picture into a 3D model' },
+  { name: 'Music', about: 'Compose songs' },
+  { name: 'Web search', about: 'Find things online' },
+  { name: 'Web pages', about: 'Read a page' },
+  { name: 'Decisions', about: 'Score, sort and check things' },
+  { name: 'Files', about: 'Send files in and get them back' },
+]
 
 const AGENT_STORAGE_KEY = 'spark-ai-hub-agent'
 
@@ -101,18 +110,20 @@ export default function Agents() {
 
   return (
     <Page>
-      <PageHead title="Agents" about="Use the models on this Spark from your coding agent or chat app." />
-      <ServingPanel served={served} starting={starting} tools={tools} recipes={recipes} />
+      <PageHead title="Agent integrations" about="Connect Claude Code, Codex and others to the model you launched." />
+      <ServingPanel served={served} starting={starting} recipes={recipes} />
 
-      {/* ─── Connect: one question, then the steps for the answer ─── */}
-      <ConnectAgent info={info} apiKey={apiKey} keyValue={key} modelId={modelId} hasModel={Boolean(served?.length)} />
+      {/* Two things, each whole on the page: the agents that think with the
+          model above, and the tools, which any agent can be given. */}
+      <AgentsSection info={info} apiKey={apiKey} keyValue={key} modelId={modelId} hasModel={Boolean(served?.length)} />
+      <ToolsSection info={info} apiKey={apiKey} keyValue={key} running={tools} />
     </Page>
   )
 }
 
 /* ─── Serving now ─── */
 
-function ServingPanel({ served, starting, tools, recipes }) {
+function ServingPanel({ served, starting, recipes }) {
   const bySlug = useMemo(() => new Map(recipes.map((r) => [r.slug, r])), [recipes])
   const live = served || []
   const liveSlugs = new Set(live.map((m) => m.recipe))
@@ -126,7 +137,8 @@ function ServingPanel({ served, starting, tools, recipes }) {
           <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${live.length > 0 ? 'bg-primary' : 'bg-text-dim'}`} />
         </span>
         <h2 className="m-0 font-display text-lg font-bold tracking-tight text-text">Ready for agents</h2>
-        <code className="ml-auto rounded-md bg-surface-high px-2 py-0.5 font-mono text-[11px] text-text-muted">/v1</code>
+        <code className="hidden rounded-md bg-surface-high px-2 py-0.5 font-mono text-[11px] text-text-muted sm:block">/v1</code>
+        {live.length + pending.length > 0 && <Link to="/models?kind=llm" className="btn btn-sm btn-quiet ml-auto">Change model</Link>}
       </div>
 
       {served === null ? (
@@ -152,34 +164,6 @@ function ServingPanel({ served, starting, tools, recipes }) {
         </div>
       )}
 
-      {tools.length > 0 && <ToolModels tools={tools} />}
-    </div>
-  )
-}
-
-// Media models that are up, so an agent's image/video/3D/music tool calls will
-// not have to wait for one to start.
-function ToolModels({ tools }) {
-  const selectRecipe = useStore((s) => s.selectRecipe)
-  return (
-    <div className="mt-3 border-t border-outline-dim pt-3">
-      <div className="mb-2 flex items-center gap-2">
-        <span className="font-label text-[10px] font-bold uppercase tracking-[0.14em] text-text-muted">Ready as tools</span>
-        <code className="ml-auto rounded-md bg-surface-high px-2 py-0.5 font-mono text-[11px] text-text-muted">/mcp</code>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {tools.map((r) => (
-          <button
-            key={r.slug}
-            type="button"
-            onClick={() => selectRecipe(r.slug)}
-            className="flex cursor-pointer items-center gap-1.5 rounded-full border border-outline-dim bg-surface-high/60 px-2.5 py-1 text-[11px] font-semibold text-text-muted transition-colors hover:border-text-dim hover:text-text"
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${r.running && r.ready ? 'bg-primary' : 'bg-warning animate-pulse'}`} />
-            {r.name}
-          </button>
-        ))}
-      </div>
     </div>
   )
 }
@@ -243,77 +227,141 @@ function ServedRow({ model, recipe, isDefault = false, pending = false }) {
   )
 }
 
-/* ─── Way 1: sah ─── */
+/* ─── Agents ─── */
 
-// One question first -- which agent do you use? -- answered by picking its
-// logo, then numbered steps for that one agent and nothing else. Two cards of
-// small print (a CLI way and a manual way, each with sub-steps) made people
-// read everything to find the two lines that applied to them. The manual
-// OpenAI-compatible setup is just one more answer, "Any other app", and so is
-// the Hub's MCP server for apps that only want its tools.
+// Which agent, answered by picking its logo, then numbered steps for that one
+// and nothing else. Every tile is an app by its own name; one that is not
+// listed is set up by hand, at the end of the list.
 
-const OTHER = { id: 'other', name: 'Any other app', kind: 'Other' }
-const MCP = { id: 'mcp', name: 'MCP tools', kind: 'Other' }
-const EXTRAS = [OTHER, MCP]
+const OTHER = { id: 'other', name: 'Any other app' }
+const OTHER_TOOLS = { id: 'mcp', name: 'Any other app' }
 
 // Agents that are apps of this Hub: nothing to install on your computer, the
 // app's recipe already wires itself to /v1 and /mcp when it launches. They
 // stay in the Store too; this is the same recipe, reached from here.
 const HUB_APPS = [{ id: 'openwebui', name: 'Open WebUI', kind: 'Hub', slug: 'ollama-openwebui' }]
 
-function ConnectAgent({ info, apiKey, keyValue, modelId, hasModel }) {
+function AgentsSection({ info, apiKey, keyValue, modelId, hasModel }) {
   const agents = info?.agents || []
   const [picked, setPicked] = useState(savedAgent)
-  const choice = EXTRAS.find((x) => x.id === picked)
-    || HUB_APPS.find((x) => x.id === picked)
-    || agents.find((a) => a.id === picked) || agents.find((a) => a.id === 'claude') || agents[0]
-  const stepsRef = useRef(null)
+  const choice = [...HUB_APPS, ...agents, OTHER].find((x) => x.id === picked)
+    || agents.find((a) => a.id === 'claude') || agents[0]
+  return (
+    <PickApp
+      title="Agents"
+      about="They think with the model running on this Spark."
+      loading={!info}
+      groups={[
+        { label: 'In the terminal', agents: agents.filter((a) => a.kind !== 'Desktop') },
+        { label: 'Desktop apps', agents: agents.filter((a) => a.kind === 'Desktop') },
+        { label: 'On this Spark', agents: HUB_APPS },
+      ]}
+      other={OTHER}
+      selected={choice?.id}
+      onPick={(id) => { setPicked(id); saveAgent(id) }}
+    >
+      {choice === OTHER ? (
+        <OtherAppSteps info={info} apiKey={apiKey} keyValue={keyValue} modelId={modelId} hasModel={hasModel} />
+      ) : choice?.kind === 'Hub' ? (
+        <HubAppSteps agent={choice} />
+      ) : choice ? (
+        <SahSteps agent={choice} info={info} apiKey={apiKey} />
+      ) : null}
+    </PickApp>
+  )
+}
 
+/* ─── Tools ─── */
+
+// What an agent can do here, in plain words, then the apps that can be given
+// those tools while they keep thinking with a model of their own.
+function ToolsSection({ info, apiKey, keyValue, running }) {
+  const selectRecipe = useStore((s) => s.selectRecipe)
+  const [picked, setPicked] = useState(TOOL_APPS[0].id)
+  const choice = [...TOOL_APPS, OTHER_TOOLS].find((x) => x.id === picked)
+  const steps = { info, apiKey, keyValue }
+  return (
+    <PickApp
+      title="Tools"
+      about="What an agent can do on this Spark, besides thinking."
+      top={(
+        <>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            {TOOLS.map((x) => (
+              <div key={x.name} className="rounded-2xl border border-outline-dim bg-surface px-4 py-3">
+                <div className="text-sm font-semibold text-text">{x.name}</div>
+                <div className="mt-0.5 text-xs leading-5 text-text-muted">{x.about}</div>
+              </div>
+            ))}
+          </div>
+          {running.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs text-text-dim">Running for them now:</span>
+              {running.map((r) => (
+                <button key={r.slug} type="button" onClick={() => selectRecipe(r.slug)}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-full border border-outline-dim bg-surface-high/60 px-2.5 py-1 text-[11px] font-semibold text-text-muted transition-colors hover:border-text-dim hover:text-text">
+                  <span className={`h-1.5 w-1.5 rounded-full ${r.running && r.ready ? 'bg-primary' : 'bg-warning animate-pulse'}`} />
+                  {r.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      loading={!info}
+      groups={[{ label: 'Give them to an app, whatever model it uses', agents: TOOL_APPS }]}
+      other={OTHER_TOOLS}
+      selected={choice.id}
+      onPick={setPicked}
+    >
+      {choice === OTHER_TOOLS ? <OtherToolsSteps {...steps} /> : <ToolAppSteps key={choice.id} app={choice} {...steps} />}
+    </PickApp>
+  )
+}
+
+// A titled section: logo tiles on one side, the steps of the picked one
+// (`children`) on the other, below the tiles on a phone.
+function PickApp({ title, about, top, loading, groups, other, selected, onPick, children }) {
+  const stepsRef = useRef(null)
   const pick = (id) => {
-    setPicked(id)
-    saveAgent(id)
+    onPick(id)
     // Stacked layout: the steps are below the tiles, so bring them into view.
     if (window.matchMedia('(max-width: 1023px)').matches) {
       requestAnimationFrame(() => stepsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
     }
   }
-
-  const terminal = agents.filter((a) => a.kind !== 'Desktop')
-  const desktop = agents.filter((a) => a.kind === 'Desktop')
-
   return (
     <section>
-      <h2 className="m-0 font-display text-xl font-bold tracking-tight text-text">Which agent do you want to use?</h2>
-
-      {!info ? (
+      <h2 className="m-0 font-display text-xl font-bold tracking-tight text-text">{title}</h2>
+      <p className="m-0 mt-1 text-sm text-text-muted">{about}</p>
+      {top && <div className="mt-4">{top}</div>}
+      {loading ? (
         <p className="m-0 mt-6 text-sm text-text-dim">Loading…</p>
       ) : (
-        <div className="mt-4 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           <div className="flex flex-col gap-5">
-            <TileGroup label="In the terminal" agents={terminal} selected={choice?.id} onPick={pick} />
-            {desktop.length > 0 && (
-              <TileGroup label="Desktop apps" agents={desktop} selected={choice?.id} onPick={pick} />
-            )}
-            <TileGroup label="On this Spark" agents={HUB_APPS} selected={choice?.id} onPick={pick} />
-            <TileGroup label="Something else" agents={EXTRAS} selected={choice?.id} onPick={pick} />
+            {groups.filter((g) => g.agents.length > 0).map((g) => (
+              <TileGroup key={g.label} {...g} selected={selected} onPick={pick} />
+            ))}
+            <button type="button" onClick={() => pick(other.id)} aria-pressed={selected === other.id}
+              className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${pickedLook(selected === other.id)}`}>
+              <AgentLogo agent={other} size={36} />
+              <span>
+                <span className="block text-sm font-semibold text-text">{other.name}</span>
+                <span className="block text-xs text-text-muted">Set it up by hand</span>
+              </span>
+            </button>
           </div>
-
-          <div ref={stepsRef} className="scroll-mt-4 lg:sticky lg:top-4">
-            {choice?.id === OTHER.id ? (
-              <OtherAppSteps info={info} apiKey={apiKey} keyValue={keyValue} modelId={modelId} hasModel={hasModel} />
-            ) : choice?.id === MCP.id ? (
-              <McpSteps info={info} apiKey={apiKey} keyValue={keyValue} />
-            ) : choice?.kind === 'Hub' ? (
-              <HubAppSteps agent={choice} />
-            ) : choice ? (
-              <SahSteps agent={choice} info={info} apiKey={apiKey} />
-            ) : null}
-          </div>
+          <div ref={stepsRef} className="scroll-mt-4 lg:sticky lg:top-4">{children}</div>
         </div>
       )}
     </section>
   )
 }
+
+const pickedLook = (on) => (on
+  ? 'border-primary bg-primary/10 ring-2 ring-primary/40'
+  : 'border-outline-dim bg-surface hover:border-text-dim hover:bg-surface-high')
 
 function TileGroup({ label, agents, selected, onPick }) {
   return (
@@ -326,11 +374,7 @@ function TileGroup({ label, agents, selected, onPick }) {
             type="button"
             onClick={() => onPick(a.id)}
             aria-pressed={selected === a.id}
-            className={`flex h-[96px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border px-2 text-center transition-all ${
-              selected === a.id
-                ? 'border-primary bg-primary/10 ring-2 ring-primary/40'
-                : 'border-outline-dim bg-surface hover:border-text-dim hover:bg-surface-high'
-            }`}
+            className={`flex h-[96px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border px-2 text-center transition-all ${pickedLook(selected === a.id)}`}
           >
             <AgentLogo agent={a} size={36} />
             <span className={`line-clamp-2 text-[12px] font-semibold leading-tight ${selected === a.id ? 'text-text' : 'text-text-muted'}`}>
@@ -412,6 +456,13 @@ function SahSteps({ agent, info, apiKey }) {
         title="That's it"
         sub={`${agent.name} now runs on the models of this Spark. Every running model shows up in ${agent.name}'s own model menu, the largest first.`}
       >
+        {agent.tools != null && (
+          <p className="m-0 mb-2 text-sm leading-6 text-text-muted">
+            {agent.tools
+              ? <><b className="text-text">Tools included:</b> it can use everything under Tools, below.</>
+              : <><b className="text-text">Tools not included:</b> add them with “Any other app” under Tools, below.</>}
+          </p>
+        )}
         <p className="m-0 text-xs leading-5 text-text-dim">{agentNote(agent)}</p>
       </BigStep>
     </StepsCard>
@@ -477,8 +528,6 @@ function agentNote(agent) {
 // lab's logo the Hub already ships. `fill`: the icon carries its own
 // background and takes the whole chip; otherwise it sits padded on white.
 const AGENT_LOGOS = {
-  // The Model Context Protocol's own mark (modelcontextprotocol.io favicon).
-  mcp: { src: '/logos/agents/mcp.png', fill: true },
   codex: { src: '/logos/openai.png' },
   chatgpt: { src: '/logos/openai.png' },
   qwen: { src: '/logos/qwen.png' },
@@ -497,6 +546,9 @@ const AGENT_LOGOS = {
   kimi: { src: '/logos/agents/kimi.png', fill: true },
   vscode: { src: '/logos/agents/vscode.png' },
   zed: { src: '/logos/agents/zed.png', fill: true },
+  cursor: { src: '/logos/agents/cursor.png', fill: true },
+  lmstudio: { src: '/logos/agents/lmstudio.png', fill: true },
+  goose: { src: '/logos/agents/goose.png', fill: true },
   openwebui: { src: '/logos/openwebui.png', fill: true },
 }
 
@@ -504,20 +556,21 @@ function AgentLogo({ agent, size = 20 }) {
   const box = { width: size, height: size }
   const inner = { width: Math.round(size * 0.66), height: Math.round(size * 0.66) }
   const shell = `flex shrink-0 items-center justify-center overflow-hidden ${size >= 32 ? 'rounded-xl' : 'rounded-md'}`
-  if (agent.id === OTHER.id) {
+  if (agent === OTHER || agent === OTHER_TOOLS) {
     return (
       <span className={`${shell} bg-surface-highest text-text-muted`} style={box}>
         <PlugIcon style={inner} />
       </span>
     )
   }
-  if (agent.id.startsWith('claude')) {
+  const id = agent.logo || agent.id
+  if (id.startsWith('claude')) {
     return <span className={`${shell} bg-white`} style={box}><ClaudeMark style={inner} className="text-[#D97757]" /></span>
   }
-  if (agent.id === 'copilot') {
+  if (id === 'copilot') {
     return <span className={`${shell} bg-white`} style={box}><GitHubMark style={inner} className="text-[#1F2328]" /></span>
   }
-  const logo = AGENT_LOGOS[agent.id]
+  const logo = AGENT_LOGOS[id]
   if (logo?.fill) {
     return <span className={shell} style={box}><img src={logo.src} alt="" className="h-full w-full object-cover" /></span>
   }
@@ -632,33 +685,38 @@ function AddressPicker({ addresses, address, onPick }) {
 //   LM Studio  lmstudio.ai/docs/app/mcp/deeplink    base64 of the bare server object
 //   Goose      block/goose deeplink.ts              url + header=KEY=VALUE params
 const b64 = (obj) => encodeURIComponent(btoa(JSON.stringify(obj)))
-const MCP_CLIENTS = [
+const TOOL_APPS = [
   {
-    id: 'cursor',
+    id: 'mcp-cursor',
+    logo: 'cursor',
     name: 'Cursor',
     link: ({ url, key }) => `cursor://anysphere.cursor-deeplink/mcp/install?name=sah&config=${
       b64({ url, headers: { Authorization: `Bearer ${key}` } })}`,
   },
   {
-    id: 'vscode',
+    id: 'mcp-vscode',
+    logo: 'vscode',
     name: 'VS Code',
     link: ({ url, key }) => `vscode:mcp/install?${encodeURIComponent(JSON.stringify({
       name: 'sah', type: 'http', url, headers: { Authorization: `Bearer ${key}` },
     }))}`,
   },
   {
-    id: 'lmstudio',
+    id: 'mcp-lmstudio',
+    logo: 'lmstudio',
     name: 'LM Studio',
     link: ({ url, key }) => `lmstudio://add_mcp?name=sah&config=${
       b64({ url, headers: { Authorization: `Bearer ${key}` } })}`,
   },
   {
-    id: 'goose',
+    id: 'mcp-goose',
+    logo: 'goose',
     name: 'Goose',
     link: ({ url, key }) => `goose://extension?name=${encodeURIComponent('Spark AI Hub')}`
       + `&url=${encodeURIComponent(url)}&timeout=900`
       + `&header=${encodeURIComponent(`Authorization=Bearer ${key}`)}`,
   },
+  { id: 'mcp-claude', logo: 'claude', name: 'Claude' },
 ]
 
 // Claude's connectors are called from Anthropic's cloud, so its link only works
@@ -671,111 +729,100 @@ function claudeConnectorLink(url) {
     + `&connectorName=${encodeURIComponent('Spark AI Hub')}&connectorUrl=${encodeURIComponent(url)}`
 }
 
-function McpSteps({ info, apiKey, keyValue }) {
+function ToolAppSteps({ app, info, apiKey, keyValue }) {
   const [addresses, address, setBase] = useAddresses(info)
-  const [opened, setOpened] = useState(null)
-  const mcpUrl = `${address.url}/mcp`
-  const publicUrl = info?.external_origin && window.location.protocol === 'https:'
-    ? `${hubOrigin()}/mcp`
-    : null
+  const [opened, setOpened] = useState(false)
+  if (!app.link) return <ClaudeToolsSteps app={app} info={info} />
 
-  const open = (client) => {
-    setOpened(client.id)
+  const open = () => {
+    setOpened(true)
     // Navigated from code rather than an <a href>, so the key-bearing link
     // never shows in the browser's status bar.
-    window.location.assign(client.link({ url: mcpUrl, key: keyValue }))
+    window.location.assign(app.link({ url: `${address.url}/mcp`, key: keyValue }))
   }
 
   return (
-    <StepsCard agent={MCP} title="Add the Hub's tools to your app">
-      <BigStep n="1" title="One click, if your app is here" sub="It opens the app with everything filled in, your key included.">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {MCP_CLIENTS.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => open(c)}
-              className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition-all ${
-                opened === c.id
-                  ? 'border-primary bg-primary/10 text-text'
-                  : 'border-outline-dim bg-surface-high/50 text-text-muted hover:border-text-dim hover:text-text'
-              }`}
-            >
-              <img src={`/logos/agents/${c.id}.png`} alt="" className="h-7 w-7 shrink-0 rounded-lg object-contain" />
-              <span className="min-w-0">
-                <span className="block truncate">{c.name}</span>
-                <span className="block text-[11px] font-normal text-text-dim">Add to {c.name}</span>
-              </span>
-            </button>
-          ))}
-          <button
-            type="button"
-            disabled={!publicUrl}
-            onClick={() => { setOpened('claude'); window.open(claudeConnectorLink(publicUrl), '_blank', 'noopener') }}
-            className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition-all ${
-              !publicUrl
-                ? 'cursor-not-allowed border-outline-dim bg-transparent text-text-dim opacity-60'
-                : opened === 'claude'
-                  ? 'cursor-pointer border-primary bg-primary/10 text-text'
-                  : 'cursor-pointer border-outline-dim bg-surface-high/50 text-text-muted hover:border-text-dim hover:text-text'
-            }`}
-          >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white">
-              <ClaudeMark style={{ width: 18, height: 18 }} className="text-[#D97757]" />
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate">Claude</span>
-              <span className="block text-[11px] font-normal text-text-dim">{publicUrl ? 'Add connector' : 'Needs public HTTPS'}</span>
-            </span>
-          </button>
-        </div>
-
-        {opened && opened !== 'claude' && (
-          <p className="m-0 mt-3 text-xs leading-5 text-text-dim">
-            Nothing happened? The app isn't installed on this computer, or it is too old for
-            one-click installs. Add it by hand below.
-          </p>
-        )}
-        {opened === 'claude' && publicUrl && (
-          <div className="mt-3 rounded-xl border border-outline-dim bg-surface-high/40 p-3">
-            <div className="text-sm font-semibold text-text">In Claude: Add, then Connect</div>
-            <p className="m-0 mt-1 text-xs leading-5 text-text-muted">
-              Keep the form's defaults and click <strong>Add</strong>, then <strong>Connect</strong>.
-              Claude opens this Hub: sign in if asked and click <strong>Allow</strong>. No key to
-              paste. It works in Claude Desktop too, on the same account.
-            </p>
-          </div>
-        )}
-        {!publicUrl && (
-          <p className="m-0 mt-3 text-xs leading-5 text-text-dim">
-            Claude connects from Anthropic's cloud, so it needs the Hub's public HTTPS address.
-            Open this page through that address to add it.
-          </p>
-        )}
-      </BigStep>
-
-      <BigStep n="2" title="Any other app: add it by hand" sub="In its “MCP servers”, “Connectors” or “Tools” settings.">
-        <div className="overflow-hidden rounded-xl border border-outline-dim">
-          <SettingRow label="URL" value={mcpUrl} />
-          <SettingRow label="Header" value={`Authorization: Bearer ${keyValue}`} secret={apiKey} />
-          <SettingRow label="Transport" value="Streamable HTTP" />
-        </div>
+    <StepsCard agent={app} title={`Add this Spark's tools to ${app.name}`}>
+      <BigStep n="1" title={`Open ${app.name} from here`} sub="Everything is filled in, your key included.">
+        <button type="button" onClick={open} className="btn btn-primary">Add to {app.name}</button>
         <AddressPicker addresses={addresses} address={address} onPick={setBase} />
-        <div className="mt-4 mb-2 text-xs font-semibold text-text-muted">Or paste it as JSON</div>
-        <CopyCode text={mcpJson({ base: address.url, key: keyValue })} secret={apiKey} multiline />
+        <details className="group mt-3" open={opened}>
+          <summary className="cursor-pointer list-none text-xs font-semibold text-text-dim hover:text-text">
+            <span className="inline-block transition-transform group-open:rotate-90">›</span>{' '}
+            Nothing happened? Add it by hand
+          </summary>
+          <p className="m-0 mt-2 text-xs leading-5 text-text-dim">
+            {app.name} isn't installed on this computer, or it is too old for one-click installs.
+          </p>
+          <div className="mt-3"><ToolSettings address={address} apiKey={apiKey} keyValue={keyValue} json /></div>
+        </details>
       </BigStep>
-
-      <BigStep n="✓" title="That's it" sub="Your app can now use:">
-        <div className="flex flex-wrap gap-1.5">
-          {MCP_TOOLS.map((t) => (
-            <span key={t} className="rounded-full bg-surface-high px-3 py-1 text-xs font-semibold text-text-muted">{t}</span>
-          ))}
-        </div>
-        <p className="m-0 mt-3 text-xs leading-5 text-text-dim">
-          Agents set up with sah already have these. Give tool calls at least 900 seconds: a video render takes minutes.
-        </p>
-      </BigStep>
+      <BigStep n="2" title={`Accept it in ${app.name}`} sub="It asks before adding the tools." />
+      <ToolsReady name={app.name} />
     </StepsCard>
+  )
+}
+
+function ClaudeToolsSteps({ app, info }) {
+  const publicUrl = info?.external_origin && window.location.protocol === 'https:' ? `${hubOrigin()}/mcp` : null
+  return (
+    <StepsCard agent={app} title="Add this Spark's tools to Claude">
+      <BigStep
+        n="1"
+        title="Open Claude's connectors"
+        sub={publicUrl
+          ? 'The name and address are filled in. Keep the rest as it is and click Add.'
+          : "Claude connects from the internet, so it can't reach this address. Open this page at the Hub's public HTTPS address to add it."}
+      >
+        <button type="button" disabled={!publicUrl} className="btn btn-primary"
+          onClick={() => window.open(claudeConnectorLink(publicUrl), '_blank', 'noopener')}>
+          Add to Claude
+        </button>
+      </BigStep>
+      <BigStep n="2" title="Click Connect, then Allow" sub="Claude opens this Hub: sign in if asked. There is no key to paste." />
+      <ToolsReady name="Claude" note="It works in Claude Desktop too, on the same account." />
+    </StepsCard>
+  )
+}
+
+function OtherToolsSteps({ info, apiKey, keyValue }) {
+  const [addresses, address, setBase] = useAddresses(info)
+  return (
+    <StepsCard agent={OTHER_TOOLS} title="Add this Spark's tools to any app">
+      <BigStep n="1" title="Open your app's MCP settings" sub="Look for “MCP servers”, “Connectors” or “Tools”." />
+      <BigStep n="2" title="Paste these settings">
+        <ToolSettings address={address} apiKey={apiKey} keyValue={keyValue} json />
+        <AddressPicker addresses={addresses} address={address} onPick={setBase} />
+      </BigStep>
+      <ToolsReady name="Your app" note="Give tool calls at least 900 seconds: a video takes minutes." />
+    </StepsCard>
+  )
+}
+
+// The Hub's MCP server, as an app's own settings ask for it.
+function ToolSettings({ address, apiKey, keyValue, json = false }) {
+  return (
+    <>
+      <div className="overflow-hidden rounded-xl border border-outline-dim">
+        <SettingRow label="URL" value={`${address.url}/mcp`} />
+        <SettingRow label="Header" value={`Authorization: Bearer ${keyValue}`} secret={apiKey} />
+        <SettingRow label="Transport" value="Streamable HTTP" />
+      </div>
+      {json && (
+        <>
+          <div className="mt-4 mb-2 text-xs font-semibold text-text-muted">Or paste it as JSON</div>
+          <CopyCode text={mcpJson({ base: address.url, key: keyValue })} secret={apiKey} multiline />
+        </>
+      )}
+    </>
+  )
+}
+
+function ToolsReady({ name, note }) {
+  return (
+    <BigStep n="✓" title="That's it" sub={`${name} can now use every tool above.`}>
+      {note && <p className="m-0 text-xs leading-5 text-text-dim">{note}</p>}
+    </BigStep>
   )
 }
 
@@ -786,7 +833,7 @@ function OtherAppSteps({ info, apiKey, keyValue, modelId, hasModel }) {
   const values = { base: address.url, key: keyValue, model: modelId }
 
   return (
-    <StepsCard agent={OTHER} title="Use any OpenAI-compatible app">
+    <StepsCard agent={OTHER} title="Use any other app with this Spark">
       <BigStep
         n="1"
         title="Open your app's model settings"
@@ -806,7 +853,7 @@ function OtherAppSteps({ info, apiKey, keyValue, modelId, hasModel }) {
         <AddressPicker addresses={addresses} address={address} onPick={setBase} />
       </BigStep>
 
-      <BigStep n="✓" title="That's it" sub="The app now talks to the models running on this Spark.">
+      <BigStep n="✓" title="That's it" sub="The app now thinks with the model running on this Spark. To give it the tools too, add them under Tools, below.">
         <details className="group">
           <summary className="cursor-pointer list-none text-xs font-semibold text-text-dim hover:text-text">
             <span className="inline-block transition-transform group-open:rotate-90">›</span>{' '}

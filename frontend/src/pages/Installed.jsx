@@ -2,12 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../store'
 import UninstallConfirm from '../components/UninstallConfirm'
-import { KINDS, buildLabel, displayName, formatDuration, isAgentModel, isLora, isModel, kindInfo, kindOf, publishers, starredByLine } from '../models'
+import { KINDS, buildLabel, displayName, formatDuration, isAgentModel, isLora, isModel, kindInfo, kindOf, publishers } from '../models'
 import { openUrl } from '../lib/urls'
 import { copyText } from '../lib/clipboard'
-import FavoriteTiles from '../components/FavoriteTiles'
 import FavStar from '../components/FavStar'
-import PosterCard from '../components/PosterCard'
 import KindTag from '../components/KindTag'
 import RecipeLogo from '../components/RecipeLogo'
 import Pills from '../components/Pills'
@@ -16,9 +14,10 @@ import { Empty, Page, PageHead, SectionHead } from '../components/Page'
 import { size } from '../lib/size'
 import { useSort } from '../lib/sort'
 
-// Everything on this Spark, in the order you ask about it: what is up right
-// now, what the admin recommends launching, and everything installed with
-// what it costs on disk and when it was last used.
+// What is up right now, and everything installed with what it costs on disk
+// and when it was last used: the page to decide what to delete. Finding an app
+// or a model to launch is for Web apps and Agent models, with their own
+// Installed filter.
 //
 // It replaced the Running page, whose one wide card per running app said
 // only the name, and whose 90-odd identical "Stopped" cards said nothing at
@@ -105,7 +104,7 @@ function useNow(fast) {
   return now
 }
 
-export default function Library({ search = '' }) {
+export default function Installed({ search = '' }) {
   const recipes = useStore((s) => s.recipes)
   const installing = useStore((s) => s.installing)
   const updating = useStore((s) => s.updating)
@@ -119,9 +118,6 @@ export default function Library({ search = '' }) {
   const now = useNow(up.some((r) => r.starting || (r.running && !r.ready)))
 
   const installed = recipes.filter((r) => r.installed)
-  const starred = recipes.filter((r) => r.favorite && !(r.running || r.starting || busy(r)))
-  const starredModels = starred.filter(isModel)
-  const starredApps = starred.filter((r) => !isModel(r))
   const onDisk = installed.reduce((n, r) => n + (r.weights_gb || 0), 0)
   const memFree = metrics?.ram_total_gb ? Math.max(0, metrics.ram_total_gb - metrics.ram_used_gb) : null
 
@@ -130,7 +126,7 @@ export default function Library({ search = '' }) {
 
   return (
     <Page>
-      <PageHead title="Library" about="Everything installed on this Spark. Launch it, open it or uninstall it here."
+      <PageHead title="Installed" about="Every app and model on this Spark, its size and when you last used it."
         note={[
           `${installed.length} installed`,
           onDisk > 0 && `${size(onDisk * 1e9)} of models`,
@@ -160,21 +156,7 @@ export default function Library({ search = '' }) {
         )}
       </section>
 
-      {starred.length > 0 && (
-        <section className="space-y-3">
-          <SectionHead title={<><span className="text-fav">★</span> Recommended on this Spark</>} note={starredByLine(starred)} />
-          {/* Each kind as it looks everywhere else: models as the tiles of
-              Models, apps as the posters of the Store. */}
-          {starredModels.length > 0 && <FavoriteTiles recipes={starredModels} />}
-          {starredApps.length > 0 && (
-            <div className="flex flex-wrap gap-3">
-              {starredApps.map((r) => <PosterCard key={r.slug} recipe={r} />)}
-            </div>
-          )}
-        </section>
-      )}
-
-      <Installed recipes={installed} lastUsed={activity.last_used} now={now} busy={busy} search={search} />
+      <InstalledList recipes={installed} lastUsed={activity.last_used} now={now} busy={busy} search={search} />
     </Page>
   )
 }
@@ -291,7 +273,7 @@ function nameOf(r) {
   return isModel(r) ? displayName(r) : r.name
 }
 
-function Installed({ recipes, lastUsed, now, busy, search }) {
+function InstalledList({ recipes, lastUsed, now, busy, search }) {
   const [filter, setFilter] = useState('all')
   const { apply, bar } = useSort('library.sort', [
     { id: 'used', label: 'Last used', of: (r) => lastUsed[r.slug] || null },
@@ -330,9 +312,9 @@ function Installed({ recipes, lastUsed, now, busy, search }) {
   if (recipes.length === 0) {
     return (
       <section className="space-y-3">
-        <SectionHead title="Installed" />
+        <SectionHead title="Everything" />
         <Empty title="Nothing installed yet">
-          Pick an app in the <Link to="/" className="text-primary">Store</Link> or a model in <Link to="/models" className="text-primary">Models</Link>.
+          Pick an app in <Link to="/" className="text-primary">Web apps</Link> or a model in <Link to="/models" className="text-primary">Agent models</Link>.
         </Empty>
       </section>
     )
@@ -340,7 +322,7 @@ function Installed({ recipes, lastUsed, now, busy, search }) {
 
   return (
     <section className="space-y-3">
-      <SectionHead title="Installed" />
+      <SectionHead title="Everything" />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <Pills wrap options={kinds} value={picked} onPick={setFilter} />
         <div className="min-w-0 max-w-full md:ml-auto"><SortBar {...bar} /></div>

@@ -20,7 +20,7 @@ const SORTS = [
 // Engines: the software models run on, the other half of what fills the disk
 // beside the repos. Each opens its own page: where it came from, what runs on
 // it and, when nothing does, Delete. An app's own software (Langflow, its
-// database) is not an engine: it is the app, and the Library shows that. Only
+// database) is not an engine: it is the app, and the Installed page shows that. Only
 // what an uninstalled app left behind is listed, so it can be deleted.
 export default function Engines({ search = '' }) {
   const data = useEngines()

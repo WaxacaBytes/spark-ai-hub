@@ -1,7 +1,9 @@
 import importlib.machinery
 import importlib.util
+import inspect
 import io
 import json
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -13,6 +15,7 @@ def _load_sah():
     loader = importlib.machinery.SourceFileLoader("sah_cli", str(path))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[loader.name] = module   # inspect finds a class's source through it
     loader.exec_module(module)
     return module
 
@@ -21,6 +24,13 @@ class SahCliTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.sah = _load_sah()
+
+    def test_hub_tools_says_who_is_wired_to_the_mcp_server(self):
+        # The Integrations page tells people whether an agent has the tools.
+        for item in self.sah.INTEGRATIONS:
+            source = "".join(inspect.getsource(c) for c in type(item).__mro__
+                             if c not in (object, self.sah.Integration))
+            self.assertEqual(item.hub_tools, "mcp_url()" in source, item.name)
 
     def test_opencode_modalities_for_qwen_multimodal_model(self):
         self.assertEqual(

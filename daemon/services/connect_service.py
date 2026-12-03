@@ -58,6 +58,7 @@ def supported_agents() -> list[dict]:
             "command": (f"sah {item.name} ." if item.opens_folder else f"sah {item.name}")
                        if item.launchable else f"sah {item.name} --install",
             "writes_config": item.writes_config,
+            "tools": item.hub_tools,
         }
         for item in module.INTEGRATIONS
     ]

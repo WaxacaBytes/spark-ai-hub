@@ -208,7 +208,7 @@ export function ElsewhereRepo({ id, revision = null, onCloned }) {
       </div>
       {running && <Progress job={info.job} />}
       {info?.used_by?.length > 0 && <AppList label="Model files for" apps={info.used_by} />}
-      {info?.used_by?.length === 0 && <p className="m-0 text-xs text-text-dim">No app or model in the Store uses it. Clone only keeps its files.</p>}
+      {info?.used_by?.length === 0 && <p className="m-0 text-xs text-text-dim">No app or model in the Hub uses it. Clone only keeps its files.</p>}
       {info?.note && <p className="m-0 text-xs text-text-dim">{info.note}</p>}
       {info?.job?.state === 'failed' && <p className="m-0 text-xs text-error">Clone failed: {info.job.error}</p>}
       {error && <p className="m-0 text-xs text-error">{error}</p>}

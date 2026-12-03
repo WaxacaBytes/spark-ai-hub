@@ -1,3 +1,12 @@
+// The switch beside the pills that keeps only what is already on this Spark.
+export function InstalledPill({ count, on, onToggle }) {
+  return (
+    <div className="sm:border-l sm:border-outline sm:pl-3">
+      <Pills options={[{ id: 'installed', label: 'Installed', count }]} value={on ? 'installed' : null} onPick={onToggle} />
+    </div>
+  )
+}
+
 // One pick out of a few: the Store's categories, the kinds of models. An
 // option may carry how many it holds.
 export default function Pills({ options, value, onPick, wrap = false }) {

@@ -107,7 +107,7 @@ async def _upstream(session: aiohttp.ClientSession, recipe) -> Upstream | None:
     for entry in entries:
         # Always the recipe's list: an engine may send its own capabilities in
         # another shape (TensorFold 1.2 sends a dict of flags), which clients
-        # reading a list (the Agents page, sah) cannot use.
+        # reading a list (the Agent integrations page, sah) cannot use.
         entry["capabilities"] = recipe.capabilities
         entry["params_b"] = recipe.params_b
         entry["recipe"] = recipe.slug

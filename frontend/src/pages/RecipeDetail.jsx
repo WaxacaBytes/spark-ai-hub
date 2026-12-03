@@ -107,7 +107,7 @@ function RecipeDetailPage({ slug }) {
   if (!recipe) {
     return (
       <Page>
-        <Trail steps={[{ to: '/', label: 'Store' }]} />
+        <Trail steps={[{ to: '/', label: 'Web apps' }]} />
         <Empty title="Nothing here by that name">{slug}</Empty>
       </Page>
     )
@@ -136,11 +136,11 @@ function RecipeDetailPage({ slug }) {
     setStopping(false)
   }
 
-  // Where it is listed: an app in the Store, a model under its kind in Models.
+  // Where it is listed: an app in Web apps, a model under its kind in Agent models.
   const kind = KINDS.find((k) => k.id === modelKind(recipe))
   const trail = kind
-    ? [{ to: '/models', label: 'Models' }, { to: `/models?kind=${kind.id}`, label: kind.label }]
-    : [{ to: '/', label: 'Store' }]
+    ? [{ to: '/models', label: 'Agent models' }, { to: `/models?kind=${kind.id}`, label: kind.label }]
+    : [{ to: '/', label: 'Web apps' }]
 
   return (
     <div className={`flex flex-col animate-fadeIn ${activeTab === 'details' ? 'xl:h-full' : 'h-full'}`}>
