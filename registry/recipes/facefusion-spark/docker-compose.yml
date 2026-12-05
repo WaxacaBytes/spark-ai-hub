@@ -1,28 +1,55 @@
 services:
   facefusion:
-    image: abelpc/facefusion-spark:latest
+    # FaceFusion's own Dockerfile.cuda (facefusion/facefusion-docker, 3.9.2).
+    # Its published images are amd64 only, so it is built here, with two changes:
+    # the CUDA 13 base instead of CUDA 12, and the installer's cuda@13 choice
+    # instead of cuda@12. That one installs Microsoft's onnxruntime-gpu 1.31.0,
+    # which has an official ARM64 build; cuda@12's version has none.
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04
+        ENV GRADIO_SERVER_NAME=0.0.0.0
+        ENV PIP_BREAK_SYSTEM_PACKAGES=1
+        ENV PIP_NO_CACHE_DIR=1
+        WORKDIR /facefusion
+        RUN apt-get update \
+         && apt-get install -y python3.12 python-is-python3 pip git curl ffmpeg \
+         && rm -rf /var/lib/apt/lists/*
+        RUN git clone https://github.com/facefusion/facefusion.git --branch 3.9.2 --single-branch . \
+         && git checkout decc6c9d8f8e014878624452c6e8fe208726b4ec
+        # The installer ignores a failed download; the import does not.
+        RUN python install.py cuda@13 --skip-conda \
+         && python -c "import cv2, gradio, gradio_rangeslider, onnx, onnxruntime, scipy"
+    image: spark-ai-hub/facefusion:3.9.2-cuda13
     container_name: spark-ai-hub-facefusion
     # No published port: the front-door proxy reaches this container
     # by name on the shared network, so nothing can collide and the
     # whole Hub stays behind one port.
     networks:
       - spark-ai-hub-net
+    # Results are saved to the output volume unless the page says otherwise.
+    command: ["python", "facefusion.py", "run", "--execution-providers", "cuda", "--output-path", "/output"]
     environment:
       GRADIO_ROOT_PATH: "/run/facefusion-spark"
+      # Nothing is downloaded at run time: FaceFusion fetches a missing model
+      # with curl, and this makes that fail at once instead of hanging the page.
+      https_proxy: "http://127.0.0.1:9"
     volumes:
-      - facefusion-models:/app/facefusion/.assets/models
-      - facefusion-output:/app/output
+      # FaceFusion's models, from the Hub's Repos (data/repos): before every
+      # launch the Hub links the revisions recipe.yaml pins into one folder.
+      - ../../../data/app-weights/facefusion-spark/facefusion/models-3.0.0:/facefusion/.assets/models:ro
+      - facefusion-output:/output
     deploy:
       resources:
         reservations:
           devices:
             - driver: nvidia
               count: all
-              capabilities: [gpu]
+              capabilities: [gpu, video]
     restart: unless-stopped
 
 volumes:
-  facefusion-models:
   facefusion-output:
 
 # Created by the Hub, shared by every app, and never torn down with any

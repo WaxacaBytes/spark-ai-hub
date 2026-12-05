@@ -1,11 +1,11 @@
 name: "FaceFusion"
 slug: facefusion-spark
-version: "1.0.0"
+version: "3.9.2"
 description: "Perform face swaps, lip-sync, and face enhancement across images and videos with FaceFusion, an industry-leading face manipulation platform built for practical restoration and editing workflows."
 author: "FaceFusion"
 source: "spark-ai-hub"
 website: "https://github.com/facefusion/facefusion"
-upstream: "https://github.com/WaxacaBytes/facefusion-spark"
+upstream: "https://github.com/facefusion/facefusion-docker"
 fork: "https://github.com/facefusion/facefusion"
 category: image-gen
 tags:
@@ -16,9 +16,9 @@ tags:
 icon: "\U0001F3AD"
 logo: "/logos/facefusion.png"
 requirements:
-  min_memory_gb: 8
+  min_memory_gb: 12
   recommended_memory_gb: 32
-  disk_gb: 15
+  disk_gb: 30
   cuda_compute: "12.1"
 ui:
   type: web
@@ -28,9 +28,38 @@ ui:
   proxy: true
   path: "/"
 docker:
-  build: false
-  build_time_minutes: 5
+  build: true
+  build_time_minutes: 10
   gpu: true
+# Every model FaceFusion's page can load, from FaceFusion's own organization,
+# except the Deep Swapper's ready-made faces (deepfacelive-models-*, 157 GB).
+# It looks for all of them in one folder, so each release goes into the first.
+weights:
+  - repo: facefusion/models-3.0.0
+    revision: 728b9659bd9691bf32cbf7f61af478d94b7ba81e
+    # Replaced by the one in 3.1.0, which 3.9.2 loads.
+    ignore: ["styleganex_age.*"]
+  - repo: facefusion/models-3.1.0
+    revision: c9e3a503d8e84e91c5cd89ee2d510fe5e793e570
+    into: facefusion/models-3.0.0
+  - repo: facefusion/models-3.2.0
+    revision: f9cbb5a090256d304f662b81b85880853a9d62cc
+    into: facefusion/models-3.0.0
+  - repo: facefusion/models-3.3.0
+    revision: 6271ab1c4619ceb2e534d65e0ec973f22a9aec38
+    into: facefusion/models-3.0.0
+  - repo: facefusion/models-3.4.0
+    revision: 048c61c265ba4dc737b43856e007c97be330c621
+    into: facefusion/models-3.0.0
+  - repo: facefusion/models-3.5.0
+    revision: 93c190a9b9d0997d41213a397d5b31023727f77e
+    into: facefusion/models-3.0.0
+  - repo: facefusion/models-3.6.0
+    revision: 81d5af67520effa377c2ca377a85aaf3ed685b5d
+    into: facefusion/models-3.0.0
+  - repo: facefusion/models-3.9.0
+    revision: d7d7b8ae2d3dda1ac514df46c01881f0f220b192
+    into: facefusion/models-3.0.0
 status: official
 release_date: "2023-08"
 
