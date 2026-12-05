@@ -1,0 +1,82 @@
+name: "Qwen4-35B-A3B FP8 DFlash2"
+slug: sglang-qwen4-35b-a3b-fp8-dflash2
+version: "1.0.0"
+description: "Alibaba's Qwen4-35B-A3B, released 2026-12-03: a 35B mixture of experts (3B active) that reads text, images and video, with its whole 1M-token context served. Qwen's own FP8 weights on SGLang's DGX Spark command, drafting with the SGLang team's DFlash2 model. Thinking (off, low, high, xhigh) and tool calling."
+author: "Alibaba Cloud + RadixArk + LMSYS SGLang"
+source: "official"
+website: "https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B"
+upstream: "https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8"
+category: llm
+tags:
+  - llm
+  - moe
+  - multimodal
+  - vision
+  - video
+  - reasoning
+  - coding
+  - agentic
+  - tool-use
+  - sglang
+  - qwen
+  - fp8
+  - speculative-decoding
+  - dflash2
+logo: "/logos/qwen.png"
+requirements:
+  min_memory_gb: 90
+  recommended_memory_gb: 96
+  disk_gb: 125
+  cuda_compute: "12.1"
+ui:
+  type: api-only
+  port: 8000
+  proxy: true
+  path: "/v1/models"
+docker:
+  build: false
+  gpu: true
+status: community-verified
+engine: "SGLang"
+# Effort levels its chat encoder takes (daemon/models/reasoning.py).
+reasoning: "qwen4"
+params_b: 35
+active_params_b: 3
+arch: moe
+quantization: "FP8"
+speculative_method: "dflash2"
+artificial_analysis_index: 25
+weights_gb: 61.0
+weights:
+  - repo: Qwen/Qwen4-35B-A3B-FP8
+    revision: 4d35041fcd017a5608bd83bb65388757919d029c
+  - repo: RadixArk/Qwen4-35B-A3B-Dflash2
+    revision: cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7
+tokens_per_second: 34.0
+tokens_per_second_editing: 120.9
+editing_workload: "code-edit"
+benchmarks:
+  prose: 26.17
+  explainer: 32.82
+  code: 50.84
+  code-edit: 120.9
+release_date: "2026-12-03"
+context_length: 1048576
+tested_on:
+  dgx_os: "7.2"
+  date: "2026-12-04"
+requires_hf_token: false
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "Qwen/Qwen4-35B-A3B-FP8"
+  max_context: "1048576"
+  api_key: "<API_KEY>"
+  curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"Qwen/Qwen4-35B-A3B-FP8\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a quicksort in Python.\"}], \"max_tokens\": 4096, \"temperature\": 1.0, \"top_p\": 0.95}'"
+
+cover:
+  image: qwen-35b.jpg
+  caption: "The Qwen capybara bench-pressing. Shared by Qwen models of 35B parameters."
+  fit: contain
+  grade: false
+  credit: "cfahlgren1/flux-qwen-capybara — a FLUX.1-dev LoRA recreating the Qwen capybara · FLUX.1-dev non-commercial licence"
+  source: "https://huggingface.co/cfahlgren1/flux-qwen-capybara"

@@ -29,6 +29,14 @@ STYLES: dict[str, tuple[str, dict[str, dict]]] = {
         "medium": {"reasoning_effort": "medium"},
         "xhigh": {"reasoning_effort": "xhigh"},
     }),
+    # Qwen4: reasoning_effort in (xhigh, high, low, off), anything else raises,
+    # as does a level beside enable_thinking=false; that alone means off.
+    "qwen4": ("high", {
+        "none": {"enable_thinking": False},
+        "low": {"reasoning_effort": "low"},
+        "high": {"reasoning_effort": "high"},
+        "xhigh": {"reasoning_effort": "xhigh"},
+    }),
     # Thinking on or off, nothing between (Qwen3.5/3.6, Ornith, Gemma 4,
     # Laguna, GLM-4.7, MiMo, MiniCPM-V, Nemotron Nano/Lightning, Ling 3).
     "switch": ("high", {

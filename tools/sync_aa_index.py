@@ -82,6 +82,7 @@ AA_INDEX = {
     "qwen38-27b-uncensored": 20,
     "qwen38-flash-next": 28,
     "qwen38-flash-next-uncensored": 28,
+    "qwen4-35b-a3b": 25,  # read 2026-12-04, Xhigh
     "seed-oss-36b": None,
 }
 

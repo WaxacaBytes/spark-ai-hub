@@ -1,0 +1,128 @@
+services:
+  sglang:
+    # Qwen4-35B-A3B (released 2026-12-03): 35B mixture of experts, 3B active,
+    # reads text and images, 1,048,576-token native context (no rope stretching).
+    # Three layers in four are Gated DeltaNet, whose memory is a fixed size, and
+    # the fourth is Qwen Sparse Attention, which looks at 2,048 chosen tokens
+    # however long the prompt is. That is what makes 1M affordable here.
+    #
+    # Weights: Qwen's own FP8 checkpoint (60.2 GB: 39.7 GB of model and a 20.5 GB
+    # n-gram table), plus the SGLang team's DFlash2 drafter (0.8 GB).
+    #
+    # Every flag below is SGLang's cookbook command for DGX Spark, FP8, DFlash2,
+    # unless its comment says it is ours:
+    #   https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B
+    # The cookbook warns that DFlash2 needs a change "not yet in the published
+    # qwen4 image". The image pinned below has it: it starts and drafts.
+    #
+    # Measured here against vLLM with the same weights and MTP, 2026-12-04: code
+    # editing 121 tokens/s against 47, writing 34 (40 once warm) against 43.
+    #
+    # Image: SGLang's own lmsysorg/sglang:qwen4 (arm64 + amd64, built from
+    # 6df5d32, 2026-12-04), pinned by digest because the tag will move. Qwen4
+    # support is still PR #55182, in no numbered release yet.
+    image: lmsysorg/sglang@sha256:a574b8c4d271459718a64f9dacd5ba373fcd4e75ee99770abeab4203557eccbd
+    container_name: spark-ai-hub-sglang-qwen4-35b-a3b-fp8-dflash2
+    networks:
+      - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/sglang-qwen4-35b-a3b-fp8-dflash2/hub:/root/.cache/huggingface/hub:ro
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+      # Offline-first: the checkpoint comes from the Hub's Repos.
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      # Gives memory back as soon as each weight is on the GPU; without it the
+      # server keeps some it no longer uses.
+      - MALLOC_MMAP_THRESHOLD_=65536
+    ipc: host
+    shm_size: 32gb
+    command:
+      - sglang
+      - serve
+      - --model-path
+      - Qwen/Qwen4-35B-A3B-FP8
+      - --served-model-name
+      - Qwen/Qwen4-35B-A3B-FP8
+      # Qwen's tokenizer is Python code shipped in the repo.
+      - --trust-remote-code
+      # Ours, faster start: reads each weight file into memory, then copies it
+      # to the GPU. Copying straight from a mapped file is slow on the Spark.
+      # Two files at a time, so loading doesn't fill the shared memory.
+      - --weight-loader-disable-mmap
+      - --model-loader-extra-config
+      - '{"num_threads": 2}'
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --tp
+      - "1"
+      # Ours, written out so it can be seen: the model's whole native window,
+      # which is also what SGLang takes when the flag is absent.
+      - --context-length
+      - "1048576"
+      # Ours: the cookbook leaves the model's cache at BF16 here, at which 1M
+      # tokens do not fit. The 4-bit cache is refused together with the BF16
+      # cache the drafter needs (below), so this is the smallest that works.
+      - --kv-cache-dtype
+      - fp8_e4m3
+      # Ours: how the memory left after the weights is split, DeltaNet states to
+      # cache. SGLang's 0.9 gives the cache about half, under 1M tokens.
+      - --mamba-full-memory-ratio
+      - "0.5"
+      # The sparse attention's own index, in FP8.
+      - --qsa-indexer-dtype
+      - fp8_e4m3
+      # The 19 GiB n-gram table is read from disk, 8 GiB of it in memory at most.
+      # The cookbook does this on a Spark for the BF16 weights; ours here, because
+      # with the table in memory 1M tokens do not fit. SGLang writes its own copy
+      # inside the container at every start, gone when the app stops.
+      - --ple-offload-embedding
+      - --ple-offload-backend
+      - file
+      # Share of all memory taken at start: weights, cache and the DeltaNet
+      # states. The cookbook expects about 27-31 GiB left for everything else.
+      - --mem-fraction-static
+      - "0.65"
+      - --linear-attn-prefill-backend
+      - flashinfer
+      - --linear-attn-decode-backend
+      - flashinfer
+      - --mamba-ssm-dtype
+      - bfloat16
+      # DFlash2 drafts 7 tokens at once and the model checks them all in one
+      # pass, so drafting does not change the answers. The drafter's card needs
+      # its own cache at BF16 (5 KB a token).
+      - --speculative-algorithm
+      - DFLASH
+      - --speculative-draft-model-path
+      - RadixArk/Qwen4-35B-A3B-Dflash2
+      - --speculative-dflash-block-size
+      - "8"
+      - --speculative-draft-kv-cache-dtype
+      - bf16
+      - --speculative-use-block-verification
+      - --reasoning-parser
+      - qwen4
+      - --tool-call-parser
+      - qwen4
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # NOT unless-stopped: the server holds most of unified memory, so a boot
+    # that fails must stop instead of looping.
+    restart: on-failure:1
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true
