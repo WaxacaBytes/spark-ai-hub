@@ -111,8 +111,16 @@ services:
       - --drafter
       - /models/Inkling-2-Mini-DFlash2
       # Images through the model's own 23-layer, 0.59 GiB tower: PNG, JPEG
-      # and WebP as image_url data URLs, 4 a request (the engine's default).
+      # and WebP as image_url data URLs. Up to 100 a request, the engine's
+      # most (Mia leaves its default of 4): a chat's turns all count, so an
+      # agent that reads a few pictures passes 4 and is refused from then on.
+      # The token budget is shared by all of them: at the default 4096 the
+      # sixtieth screenshot leaves each one about 70 tokens, too few to read.
       - --vision
+      - --vision-max-images
+      - "100"
+      - --vision-image-tokens
+      - "262144"
     deploy:
       resources:
         reservations:
