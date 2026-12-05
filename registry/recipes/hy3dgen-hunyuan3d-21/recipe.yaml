@@ -1,0 +1,64 @@
+name: "Hunyuan3D 2.1"
+slug: hy3dgen-hunyuan3d-21
+version: "1.0.0"
+description: "Turn one picture into a 3D model (GLB) with PBR materials: Tencent's Hunyuan3D 2.1 makes the shape, then paints its colour, metal and roughness from up to eight sides, so it reacts to light like the real thing. Takes any photo: the object is cut out of its background first. It can also leave the paint out and give the bare shape at full detail. Your coding agents reach it through the Hub's 3D tools (generate_3d / get_3d), and the models open in My files to turn around. Powered by Tencent Hunyuan; Tencent Hunyuan 3D 2.1 Community License (not licensed in the EU, UK or South Korea)."
+author: "Tencent Hunyuan"
+source: "spark-ai-hub"
+website: "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1"
+fork: "https://huggingface.co/tencent/Hunyuan3D-2.1"
+category: 3d-gen
+categories:
+  - 3d-gen
+tags:
+  - openai-meshes
+  - image-to-3d
+  # It cuts the object out itself, so any background will do.
+  - background-removal
+  # texture=false returns the bare shape (mesh_service: STL at full detail).
+  - texture-optional
+  - pbr
+  - hunyuan3d
+  - tencent
+icon: "\U0001F9CA"
+logo: "/logos/hunyuan3d.png"
+requirements:
+  min_memory_gb: 32
+  recommended_memory_gb: 40
+  disk_gb: 55
+  cuda_compute: "12.1"
+ui:
+  # No web page of its own: the Hub's MCP 3D tools call its API. The page is
+  # its own app, hunyuan3d-spark.
+  type: api-only
+  port: 30000
+  proxy: true
+  path: "/v1/models"
+  health_path: "/health"
+docker:
+  build: false
+  gpu: true
+status: experimental
+release_date: "2025-06"
+engine: "hy3dgen"
+quantization: "FP16"
+weights_gb: 16.7
+load_seconds: 66
+render_seconds: 262
+render_workload: "one 1024x1024 picture, default steps, textured GLB (1.9 MB)"
+weights:
+  # Not the CLIP and text encoders: the paint model never runs them.
+  - repo: tencent/Hunyuan3D-2.1
+    revision: 0b94677654c57bb9a6b6845cd7b704ccf551d327
+    files: ["LICENSE", "Notice.txt", "hunyuan3d-dit-v2-1/*", "hunyuan3d-paintpbr-v2-1/unet/*", "hunyuan3d-paintpbr-v2-1/vae/*", "hunyuan3d-paintpbr-v2-1/scheduler/*"]
+  # What the paint model sees the picture with.
+  - repo: facebook/dinov2-giant
+    revision: 611a9d42f2335e0f921f1e313ad3c1b7178d206d
+    files: ["*.json", "model.safetensors"]
+  # Real-ESRGAN x4, byte for byte the file its authors released.
+  - repo: lllyasviel/Annotators
+    revision: 982e7edaec38759d914a963c48c4726685de7d96
+    files: ["RealESRGAN_x4plus.pth"]
+  # Cuts the object out of its background (MIT).
+  - repo: ZhengPeng7/BiRefNet
+    revision: e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4
+requires_hf_token: false

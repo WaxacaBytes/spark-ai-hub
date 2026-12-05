@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniMax Music 3 Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%235BBD10'/><path d='M9.500 16.500V7l7-1.500v9.500' fill='none' stroke='%230A2000' stroke-width='1.800'/><circle cx='7.800' cy='16.500' r='1.900' fill='%230A2000'/><circle cx='14.800' cy='15' r='1.900' fill='%230A2000'/></svg>">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('spark-ai-hub-theme')||'dark'}catch{}</script>
+<link rel="stylesheet" href="common/studio.css">
+<style>
+/* the switch, and the canvas */
+.views{display:inline-flex;gap:4px;margin-left:12px;padding:4px;border-radius:14px;background:var(--high)}
+header .views a{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:8px 18px;border-radius:10px;color:var(--muted)}
+header .views a[aria-current]{background:var(--fill);color:var(--on)}
+body[data-view=canvas] :is(#tasks,#form),body:not([data-view=canvas]) #desk{display:none}
+body[data-view=canvas] .main{grid-template-columns:minmax(0,1fr)}
+body[data-view=canvas] .stage .screen{min-height:0}
+#desk{--tone:62%;margin-bottom:22px}
+[data-theme=light] #desk{--tone:40%}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.tools .go{width:auto;min-height:48px;padding:0 24px}
+.tools .err{flex-basis:100%}
+.sizes{display:flex;gap:8px;margin-left:auto}
+.board{position:relative;height:max(480px,calc(100dvh - 170px));overflow:auto;border-radius:20px;box-shadow:0 0 0 1px var(--thin);cursor:grab;user-select:none;
+ background:var(--low) radial-gradient(var(--line) 1px,transparent 1.200px) 0 0/22px 22px local}
+.board:active{cursor:grabbing}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+.wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;stroke-width:3}
+.wires path{stroke:hsl(var(--hue) 65% var(--tone))}
+.wires .plain{stroke:var(--muted)}
+.box{position:absolute;width:280px;border-radius:16px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 6px 18px rgba(0,0,0,.18);cursor:default}
+.box:is(.maker,.outcome){width:320px}
+.box.maker{box-shadow:0 0 0 2px var(--fill),0 6px 18px rgba(0,0,0,.18)}
+.top{display:flex;align-items:center}
+.grip{flex:1;min-width:0;padding:11px 14px;border:0;background:none;text-align:left;font:700 15px Sora,Inter,system-ui,sans-serif;cursor:grab;touch-action:none}
+.grip i{display:inline-block;width:10px;height:10px;margin-right:9px;border-radius:9px;background:hsl(var(--hue) 65% var(--tone))}
+.off{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;background:none;color:var(--muted)}
+.off:hover{color:var(--red)}
+.in{padding:0 14px 14px}
+.in textarea{field-sizing:fixed;min-height:64px;max-height:none;padding:10px 12px;font-size:14px}
+.in .field{padding:9px 12px}
+.in .slide{grid-template-columns:minmax(0,1fr) 34px}
+.unit{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:10px;color:var(--muted)}
+.unit input{color:var(--text)}
+.dot{position:absolute;z-index:1;width:30px;height:30px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:crosshair;touch-action:none}
+.dot::after{content:"";width:14px;height:14px;border-radius:99px;border:3px solid hsl(var(--hue) 65% var(--tone));background:hsl(var(--hue) 65% var(--tone))}
+.dot.empty::after{background:var(--card)}
+.box>.dot{right:-15px;top:7px}
+.takes{position:relative;display:block;padding:3px 0}
+.takes .dot{left:-29px;top:5px}
+.takes select{display:block;width:100%;min-width:0;height:34px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--low);color:inherit;font:inherit;font-size:14px}
+.in .go{min-height:46px;margin-top:10px;font-size:16px}
+.go:disabled{opacity:.55}
+.box.over{box-shadow:0 0 0 4px var(--fill)}
+.out{display:grid;gap:12px}
+.out .screen{min-height:0}
+.out .song{padding:18px 14px;gap:12px}
+.out .song h2{font-size:18px}
+.out .acts{gap:6px}
+.out .chip{padding:7px 11px;font-size:13px}
+.out .busy{width:auto;padding:14px 0;gap:10px;color:var(--muted)}
+.out .busy h2{font-size:17px;color:var(--text)}
+.out .busy b{font-size:32px;color:var(--text)}
+.facts{color:var(--muted);user-select:text}
+.out details .said{margin-top:8px}
+@media(max-width:1023px){
+ .board{height:auto;overflow:visible;background:none;box-shadow:none;cursor:auto;user-select:auto}
+ .space{display:none}
+ .world{position:static;width:auto!important;transform:none!important;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start;gap:14px}
+ .box,.box:is(.maker,.outcome){position:static;width:auto}
+ .wires,.dot,.sizes{display:none}
+ .maker{grid-column:1}
+ .box,.box *{scroll-margin:130px 0 10px}
+ .grip{cursor:default;touch-action:auto}
+ .tools{position:sticky;top:0;z-index:5;margin:0 -8px 12px;padding:8px;background:var(--bg)}}
+@media(max-width:700px){header{flex-wrap:wrap}header h1{flex:1;min-width:0}.views{order:3;display:grid;grid-template-columns:1fr 1fr;width:100%;margin:0}}
+</style>
+</head>
+<body>
+<form id="form">
+ <div id="ideaBox"><label class="q" for="idea">What is the song about?</label><textarea id="idea" placeholder="A road trip with old friends, warm country rock, a man singing"></textarea>
+  <div class="under" id="ideas"></div></div>
+ <div id="titleBox"><label class="q" for="title">What is it called?</label><input class="field" id="title" placeholder="Optional"></div>
+ <div id="lyricsBox"><label class="q" for="lyrics">What are the words?</label><div class="tags" id="tags"></div><textarea id="lyrics" style="min-height:220px" placeholder="[verse]&#10;Riding on a beam of light tonight"></textarea><div class="under" id="lyricsUnder"></div></div>
+ <div id="soundBox"><label class="q" for="sound">How should it sound?</label><textarea id="sound" placeholder="Bossa nova with piano and acoustic guitar, a soft female voice"></textarea><div class="under" id="soundUnder"></div></div>
+ <div><div class="q">How long at most?</div><div class="seg" id="length"></div></div>
+ <details><summary>Fine-tune</summary><div class="grid">
+  <label class="slide" style="grid-template-columns:110px minmax(0,1fr)"><span>Exact seconds</span><input type="number" id="seconds" min="5" max="360" placeholder="5 to 360"></label>
+  <label class="slide"><span>Steps</span><input type="range" id="steps" min="4" max="60" value="30"><output></output></label>
+  <label class="slide"><span>Follow song</span><input type="range" id="guidance" min="1" max="4" step="0.1" value="1.7"><output></output></label>
+  <label class="slide" style="grid-template-columns:110px minmax(0,1fr)"><span>Seed</span><input type="number" id="seed" min="0" max="2147483647" placeholder="Random"></label>
+ </div></details>
+</form>
+<section id="desk" aria-label="Canvas">
+ <div class="tools" id="tools"><button type="button" class="go" data-do="all"></button><button type="button" class="chip" data-do="song">Add a song</button>
+  <button type="button" class="chip" data-do="undo" hidden>Undo</button>
+  <div class="sizes"><button type="button" class="chip" data-do="smaller" aria-label="Smaller">−</button><button type="button" class="chip" data-do="fit">See all</button><button type="button" class="chip" data-do="bigger" aria-label="Bigger">+</button><button type="button" class="chip" data-do="tidy">Tidy up</button></div>
+  <button type="button" class="chip" data-do="example">Start over</button></div>
+ <div class="board" id="board"><div class="space" id="space"></div><div class="world" id="world"><svg class="wires" id="wires" aria-hidden="true"></svg></div></div>
+</section>
+<script src="common/studio.js"></script>
+<script>
+const TASKS={idea:{icon:'star',name:'From an idea',go:'Make the song'},words:{icon:'pen',name:'My own words',go:'Make the song'},instrumental:{icon:'horn',name:'No singing',go:'Make the music'}}
+I.wires='<rect x="3" y="4" width="7" height="6" rx="1.500"/><rect x="3" y="14" width="7" height="6" rx="1.500"/><rect x="15" y="9" width="6" height="6" rx="1.500"/><path d="M10 7c3 0 2 5 5 5M10 17c3 0 2-5 5-5"/>'
+const IDEAS=['A smoky late-night soul ballad about old flames, warm female voice','A defiant punk anthem about staying up too late','A summer road trip with old friends, easy country rock']
+const TAGS=['intro','verse','pre-chorus','chorus','post-chorus','bridge','instrumental','solo','outro']
+const now={task:'idea',length:'60'}
+const seconds=()=>$('seconds').value||now.length
+async function write(what){
+ const f=new FormData();f.set('what',what);f.set('seconds',seconds());f.set('instrumental',now.task==='instrumental')
+ if(now.task==='idea')f.set('prompt',$('idea').value)
+ else{f.set('title',$('title').value);f.set('sound',$('sound').value);if(now.task==='words')f.set('lyrics',$('lyrics').value)}
+ return call('api/write',{method:'POST',body:f})}
+const lyrics=better($('lyrics'),$('lyricsUnder'),async()=>(await write('lyrics')).lyrics,{empty:true,label:'Write',none:'Start a language model to write these'})
+const sound=better($('sound'),$('soundUnder'),async()=>(await write('sound')).sound,{empty:true,label:'Write',none:'Start a language model to write this'})
+let writing=false
+function ideas(){$('ideas').innerHTML=(s.llm
+ ?`<button type="button" class="chip magic" data-first="1" ${writing?'disabled':''}>${svg('pen')}${writing?'Writing…':'Show me the words first'}</button>`
+ :`<a class="chip magic" href="/">${svg('star')}Start a language model: it writes the words</a>`)+IDEAS.map((t,i)=>chip(`data-idea="${i}"`,'note',t.split(/ about |,/)[0])).join('')}
+function draw(){
+ tiles(TASKS,now.task)
+ $('ideaBox').hidden=now.task!=='idea';$('lyricsBox').hidden=now.task!=='words'
+ $('titleBox').hidden=$('soundBox').hidden=now.task==='idea'
+ $('length').innerHTML=picks('length',[['30','30 s'],['60','1 min'],['120','2 min'],['180','3 min'],['300','5 min']],$('seconds').value?'':now.length)
+ $('tags').innerHTML=TAGS.map(t=>`<button type="button" class="chip" data-tag="${t}">${t}</button>`).join('')+chip('data-example="1"','note','Fill in an example')
+ $('go').textContent=TASKS[now.task].go
+ ideas();lyrics.draw();sound.draw()}
+const hue=r=>{let h=0;for(const c of r.id)h=(h*31+c.charCodeAt(0))%360;return `background:linear-gradient(140deg,hsl(${h} 45% 30%),hsl(${(h+50)%360} 50% 18%))`}
+const sung=t=>esc(t).replace(/^\[([^\]]+)\]$/gm,'<i>$1</i>')
+let live=null
+studio({name:'MiniMax Music 3 Studio',icon:'note',like:j=>`${j.asked||j.seconds}${j.steps}${j.task==='idea'}`,
+ llm:()=>{ideas();lyrics.draw();sound.draw()},
+ result:r=>`<div class="screen" style="${hue(r)}"><div class="song" style="color:#fff"><h2>${esc(r.title)}</h2><audio controls src="files/${r.file}"></audio></div></div>
+ <div class="acts">${[['mp3','Download MP3'],['mp4','Video to share']].map(([k,l],i)=>`<button type="button" class="chip${i?'':' magic'}" data-share="${k}">${svg(i?'film':'down')}${l}</button>`).join('')}${save(r.file,`${r.title}.wav`,'WAV',false)}${chip('data-again="1"','again','Change it or try again')}${chip(`data-del="${r.id}"`,'bin','Delete')}</div>
+ ${said(r.prompt,'Idea')}${said(r.lyrics,'Words')}${said(r.sound,'Sound')}`,
+ live:j=>`<div class="acts"><button type="button" class="chip magic" id="hear" data-hear="${j.id}" hidden>${svg('note')}<span></span></button></div><div class="lyrics" id="liveWords"></div>`,
+ tick(j){$('hear').hidden=!(j.heard>=2);$('hear').lastChild.textContent=live?'Stop listening':`Hear the first ${clock(j.heard||0)}`
+  if(j.lyrics&&$('liveWords').dataset.t!==j.lyrics){$('liveWords').dataset.t=j.lyrics;$('liveWords').innerHTML=sung(j.lyrics)}},
+ hidden(){live?.pause();live=null},
+ words:r=>[r.sound,r.lyrics].filter(Boolean).join('\n\n'),
+ tile:r=>({text:r.title,style:hue(r),tag:`${svg('note')}${clock(r.seconds)}`}),
+ async act(d,r,b){
+  if(d.hear){if(live){live.pause();live=null}else{live=new Audio(`api/jobs/${d.hear}/so-far?t=${Date.now()}`);live.onended=()=>{live=null};live.play().catch(x=>{live=null;fail('Nothing to hear yet.')})}stage()}
+  if(d.share){const words=b.innerHTML;b.disabled=true;b.lastChild.textContent='Preparing…';fail()
+   try{const a=await fetch(`api/results/${r.id}/${d.share}`);if(!a.ok)throw Error((await a.json().catch(()=>({}))).detail||'That did not work.')
+    const l=Object.assign(document.createElement('a'),{href:`api/results/${r.id}/${d.share}`,download:''});document.body.append(l);l.click();l.remove()}catch(x){fail(x)}
+   b.disabled=false;b.innerHTML=words}
+  if(d.again&&document.body.dataset.view==='canvas')return fillCanvas(r)
+  if(d.again){now.task=r.task==='instrumental'?'instrumental':'words';$('title').value=r.title;$('lyrics').value=r.task==='instrumental'?'':r.lyrics;$('sound').value=r.sound
+   $('seconds').value=r.asked;set('steps',r.steps);set('guidance',r.guidance);$('seed').value='';lyrics.forget();sound.forget();draw();toForm()}}})
+$('seconds').oninput=draw
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset
+ if(d.task){now.task=d.task;draw()}
+ if(d.pick){now.length=d.value;$('seconds').value='';draw()}
+ if(d.idea)$('idea').value=IDEAS[d.idea]
+ if(d.tag){const t=$('lyrics'),a=t.value.slice(0,t.selectionStart),z=t.value.slice(t.selectionEnd),add=`${a&&!a.endsWith('\n')?'\n':''}[${d.tag}]\n`;t.value=a+add+z.replace(/^\n/,'');t.focus();t.selectionStart=t.selectionEnd=(a+add).length}
+ if(d.example){const x=await call('example');$('title').value=x.title;$('lyrics').value=x.lyrics;$('sound').value=x.sound;lyrics.forget();sound.forget()}
+ if(d.first){if(!$('idea').value.trim())return fail('Say what the song is about first.')
+  fail();writing=true;ideas()
+  try{const m=await write('song');now.task='words';$('title').value=m.title;$('lyrics').value=m.lyrics;$('sound').value=m.sound;lyrics.forget();sound.forget()}catch(x){fail(x)}
+  writing=false;draw()}})
+$('form').onsubmit=e=>{e.preventDefault()
+ const f=new FormData();f.set('task',now.task);f.set('seconds',seconds());f.set('steps',$('steps').value);f.set('guidance',$('guidance').value)
+ if(now.task==='idea')f.set('prompt',$('idea').value)
+ else{f.set('title',$('title').value);f.set('sound',$('sound').value);if(now.task==='words')f.set('lyrics',$('lyrics').value)}
+ if($('seed').value)f.set('seed',$('seed').value)
+ if(now.task==='idea'&&!$('idea').value.trim())return fail('Say what the song is about first.')
+ if(now.task==='idea'&&!s.llm)return fail('Start a language model in the Hub first: it writes the words.')
+ if(now.task==='words'&&!$('lyrics').value.trim())return fail('Add the words first.')
+ if(now.task!=='idea'&&!$('sound').value.trim())return fail('Say how it should sound first.')
+ run(f)}
+draw()
+</script>
+<script>
+/* ---- the canvas: the same songs, laid out as boxes and wires.
+ A box is {id, kind, x, y} and: what goes into a song has its `value`; a song has `from`, the box
+ each of its rows takes, and `made`, the jobs it started; a result has `of`, its song. The
+ boxes are kept in this browser; the songs go through the same request and queue as the form's. */
+const fillCanvas=(()=>{
+const KINDS={
+ words:{name:'Words',none:'No singing',hue:95,col:0,tall:230,hint:'[verse]\nRiding on a beam of light tonight'},
+ title:{name:'Name',none:'No name',hue:205,col:0},
+ style:{name:'Style and mood',none:'Any style',hue:268,col:1,tall:130,hint:'Bossa nova, slow and warm, 90 bpm'},
+ voice:{name:'Voice',none:'Any voice',hue:325,col:1,tall:110,hint:'A soft female voice, close to the microphone'},
+ instruments:{name:'Instruments',none:'Any instruments',hue:22,col:1,tall:110,hint:'Piano and acoustic guitar, drums from the chorus on'},
+ length:{name:'Length',none:'1 minute at most',hue:172,col:0,min:5,max:360,unit:'seconds at most',usual:60},
+ seed:{name:'Seed',none:'Random seed',hue:48,col:0,min:0,max:2147483647,unit:'',usual:'Random'},
+ steps:{name:'Steps',none:'30 steps',hue:230,col:1,min:4,max:60,step:1,usual:30},
+ guidance:{name:'Follow song',none:'Follow song: 1.7',hue:0,col:1,min:1,max:4,step:.1,usual:1.7},
+ song:{name:'Song',col:2},result:{name:'Result',col:3}}
+const INPUTS=Object.keys(KINDS).filter(k=>!['song','result'].includes(k)),COLUMNS=[20,348,676,1044],GAP=16
+const board=$('board'),world=$('world'),small=matchMedia('(max-width:1023px)'),kept='canvas'+location.pathname
+let boxes=null,undo=null,z=1
+const el={},at=id=>boxes.find(b=>b.id===id),all=k=>boxes.filter(b=>b.kind===k)
+const order=()=>[...INPUTS.flatMap(all),...all('song').flatMap(n=>[n,resultOf(n)])]
+const nameOf=b=>{const i=b.of?all('song').indexOf(at(b.of)):all(b.kind).indexOf(b);return KINDS[b.kind].name+(i?` ${i+1}`:'')}
+const keep=()=>{localStorage[kept]=JSON.stringify(boxes)}
+const box=(kind,more)=>{const x=COLUMNS[KINDS[kind].col],b={id:'b'+Math.random().toString(36).slice(2,9),kind,x,y:end(x),...more};boxes.push(b);return b}
+function add(kind,more){const b=box(kind,more);if(kind==='song')box('result',{of:b.id}).y=Math.max(b.y,end(COLUMNS[3]));draw();return b}
+const resultOf=n=>boxes.find(b=>b.of===n.id)
+const jobOf=id=>s.jobs.find(j=>j.id===id),songOf=id=>s.results.find(r=>r.id===id),last=n=>(n.made||[]).findLast(id=>jobOf(id)||songOf(id))
+const end=x=>Math.max(20,...boxes.filter(b=>el[b.id]&&Math.abs(b.x-x)<200).map(b=>b.y+el[b.id].offsetHeight+GAP))
+/* Every change of boxes or wires goes through here, so that it can be undone until the next word is typed. */
+function change(how){undo=JSON.stringify(boxes);const b=how();draw();keep();if(b)reveal(b)}
+const reveal=b=>el[b.id].scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})
+
+/* The sound is three parts under each other, as the model was taught. */
+const join=texts=>texts.map(t=>(t||'').trim()).filter(Boolean).join('\n')
+function parts(sound){const v=sound.search(/^(Vocal Gender|Instrumental, no vocals)/m),a=sound.search(/^Instrument Lifecycle/m),lines=sound.split('\n').filter(l=>l.trim())
+ return v>0&&a>v?[sound.slice(0,v),sound.slice(v,a),sound.slice(a)].map(t=>t.trim()):lines.length===3?lines:[sound,'','']}
+const inputsOf=r=>{const [style,voice,instruments]=parts(r.sound);return {words:r.task==='instrumental'?'':r.lyrics,title:r.title,length:r.asked??60,seed:'',style,voice,instruments,steps:r.steps??30,guidance:r.guidance??1.7}}
+const valueOf=(n,k)=>String(at(n.from[k])?.value??'')
+/* Without words nobody sings, so a described singer stays out. */
+const silent=n=>!n.from.words&&!/no vocals/i.test(valueOf(n,'voice'))
+function request(n){
+ const f=new FormData(),v=k=>valueOf(n,k);f.set('task',n.from.words?'words':'instrumental')
+ f.set('lyrics',v('words'));f.set('title',v('title'));f.set('sound',join([v('style'),silent(n)?'':v('voice'),v('instruments')]))
+ for(const [k,name] of [['length','seconds'],['seed','seed'],['steps','steps'],['guidance','guidance']])if(v(k))f.set(name,v(k))
+ return f}
+async function start(songs){
+ fail()
+ for(const n of songs)try{const j=await call('api/run',{method:'POST',body:request(n)});n.made=[...(n.made||[]).slice(-9),j.id];s.shown=j.id;keep()}
+  catch(x){fail(all('song').length>1?`${nameOf(n)}: ${x.message}`:x);break}
+ await refresh();watch();if(songs.some(n=>last(n)===s.shown))reveal(resultOf(songs[0]))}
+/* A finished song's words and settings into song box `n`. A box another song also takes stays as it is: this song gets its own. */
+function fill(r){const n=all('song').find(n=>n.made?.includes(r.id))||all('song')[0]
+ change(()=>{for(const [k,v] of Object.entries(inputsOf(r))){const b=at(n.from[k]),text=String(v)
+   if(String(b?.value??'')===text)continue
+   if(k==='words'&&!text)n.from.words=''
+   else if(b&&!all('song').some(o=>o!==n&&o.from[k]===b.id))b.value=text
+   else n.from[k]=add(k,{value:text}).id}
+  return n})}
+async function example(){
+ const r=await call('example').catch(()=>({title:'',lyrics:'',sound:''}))
+ boxes=[];const from={};for(const [k,value] of Object.entries(inputsOf(r)))from[k]=add(k,{value}).id
+ add('song',{from});tidy()}
+function tidy(){const ends=[20,20,20,20];for(const b of order()){const c=KINDS[b.kind].col;b.x=COLUMNS[c];b.y=b.of?Math.max(ends[3],at(b.of).y):ends[c];ends[c]=b.y+el[b.id].offsetHeight+GAP}}
+
+/* ---- drawing */
+function field(b){const k=KINDS[b.kind],label=`aria-label="${k.name}"`
+ if(k.tall)return `<textarea ${label} style="height:${k.tall}px" placeholder="${esc(k.hint)}"></textarea>`
+ if(k.step)return `<div class="slide"><input ${label} type="range" min="${k.min}" max="${k.max}" step="${k.step}"><output></output></div>`
+ if(k.max)return `<div class="unit"${k.unit?'':' style="display:block"'}><input ${label} type="number" min="${k.min}" max="${k.max}" placeholder="${k.usual}">${k.unit}</div>`
+ return `<input class="field" ${label} placeholder="Optional">`}
+function make(b){
+ const e=document.createElement('section'),k=KINDS[b.kind];e.className='box'+(b.kind==='song'?' maker':b.of?' outcome':'');e.dataset.id=b.id;e.style.setProperty('--hue',k.hue??95)
+ e.innerHTML=`<div class="top"><button type="button" class="grip" aria-description="Arrow keys move this box">${k.hue===undefined?'':'<i></i>'}<span></span></button>${b.of?'':`<button type="button" class="off" data-remove="1">${svg('x')}</button>`}</div><div class="in">${
+  b.kind==='song'?INPUTS.map(i=>`<div class="takes" style="--hue:${KINDS[i].hue}"><span class="dot" data-row="${i}"></span><select data-from="${i}" aria-label="${KINDS[i].name}"></select></div>`).join('')+'<button type="button" class="go" data-make="1">Make this song</button>'
+  :b.of?'<div class="out" aria-live="polite"></div>':field(b)}</div>${INPUTS.includes(b.kind)?'<span class="dot"></span>':''}`
+ sized.observe(e);return e}
+const sized=new ResizeObserver(()=>wires())
+function draw(){
+ for(const id in el)if(!at(id)){sized.unobserve(el[id]);el[id].remove();delete el[id]}
+ order().forEach((b,i)=>{const e=el[b.id]??=make(b),f=e.querySelector('.in>textarea,.in input')
+  if(world.children[i+1]!==e)world.insertBefore(e,world.children[i+1]||null)         // moving one that plays would stop it
+  e.style.left=b.x+'px';e.style.top=b.y+'px';e.setAttribute('aria-label',nameOf(b));e.querySelector('.grip span').textContent=nameOf(b)
+  const x=e.querySelector('.off');if(x){x.ariaLabel=`Remove ${nameOf(b)}`;x.hidden=b.kind==='song'&&all('song').length<2}
+  if(f&&f.value!==String(b.value??'')){f.value=b.value??'';if(f.nextElementSibling)f.nextElementSibling.value=f.value}
+  if(b.from)for(const p of e.querySelectorAll('select')){const k=p.dataset.from
+   p.innerHTML=`<option value="">${KINDS[k].none}</option>`+all(k).map(o=>`<option value="${o.id}">${nameOf(o)}</option>`).join('')+`<option value="new">+ New ${KINDS[k].name.toLowerCase()} box</option>`
+   p.value=b.from[k]||'';p.previousElementSibling.classList.toggle('empty',!b.from[k])}})
+ const n=all('song').length;$('tools').querySelector('[data-do=all]').textContent=n>2?`Make all ${n} songs`:n>1?'Make both songs':'Make the song'
+ $('tools').querySelector('[data-do=undo]').hidden=!undo
+ wires();watch()}
+/* Wires run from dot to dot; the world is as big as its boxes. */
+function wires(loose=''){
+ if(small.matches||!boxes?.every(b=>el[b.id]))return
+ const w=world.getBoundingClientRect(),spot=e=>{const r=e.getBoundingClientRect();return [(r.x+r.width/2-w.x)/z,(r.y+r.height/2-w.y)/z]}
+ const line=([x,y],[X,Y],look)=>{const d=Math.max(40,Math.abs(X-x)/2);return `<path ${look} d="M${x} ${y}C${x+d} ${y} ${X-d} ${Y} ${X} ${Y}"/>`}
+ const dotOf=b=>spot(el[b.id].querySelector(':scope>.dot')),rowOf=(n,k)=>spot(el[n.id].querySelector(`[data-row=${k}]`)),hue=k=>`style="--hue:${KINDS[k].hue}"`
+ $('wires').innerHTML=all('song').map(n=>{const r=resultOf(n)
+  return INPUTS.filter(k=>at(n.from[k])).map(k=>line(dotOf(at(n.from[k])),rowOf(n,k),hue(k)+(k==='voice'&&silent(n)?' opacity=".3"':''))).join('')
+   +line([n.x+el[n.id].offsetWidth,n.y+22],[r.x,r.y+22],'class="plain"')}).join('')
+  +(loose&&line(loose.to?dotOf(loose.to):loose.at,loose.row?rowOf(...loose.row):loose.at,hue(loose.kind)+' stroke-dasharray="7 7"'))
+ const W=Math.max(...boxes.map(b=>b.x+el[b.id].offsetWidth))+20,H=Math.max(...boxes.map(b=>b.y+el[b.id].offsetHeight))+20
+ Object.assign(world.style,{width:W+'px',height:H+'px',transform:`scale(${z})`});Object.assign($('space').style,{width:W*z+'px',height:H*z+'px'})}
+function zoom(to,x=board.clientWidth/2,y=board.clientHeight/2){
+ const X=(board.scrollLeft+x)/z,Y=(board.scrollTop+y)/z;z=Math.min(1.5,Math.max(.4,to));wires();board.scrollTo(X*z-x,Y*z-y)}
+const fit=least=>zoom(Math.max(least,Math.min(1.1,board.clientWidth/world.offsetWidth,board.clientHeight/world.offsetHeight)))
+
+/* ---- results: what the form's own stage shows, beside each song box */
+function watch(){
+ const canvas=document.body.dataset.view==='canvas';if(!canvas||!boxes)return $('stage').hidden=false
+ for(const n of all('song')){
+  const id=last(n),j=jobOf(id),r=songOf(id),o=el[resultOf(n).id].querySelector('.out'),key=j?j.id+j.state+j.ahead:r?r.id:''
+  if(o.dataset.key!==key){o.dataset.key=key
+   const drop=word=>`<div class="acts">${chip(`data-drop="${j.id}"`,'bin',word)}</div>`
+   o.innerHTML=!j&&!r?`<div class="empty">${svg('note')}Your song shows here</div>`
+    :r?page.result(r)+`<div class="facts">${clock(r.seconds)} of music, made in ${clock(r.took)}<br>Seed ${r.seed}</div><details><summary>What it was made from</summary></details>`
+    :j.state==='running'?`<div class="busy"><h2></h2><b></b><div class="bar"><i></i></div><span></span></div><div class="acts"><button type="button" class="chip magic" data-hear="${j.id}">${svg('note')}<span></span></button>${chip(`data-drop="${j.id}"`,'bin','Stop')}</div>`
+    :j.state==='waiting'?`<div class="busy"><h2>${j.ahead>1?`${j.ahead} ahead of yours`:'Next in line'}</h2></div>`+drop('Cancel')
+    :`<div class="busy"><h2>That did not work</h2><span class="err">${esc(j.error)}</span></div>`+drop('Clear')
+   if(r){o.querySelector('details').append(...o.querySelectorAll('.said'));o.querySelector('[data-del]').parentNode.insertAdjacentHTML('afterbegin',addChip(r))}}
+  if(j?.state==='running'){const t=s.now-j.started+(Date.now()-s.at)/1000,p=j.progress||0,hear=o.querySelector('[data-hear]')
+   o.querySelector('h2').textContent=j.doing||'Making it…';o.querySelector('b').textContent=clock(t);o.querySelector('.bar i').style.width=Math.min(98,p*100)+'%'
+   o.querySelector('.busy>span').textContent=p>.08?`About ${clock(t/p*(1-p))} left`:''
+   hear.hidden=!(j.heard>=2);hear.lastChild.textContent=live?'Stop listening':`Hear the first ${clock(j.heard||0)}`}
+  const go=el[n.id].querySelector('[data-make]');go.disabled=!!j&&j.state!=='failed';go.textContent=go.disabled?'Making it…':'Make this song'}
+ $('tools').querySelector('[data-do=all]').disabled=!idle().length
+ const {j,r}=current();$('stage').hidden=!(j||r)||all('song').some(n=>last(n)===(j||r).id)}      // below the canvas only what no box shows
+const idle=()=>all('song').filter(n=>{const j=jobOf(last(n));return !j||j.state==='failed'})
+setInterval(watch,1000)
+
+/* ---- the switch: #song-form and #canvas, and the last one used comes back */
+document.querySelector('header h1').insertAdjacentHTML('afterend',`<nav class="views" aria-label="How to make it"><a href="#song-form">${svg('pen')}Form</a><a href="#canvas">${svg('wires')}Canvas</a></nav>`)
+$('main').before($('desk'))
+async function view(){
+ const v=['#canvas','#song-form'].includes(location.hash)?location.hash.slice(1):localStorage['view'+location.pathname]||'song-form'
+ localStorage['view'+location.pathname]=document.body.dataset.view=v
+ for(const a of document.querySelectorAll('.views a'))a.toggleAttribute('aria-current',a.hash==='#'+v)
+ fail();v==='canvas'?$('tools').append($('err')):$('go').before($('err'))
+ drawn='';stage();for(const o of document.querySelectorAll('.out'))delete o.dataset.key
+ if(v==='canvas'&&!boxes){try{boxes=JSON.parse(localStorage[kept]);draw()}catch{for(const id in el){el[id].remove();delete el[id]}await example();draw();keep()}
+  if(!small.matches)fit(.7)}
+ watch()}
+addEventListener('hashchange',view);small.addEventListener('change',()=>boxes&&wires())
+
+/* ---- hands and keys */
+const DO={all:()=>start(idle()),fit:()=>fit(.4),smaller:()=>zoom(z/1.2),bigger:()=>zoom(z*1.2),tidy:()=>change(tidy),
+ song:()=>change(()=>add('song',{from:{...all('song').at(-1).from}})),
+ undo(){boxes=JSON.parse(undo);undo=null;draw();keep()},
+ async example(){const was=JSON.stringify(boxes);await example();undo=was;draw();keep();fit(.7)}}
+const boxAt=e=>at(e.target.closest?.('.box')?.dataset.id)
+$('desk').addEventListener('click',e=>{const b=e.target.closest('button'),n=boxAt(e);if(!b)return
+ if(b.dataset.do)DO[b.dataset.do]()
+ else if(b.dataset.make)start([n])
+ else if(b.dataset.remove)change(()=>{boxes=boxes.filter(o=>o!==n&&o.of!==n.id);for(const o of all('song'))for(const k in o.from)if(o.from[k]===n.id)o.from[k]=''})
+ else if(b.closest('.out')){s.shown=last(at(n.of));stage();gallery();Promise.resolve($('stage').onclick(e)).then(watch)}})
+$('desk').addEventListener('input',e=>{const n=boxAt(e);if(!n||e.target.matches('select'))return
+ n.value=e.target.value;if(e.target.nextElementSibling)e.target.nextElementSibling.value=n.value
+ undo=null;$('tools').querySelector('[data-do=undo]').hidden=true;keep()})
+$('desk').addEventListener('change',e=>{const n=boxAt(e),k=e.target.dataset.from,f=e.target
+ if(k)change(()=>{if(f.value!=='new'){n.from[k]=f.value;return}
+  const b=add(k,{value:valueOf(n,k)||(KINDS[k].step?KINDS[k].usual:'')});n.from[k]=b.id;setTimeout(()=>el[b.id].querySelector('.in textarea,.in input').select());return b})
+ else if(n&&f.type==='number'){const {min,max}=KINDS[n.kind];if(f.value)f.value=Math.min(max,Math.max(min,Math.round(f.value)));n.value=f.value;keep()}})
+$('desk').addEventListener('keydown',e=>{const n=boxAt(e),d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
+ if(!d||!e.target.closest('.grip')||small.matches)return
+ e.preventDefault();move(n,n.x+d[0]*20,n.y+d[1]*20);keep();reveal(n)})
+function move(n,x,y){n.x=Math.max(16,x);n.y=Math.max(0,y);Object.assign(el[n.id].style,{left:n.x+'px',top:n.y+'px'});wires()}
+let front=1
+board.addEventListener('pointerdown',e=>{
+ if(e.button||small.matches||e.target===board&&(e.offsetX>board.clientWidth||e.offsetY>board.clientHeight))return
+ const n=boxAt(e),dot=e.target.closest('.dot'),x=e.clientX,y=e.clientY,from=n?[n.x,n.y]:[board.scrollLeft,board.scrollTop];let moving,up=()=>{}
+ if(dot){                                             // a wire: from a box to a song, or a song's end of one to somewhere else
+  const k=dot.dataset.row||n.kind,w=world.getBoundingClientRect(),under=m=>{const b=at(document.elementFromPoint(m.clientX,m.clientY)?.closest('.box')?.dataset.id);return b&&(b.kind==='song'&&b!==n||dot.dataset.row&&b.kind===k)?b:null}
+  const held=dot.dataset.row?at(n.from[k]):n
+  if(dot.dataset.row&&!held)moving=m=>{over(under(m));wires({kind:k,row:[n,k],at:[(m.clientX-w.x)/z,(m.clientY-w.y)/z]})}
+  else moving=m=>{over(under(m));wires({kind:k,to:held,at:[(m.clientX-w.x)/z,(m.clientY-w.y)/z]})}
+  up=m=>{over();const b=under(m);wires()
+   if(!dot.dataset.row){if(b)change(()=>{b.from[k]=n.id})}
+   else if(b?.kind===k)change(()=>{n.from[k]=b.id})
+   else if(held&&!el[n.id].contains(document.elementFromPoint(m.clientX,m.clientY)))change(()=>{n.from[k]='';if(b)b.from[k]=held.id})}}
+ else if(e.target.closest('.grip')){el[n.id].style.zIndex=++front;moving=m=>move(n,from[0]+(m.clientX-x)/z,from[1]+(m.clientY-y)/z);up=keep}
+ else if(!n&&e.pointerType==='mouse')moving=m=>board.scrollTo(from[0]-m.clientX+x,from[1]-m.clientY+y)
+ else return
+ const stop=m=>{board.onpointermove=board.onpointerup=board.onpointercancel=null;m.type==='pointerup'?up(m):(over(),wires())}
+ board.setPointerCapture(e.pointerId);board.onpointermove=moving;board.onpointerup=board.onpointercancel=stop})
+const over=b=>{for(const e of document.querySelectorAll('.box.over'))e.classList.remove('over');if(b)el[b.id].classList.add('over')}
+board.addEventListener('wheel',e=>{if(!e.ctrlKey||small.matches)return;e.preventDefault();const r=board.getBoundingClientRect();zoom(z*Math.exp(-e.deltaY/300),e.clientX-r.x,e.clientY-r.y)},{passive:false})
+$('tiles').addEventListener('click',()=>{if(document.body.dataset.view!=='canvas')return;watch();const n=all('song').find(n=>last(n)===s.shown);n?reveal(resultOf(n)):$('stage').scrollIntoView({block:'nearest',behavior:'smooth'})})
+document.addEventListener('play',e=>{for(const a of document.querySelectorAll('audio'))if(a!==e.target)a.pause()},true)      // one song at a time
+view()
+return fill})()
+</script>
+</body>
+</html>

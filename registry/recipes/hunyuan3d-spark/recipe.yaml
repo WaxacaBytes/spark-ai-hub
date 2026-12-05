@@ -1,11 +1,10 @@
 name: "Hunyuan3D 2.1"
 slug: hunyuan3d-spark
-version: "1.0.0"
-description: "Turn images into high-fidelity 3D assets with production-ready PBR materials using Hunyuan3D 2.1, then export textured meshes as GLB models for downstream 3D workflows."
+version: "2.0.0"
+description: "Turn one picture into a 3D model, on one page. Hunyuan3D 2.1 makes the shape, then paints its colour, metal and roughness, so it reacts to light like the real thing. Turn it around, then download it as GLB, OBJ, STL or PLY. Powered by Tencent Hunyuan; not licensed in the EU, UK or South Korea."
 author: "Tencent"
 source: "spark-ai-hub"
 website: "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1"
-upstream: "https://github.com/WaxacaBytes/hunyuan3d-spark"
 fork: "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1"
 category: 3d-gen
 tags:
@@ -17,9 +16,9 @@ tags:
 icon: "\U0001F48E"
 logo: "/logos/hunyuan3d.png"
 requirements:
-  min_memory_gb: 29
-  recommended_memory_gb: 64
-  disk_gb: 30
+  min_memory_gb: 32
+  recommended_memory_gb: 40
+  disk_gb: 55
   cuda_compute: "12.1"
 ui:
   type: web
@@ -28,12 +27,33 @@ ui:
   port: 7860
   proxy: true
   path: "/"
+  health_path: "/health"
 docker:
   build: false
-  build_time_minutes: 10
   gpu: true
 status: official
 release_date: "2025-06"
+load_seconds: 66
+render_seconds: 262
+render_workload: "one 1024x1024 picture, default settings, shape and texture"
+requires_hf_token: false
+# The same files as hy3dgen-hunyuan3d-21, the model agents use.
+weights:
+  # Not the CLIP and text encoders: the paint model never runs them.
+  - repo: tencent/Hunyuan3D-2.1
+    revision: 0b94677654c57bb9a6b6845cd7b704ccf551d327
+    files: ["LICENSE", "Notice.txt", "hunyuan3d-dit-v2-1/*", "hunyuan3d-paintpbr-v2-1/unet/*", "hunyuan3d-paintpbr-v2-1/vae/*", "hunyuan3d-paintpbr-v2-1/scheduler/*"]
+  # What the paint model sees the picture with.
+  - repo: facebook/dinov2-giant
+    revision: 611a9d42f2335e0f921f1e313ad3c1b7178d206d
+    files: ["*.json", "model.safetensors"]
+  # Real-ESRGAN x4, byte for byte the file its authors released.
+  - repo: lllyasviel/Annotators
+    revision: 982e7edaec38759d914a963c48c4726685de7d96
+    files: ["RealESRGAN_x4plus.pth"]
+  # Cuts the object out of its background (MIT).
+  - repo: ZhengPeng7/BiRefNet
+    revision: e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4
 
 cover:
   image: real-hunyuan3d.jpg

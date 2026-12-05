@@ -1,26 +1,40 @@
 services:
   qwen-image-2512:
-    image: ghcr.io/waxacabytes/qwen-image-2512-spark-ai-hub:latest
+    # Qwen Image's own page, on the agents' Qwen-Image-2.1: the same SGLang
+    # image (why it is a pinned nightly: sglang-qwen-image-21's compose), the
+    # same command (studio/server.py starts it) and the same weights. studio/,
+    # beside this file, is the page and its server; ../../studio is what the
+    # Hub's studio pages share.
+    image: lmsysorg/sglang@sha256:62162648f5bb518361cc346acc131c1c28515b79aa10e4c19c674665dc13b8cb
     container_name: spark-ai-hub-qwen-image-2512
     # No published port: the front-door proxy reaches this container
     # by name on the shared network, so nothing can collide and the
     # whole Hub stays behind one port.
     networks:
       - spark-ai-hub-net
-    environment:
-      GRADIO_ROOT_PATH: "/run/qwen-image-2512"
-      PORT: "7860"
-      OUTPUT_DIR: "/data/output"
-      HF_HOME: "/root/.cache/huggingface"
-      HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-1}"
-      TRANSFORMERS_OFFLINE: "${TRANSFORMERS_OFFLINE:-1}"
-      PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
     # Weights come from the Hub's Repos (data/repos), not the image: before
     # every launch the Hub links the revisions recipe.yaml pins into this
     # app's own read-only view.
     volumes:
-      - ../../../data/app-weights/qwen-image-2512/hub:/root/.cache/huggingface/hub:ro
-      - qwen-image-2512-output:/data/output
+      - ./studio:/studio:ro
+      - ../../studio:/studio-common:ro
+      # Renames the camera LoRA's layers for SGLang, as the Hub does for agents.
+      - ../../../daemon/services/lora_keys.py:/lora_keys.py:ro
+      - ../../../data/app-weights/qwen-image-2512/Qwen/Qwen-Image-2.1:/models/Qwen-Image-2.1:ro
+      - ../../../data/app-weights/qwen-image-2512/gribbliest/qwen-image-2.1-qma-camera-angles:/models/camera:ro
+    environment:
+      - PYTHONPATH=/studio-common
+      - PYTHONDONTWRITEBYTECODE=1
+      - CAMERA_LORA=/models/camera/qwen-image-2.1-qma-camera-angles.safetensors
+      - HUB_KEY=${SAH_API_KEY:-not-needed}
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+    ipc: host
+    shm_size: 16gb
+    entrypoint:
+      - python3
+    command:
+      - /studio/server.py
     deploy:
       resources:
         reservations:
@@ -29,9 +43,6 @@ services:
               count: all
               capabilities: [gpu]
     restart: unless-stopped
-
-volumes:
-  qwen-image-2512-output:
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

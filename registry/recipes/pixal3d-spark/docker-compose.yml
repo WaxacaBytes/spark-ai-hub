@@ -1,6 +1,11 @@
 services:
   pixal3d:
-    image: ghcr.io/waxacabytes/pixal3d-spark-ai-hub:latest
+    # Pixal3D's own page, on the engine image of the agents' Pixal3D
+    # (pixal3d-api and pixal3d-mv-api), built from
+    # github.com/WaxacaBytes/pixal3d-api-spark-ai-hub, and their weights.
+    # studio/, beside this file, is the page and its server; ../../studio is
+    # what the Hub's studio pages share.
+    image: ghcr.io/waxacabytes/pixal3d-api-spark-ai-hub:latest
     container_name: spark-ai-hub-pixal3d
     # No published port: the front-door proxy reaches this container
     # by name on the shared network, so nothing can collide and the
@@ -11,19 +16,27 @@ services:
     # every launch the Hub links the revisions recipe.yaml pins into this
     # app's own read-only view.
     volumes:
+      - ./studio:/studio:ro
+      - ../../studio:/studio-common:ro
       - ../../../data/app-weights/pixal3d-spark/hub:/workspace/cache/huggingface/hub:ro
-      - pixal3d-output:/workspace/Pixal3D/tmp
     environment:
-      GRADIO_ROOT_PATH: "/run/pixal3d-spark"
-      GRADIO_SERVER_NAME: "0.0.0.0"
-      GRADIO_SERVER_PORT: "7860"
-      HF_HOME: "/workspace/cache/huggingface"
-      TRITON_CACHE_DIR: "/workspace/cache/triton"
-      TORCH_HOME: "/workspace/cache/torch"
-      ATTN_BACKEND: "flash-attn"
-      HF_TOKEN: "${HF_TOKEN:-}"
-      HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-1}"
-      TRANSFORMERS_OFFLINE: "${TRANSFORMERS_OFFLINE:-1}"
+      # The engine's own folders first, as its image sets them.
+      - PYTHONPATH=/workspace/Pixal3D:/studio-common
+      - PYTHONDONTWRITEBYTECODE=1
+      - HF_HOME=/workspace/cache/huggingface
+      - TORCH_HOME=/workspace/cache/torch
+      - ATTN_BACKEND=flash_attn
+      # PyTorch here keeps the memory it loaded the weights through, up to
+      # 15 GB of it. This gives it back at once.
+      - MIMALLOC_PURGE_DELAY=0
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+    ipc: host
+    shm_size: 16gb
+    entrypoint:
+      - python3
+    command:
+      - /studio/server.py
     deploy:
       resources:
         reservations:
@@ -32,9 +45,6 @@ services:
               count: all
               capabilities: [gpu]
     restart: unless-stopped
-
-volumes:
-  pixal3d-output:
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

@@ -1,26 +1,27 @@
-name: "Qwen Image 2512"
+name: "Qwen Image"
 slug: qwen-image-2512
-version: "1.0.0"
-description: "Generate images from text prompts with Qwen-Image-2512, the updated Qwen text-to-image model with stronger human realism and finer natural detail, plus controls for aspect ratio, seed, and sampling."
+version: "2.0.0"
+description: "Make and change pictures on one page. Write what you want, or drop in up to ten pictures and say what should change. It also makes see-through pictures, cuts a subject out of its background, and shows the same scene from another camera position. Runs Qwen-Image-2.1, with the same files as the agents' model. Qwen Research License (non-commercial)."
 author: "Qwen"
 source: "spark-ai-hub"
-website: "https://huggingface.co/Qwen/Qwen-Image-2512"
-upstream: "https://github.com/WaxacaBytes/qwen-image-2512-spark-ai-hub"
-fork: "https://huggingface.co/Qwen/Qwen-Image-2512"
+website: "https://github.com/QwenLM/Qwen-Image-2.1"
+fork: "https://huggingface.co/Qwen/Qwen-Image-2.1"
 category: image-gen
 categories:
   - image-gen
 tags:
   - qwen
   - text-to-image
-  - diffusion
-  - gradio
+  - image-edit
+  - transparent
+  - camera-angle
   - image
 icon: "\U0001F5BC\uFE0F"
 logo: "/logos/qwen.png"
 requirements:
-  min_memory_gb: 40
-  recommended_memory_gb: 72
+  # Measured: 38 GB once loaded, 51 after the first camera move, 56 at its highest.
+  min_memory_gb: 56
+  recommended_memory_gb: 64
   disk_gb: 80
   cuda_compute: "12.1"
 ui:
@@ -30,20 +31,17 @@ ui:
   port: 7860
   proxy: true
   path: "/"
+  health_path: "/health"
 docker:
   build: false
-  build_time_minutes: 8
   gpu: true
 status: community-verified
-release_date: "2025-12"
-# The Hub's image tools use these whenever an agent leaves them unset. Steps are
-# the Hub owner's choice for speed; the model card's quickstart only shows 50.
-# true_cfg_scale 4.0 is the card's example value and the app's own default.
-image_defaults:
-  steps: 16
-  true_cfg_scale: 4.0
-  notes: "16 steps is this Hub's speed/quality choice; the model card's example uses 50 for maximum detail."
-  source: "https://huggingface.co/Qwen/Qwen-Image-2512"
+release_date: "2026-09"
+engine: "SGLang"
+load_seconds: 110
+render_seconds: 41.4
+render_workload: "one 1024x1024 picture, 40 steps"
+requires_hf_token: false
 
 cover:
   image: real-qwen-image.jpg
@@ -54,4 +52,11 @@ cover:
   credit: "Qwen-Image 2512 showcase, Alibaba"
   source: "https://huggingface.co/Qwen/Qwen-Image-2512"
 weights:
-  - repo: Qwen/Qwen-Image-2512
+  # The same files as sglang-qwen-image-21, the model agents use.
+  - repo: Qwen/Qwen-Image-2.1
+    revision: b3179ad355be050328e483a9dfdd9e60cd62adfa
+    ignore: ["*.jpg", "*.png", "*.webp", "assets/*"]
+  # Moves the camera.
+  - repo: gribbliest/qwen-image-2.1-qma-camera-angles
+    revision: "13007eec2648c09529e930164c2ccc9c8c12428c"
+    files: ["qwen-image-2.1-qma-camera-angles.safetensors"]

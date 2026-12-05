@@ -1,0 +1,55 @@
+# vLLM-Omni's own deploy/minimax_music3.yaml (v0.34.0) for one song at a time:
+# 2 rows in the first stage (every song is a guided pair) instead of 16, and
+# a share of the Spark's memory instead of most of a 140 GB card.
+pipeline: minimax_music3
+async_chunk: true
+trust_remote_code: true
+connectors:
+  connector_of_shared_memory:
+    name: SharedMemoryConnector
+    extra:
+      codec_streaming: true
+      connector_get_sleep_s: 0.01
+      connector_get_max_wait_first_chunk: 30000
+      connector_get_max_wait: 10000
+stages:
+  - stage_id: 0
+    max_num_seqs: 2
+    gpu_memory_utilization: 0.3
+    dtype: bfloat16
+    max_model_len: 10240
+    max_num_batched_tokens: 10240
+    enforce_eager: false
+    compilation_config:
+      mode: 0
+      cudagraph_capture_sizes: [1, 2]
+      cudagraph_mode: FULL_DECODE_ONLY
+      cudagraph_num_of_warmups: 1
+      custom_ops: ["all"]
+    async_scheduling: false
+    enable_prefix_caching: false
+    devices: "0"
+    output_connectors:
+      to_stage_1: connector_of_shared_memory
+    default_sampling_params:
+      temperature: 1.0
+      max_tokens: 9002
+      extra_args:
+        cfg_role: cond
+        cfg_scale: 1.5
+  - stage_id: 1
+    max_num_seqs: 1
+    gpu_memory_utilization: 0.25
+    dtype: float32
+    enforce_eager: true
+    async_scheduling: false
+    enable_prefix_caching: false
+    max_model_len: 4096
+    max_num_batched_tokens: 4096
+    devices: "0"
+    input_connectors:
+      from_stage_0: connector_of_shared_memory
+    default_sampling_params:
+      temperature: 0.0
+      max_tokens: 4096
+      seed: 0

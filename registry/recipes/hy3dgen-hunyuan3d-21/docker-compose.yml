@@ -1,0 +1,58 @@
+services:
+  hunyuan3d:
+    # Tencent's Hunyuan3D 2.1 (one picture -> 3D model with PBR materials) on
+    # the stock SGLang image, behind the same API as SGLang Diffusion's 3D
+    # models: POST /v1/meshes queues a job, GET /v1/meshes/{id} reports it, GET
+    # /v1/meshes/{id}/content serves the GLB.
+    #
+    # No engine runs 2.1 itself: SGLang serves Hunyuan3D-2, whose shape and
+    # paint models are different ones (checked 2026-12-02, v0.5.22 and main),
+    # and vLLM-Omni has no 3D models. engine/, beside this file, is the part of
+    # Tencent's code that runs them and a server for it. The image is
+    # unmodified and brings everything else: PyTorch for the GB10, diffusers,
+    # and SGLang's own builds of Tencent's rasterizer and texture inpainter,
+    # which compile for this GPU while the models load.
+    #
+    # The Hunyuan3D 2.1 app (hunyuan3d-spark) is a page on this same engine
+    # and these same weights.
+    image: lmsysorg/sglang:v0.5.22-cu130
+    container_name: spark-ai-hub-hy3dgen-hunyuan3d-21
+    # No published port: the Hub reaches this container by name through its
+    # front door at /run/hy3dgen-hunyuan3d-21/.
+    networks:
+      - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ./engine:/engine:ro
+      - ../../../data/app-weights/hy3dgen-hunyuan3d-21/tencent/Hunyuan3D-2.1:/models/tencent/Hunyuan3D-2.1:ro
+      - ../../../data/app-weights/hy3dgen-hunyuan3d-21/facebook/dinov2-giant:/models/facebook/dinov2-giant:ro
+      - ../../../data/app-weights/hy3dgen-hunyuan3d-21/lllyasviel/Annotators:/models/lllyasviel/Annotators:ro
+      - ../../../data/app-weights/hy3dgen-hunyuan3d-21/ZhengPeng7/BiRefNet:/models/ZhengPeng7/BiRefNet:ro
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      - PYTHONDONTWRITEBYTECODE=1
+      - MODELS=/models
+      - PORT=30000
+    ipc: host
+    shm_size: 16gb
+    working_dir: /engine
+    command:
+      - python3
+      - /engine/server.py
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true

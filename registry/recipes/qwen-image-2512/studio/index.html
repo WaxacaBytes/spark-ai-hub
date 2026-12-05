@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qwen Image</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%235BBD10'/><path d='M6 7h12v10H6z m1.500 8.500 3.500-3.500 2.500 2.200 2-2 2.500 2.300' fill='none' stroke='%230A2000' stroke-width='1.600' stroke-linejoin='round'/></svg>">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('spark-ai-hub-theme')||'dark'}catch{}</script>
+<link rel="stylesheet" href="common/studio.css">
+</head>
+<body>
+<form id="form">
+ <div id="picturesBox"><div class="q" id="picturesQ"></div><div class="slots" id="pictures"></div></div>
+ <div id="cameraBox"><div class="q">Where should the camera stand?</div>
+  <div class="dome" id="dome"></div>
+  <div class="seg" id="tilt" style="margin-top:8px"></div>
+  <div class="seg" id="distance" style="margin-top:8px"></div></div>
+ <div><label class="q" for="prompt" id="promptQ"></label><textarea id="prompt"></textarea><div class="under" id="under"></div></div>
+ <div><div class="q">Shape</div><div class="shapes" id="shape" style="grid-template-columns:repeat(4,1fr)"></div></div>
+ <div><div class="q">Size</div><div class="seg" id="size"></div></div>
+ <details><summary>Fine-tune</summary><div class="grid">
+  <label class="slide"><span>Steps</span><input type="range" id="steps" min="8" max="60" value="40"><output></output></label>
+  <label class="slide"><span>Follow words</span><input type="range" id="guidance" min="1" max="10" step="0.5" value="1"><output></output></label>
+  <label><span class="q">Keep out</span><input class="field" id="avoid" placeholder="Blurry, extra fingers…"></label>
+  <label class="slide" style="grid-template-columns:110px minmax(0,1fr)"><span>Seed</span><input type="number" id="seed" min="0" max="2147483647" placeholder="Random"></label>
+  <div class="slide" style="grid-template-columns:110px minmax(0,1fr) minmax(0,1fr)"><span>Exact pixels</span><input type="number" id="width" min="256" max="2752" step="32" placeholder="Width" aria-label="Width" style="padding-inline:8px"><input type="number" id="height" min="256" max="2752" step="32" placeholder="Height" aria-label="Height" style="padding-inline:8px"></div>
+ </div></details>
+</form>
+<script src="common/studio.js"></script>
+<script>
+const TASKS={
+ make:{group:'From words',icon:'pic',name:'Picture',q:'What should the picture show?',eg:'A red fox asleep in fresh snow, early morning light',go:'Make the picture'},
+ clear:{group:'From words',icon:'star',name:'See-through',q:'What should it show?',eg:'A cheerful cartoon dragon sticker',go:'Make it see-through'},
+ edit:{group:'From pictures',icon:'brush',name:'Change it',q:'What should change?',eg:'Make it a snowy evening with the windows lit',go:'Change it',max:10,pq:'Which pictures?'},
+ cutout:{group:'From pictures',icon:'pen',name:'Cut out',q:'What should stay?',eg:'Empty: the main subject',go:'Cut it out',max:1,pq:'Which picture?'},
+ camera:{group:'From pictures',icon:'cam',name:'Move the camera',q:'Anything else to change?',eg:'Empty: only the camera moves',go:'Move the camera',max:1,pq:'Which picture?',steps:30,guidance:3}}
+const AROUND=['Front','Front right','Right side','Back right','Back','Back left','Left side','Front left']
+const TILT=[-30,0,30,60],HEIGHTS=['Low','Level','Raised','High']
+const now={task:'make',shape:'1:1',size:'1k',around:1,tilt:1,distance:1,words:{},tuned:{}}
+const pics=Array.from({length:10},(_,i)=>slot(`p${i+1}`,{name:`Image ${i+1}`,hint:i?'Add another':'Choose or drop a picture',onchange:()=>drawPictures()}))
+const words=better($('prompt'),$('under'),async()=>(await call('api/improve',{method:'POST',body:body()})).prompt)
+const task=()=>TASKS[now.task]
+
+function drawPictures(){
+ const max=task().max||0;$('picturesBox').hidden=!max;if(!max)return
+ const full=pics.filter(p=>p.value).length,show=pics.filter((p,i)=>i<max&&(p.value||i===pics.findIndex(q=>!q.value)))
+ $('picturesQ').textContent=task().pq
+ if([...$('pictures').children].some((c,i)=>c!==show[i]?.box)||$('pictures').children.length!==show.length)$('pictures').replaceChildren(...show.map(p=>p.box))
+ dome()}
+/* The picture stands in the middle; 8 places around it at 4 heights. */
+const P=(a,t)=>{const A=a*Math.PI/4,E=TILT[t]*Math.PI/180,R=118,v=.42
+ const x=R*Math.cos(E)*Math.sin(A),y=R*Math.sin(E),z=R*Math.cos(E)*Math.cos(A)
+ return {a,t,x,y:-y*Math.cos(v)+z*Math.sin(v),back:z*Math.cos(v)+y*Math.sin(v)<0}}
+const PLACES=TILT.flatMap((_,t)=>AROUND.map((_,a)=>P(a,t)))
+function dome(){
+ if(now.task!=='camera')return
+ const c=P(now.around,now.tilt),url=pics[0].value?.url,dot=p=>p.t===now.tilt?`<circle class="dot${p.back?' back':''}" cx="${p.x}" cy="${p.y}" r="5"/>`:''
+ const eye=`<line class="${c.back?'back':''}" x1="0" y1="0" x2="${c.x}" y2="${c.y}"/><circle class="eye" cx="${c.x}" cy="${c.y}" r="${[8,11,14][2-now.distance]}"/>`
+ const ring=TILT.map((d,t)=>{const E=d*Math.PI/180;return `<ellipse class="${t===now.tilt?'':'far'}" cx="0" cy="${-118*Math.sin(E)*Math.cos(.42)}" rx="${118*Math.cos(E)}" ry="${118*Math.cos(E)*Math.sin(.42)}"/>`}).join('')
+ const pic=url?`<image href="${esc(url)}" x="-52" y="-42" width="104" height="84"/>`:`<rect x="-42" y="-34" width="84" height="68" rx="8" fill="var(--higher)"/>`
+ $('dome').innerHTML=`<svg viewBox="-160 -128 320 250" aria-hidden="true">${ring}${PLACES.filter(p=>p.back).map(dot).join('')}${c.back?eye:''}${pic}${PLACES.filter(p=>!p.back).map(dot).join('')}${c.back?'':eye}</svg><b>${AROUND[now.around]}</b>`}
+function aim(e){const r=$('dome').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*320-160,y=(e.clientY-r.top)/r.width*320-128
+ const p=PLACES.reduce((b,p)=>{const d=(p.x-x)**2+(p.y-y)**2;return d<b.d?{d,p}:b},{d:1e9}).p
+ if(p.a!==now.around||p.t!==now.tilt){now.around=p.a;now.tilt=p.t;draw()}}
+$('dome').tabIndex=0;$('dome').setAttribute('role','application');$('dome').setAttribute('aria-label','Camera position: arrow keys move it')
+$('dome').onpointerdown=e=>{$('dome').setPointerCapture(e.pointerId);aim(e)}
+$('dome').onpointermove=e=>{if(e.buttons)aim(e)}
+$('dome').onkeydown=e=>{const m={ArrowRight:[1,0],ArrowLeft:[7,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(!m)return
+ e.preventDefault();now.around=(now.around+m[0])%8;now.tilt=Math.min(3,Math.max(0,now.tilt+m[1]));draw()}
+
+function draw(){
+ const t=task(),from=!!t.max
+ tiles(TASKS,now.task)
+ $('promptQ').textContent=t.q;$('prompt').placeholder=t.eg
+ $('cameraBox').hidden=now.task!=='camera'
+ const shape=from?now.shape:now.shape==='same'?'1:1':now.shape
+ $('shape').innerHTML=(from?picks('shape',[['same','<i style="width:20px;height:20px;border-style:dashed"></i>Same']],shape):'')+shapes('shape',['1:1','4:3','3:4','3:2','2:3','16:9','9:16'],shape)
+ $('size').innerHTML=picks('size',[['512','Draft'],['1k','1K'],['2k','2K']],now.size)
+ $('tilt').innerHTML=picks('tilt',HEIGHTS.map((h,i)=>[i,h]),now.tilt)
+ $('distance').innerHTML=picks('distance',['Close','Medium','Wide'].map((d,i)=>[i,d]),now.distance)
+ $('go').textContent=t.go
+ $('under').hidden=now.task==='cutout'||now.task==='camera'
+ drawPictures();words.draw()}
+function to(name,shape){
+ now.words[now.task]=$('prompt').value;now.tuned[now.task]=[$('steps').value,$('guidance').value]
+ if(!!TASKS[name].max!==!!task().max||shape)now.shape=shape||(TASKS[name].max?'same':'1:1')
+ now.task=name;$('prompt').value=now.words[name]||''
+ const [a,b]=now.tuned[name]||[task().steps||40,task().guidance||1];set('steps',a);set('guidance',b)
+ words.forget();draw()}
+function body(){
+ const f=new FormData(),max=task().max||0
+ f.set('task',now.task);f.set('prompt',$('prompt').value);f.set('shape',now.shape);f.set('size',now.size)
+ f.set('avoid',$('avoid').value);f.set('steps',$('steps').value);f.set('guidance',$('guidance').value)
+ for(const k of ['around','tilt','distance'])f.set(k,now[k])
+ for(const k of ['seed','width','height'])if($(k).value)f.set(k,$(k).value)
+ pics.slice(0,max).forEach((p,i)=>attach(f,`picture${i+1}`,p))
+ return f}
+const use=(r,name)=>{pics.forEach((p,i)=>p.set(i?null:{id:r.id,url:`files/${r.file}`}));to(name,'same');toForm()}
+studio({name:'Qwen Image',icon:'pic',like:j=>`${j.task==='camera'}${j.size}${j.width*j.height}${j.steps}${j.guidance>1}${Object.keys(j.inputs||{}).length}`,
+ llm:()=>words.draw(),
+ result:r=>`<div class="screen${r.clear?' checks':''}"><img src="files/${r.file}" alt="${esc(r.prompt||'Your picture')}"></div>
+ <div class="acts">${save(r.file,`qwen-image-${r.id.slice(0,6)}.png`)}${chip('data-use="edit"','brush','Change it')}${chip('data-use="camera"','cam','Move the camera')}${r.clear?'':chip('data-use="cutout"','pen','Cut out')}${chip('data-again="1"','again','Try again')}${chip(`data-del="${r.id}"`,'bin','Delete')}</div>${said(r.sent)}`,
+ live:j=>Object.keys(j.inputs||{}).length?`<div class="from checks">${Object.values(j.inputs).map(f=>`<img src="files/${f}" alt="">`).join('')}</div>`:'',
+ tile:r=>({img:`files/${r.id}.jpg`,alt:r.prompt||TASKS[r.task].name,tag:r.task==='make'?'':TASKS[r.task].name}),
+ act(d,r){
+  if(d.use)use(r,d.use)
+  if(d.again){
+   const kept=Object.entries(r.inputs||{})
+   pics.forEach((p,i)=>p.set(kept[i]?{id:r.id,role:kept[i][0],url:`files/${kept[i][1]}`}:null))
+   now.words[r.task]=r.prompt;now.tuned[r.task]=[r.steps,r.guidance];now.size=r.size
+   if(r.camera)[now.around,now.tilt,now.distance]=r.camera
+   if(now.task===r.task){$('prompt').value=r.prompt;set('steps',r.steps);set('guidance',r.guidance)}
+   to(r.task,r.shape);$('avoid').value=r.avoid;$('seed').value='';toForm()}}})
+$('avoid').oninput=()=>{if($('avoid').value&&$('guidance').value==='1')set('guidance',4)}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-task]'),p=e.target.closest('[data-pick]')
+ if(t)to(t.dataset.task)
+ if(p){const k=p.dataset.pick;now[k]=k==='shape'||k==='size'?p.dataset.value:+p.dataset.value;draw()}})
+$('form').onsubmit=e=>{e.preventDefault()
+ if(task().max&&!pics[0].value&&!pics.some(p=>p.value))return fail('Add a picture first.')
+ if(['make','clear','edit'].includes(now.task)&&!$('prompt').value.trim())return fail('Say what you want first.')
+ run(body())}
+draw()
+</script>
+</body>
+</html>

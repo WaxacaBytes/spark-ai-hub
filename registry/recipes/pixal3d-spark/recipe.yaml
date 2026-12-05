@@ -1,11 +1,11 @@
 name: "Pixal3D"
 slug: pixal3d-spark
-version: "1.0.0"
-description: "Generate high-fidelity 3D assets from a single image with Pixal3D — explicitly projects pixel features into 3D space on top of the TRELLIS.2 backbone for sharper geometry and PBR-ready textures."
+version: "2.0.0"
+description: "Turn one picture of an object, or up to four sides of it, into a textured 3D model on one page. Pixal3D follows the pixels of your picture closely, then you turn the model around and download it as GLB, OBJ, STL or PLY. Runs the same files as the agents' models. MIT (Pixal3D); the cut-out model RMBG-2.0 is for non-commercial use."
 author: "TencentARC"
 source: "spark-ai-hub"
 website: "https://github.com/TencentARC/Pixal3D"
-upstream: "https://github.com/WaxacaBytes/pixal3d-spark-ai-hub"
+upstream: "https://github.com/WaxacaBytes/pixal3d-api-spark-ai-hub"
 fork: "https://github.com/TencentARC/Pixal3D"
 category: 3d-gen
 categories:
@@ -14,13 +14,16 @@ tags:
   - 3d
   - image-to-3d
   - mesh
+  - multi-view
   - pbr
   - pixal3d
   - tencent
 logo: "/logos/pixal3d.png"
 requirements:
-  min_memory_gb: 32
-  recommended_memory_gb: 80
+  # Measured: one picture 33 GB at its highest, 45 once several sides are
+  # loaded too, 57 with Finest and a 4K texture on top.
+  min_memory_gb: 40
+  recommended_memory_gb: 64
   disk_gb: 45
   cuda_compute: "12.1"
 ui:
@@ -30,10 +33,13 @@ ui:
   port: 7860
   proxy: true
   path: "/"
+  health_path: "/health"
 docker:
   build: false
-  build_time_minutes: 8
   gpu: true
+load_seconds: 76
+render_seconds: 173
+render_workload: "one 1024x1024 picture, default settings, the first model after a launch; later ones take about two minutes"
 status: official
 release_date: "2026-05"
 requires_hf_token: true
@@ -52,7 +58,13 @@ cover:
   credit: "Pixal3D teaser, TencentARC"
   source: "https://github.com/TencentARC/Pixal3D/blob/master/assets/teaser.png"
 weights:
+  # The same files as pixal3d-api and pixal3d-mv-api, the models agents use.
   - repo: TencentARC/Pixal3D
-  - repo: Ruicheng/moge-2-vitl
-  - repo: briaai/RMBG-2.0
+    revision: b0cb2e1b794cab9aa0ac38a95d794a4d9337437f
   - repo: facebook/dinov3-vitl16-pretrain-lvd1689m
+    revision: ea8dc2863c51be0a264bab82070e3e8836b02d51
+  - repo: Ruicheng/moge-2-vitl
+    revision: 39c4d5e957afe587e04eec59dc2bcc3be5ecd968
+  - repo: briaai/RMBG-2.0
+    revision: 5df4c9c76d8170882c34f6986e848ee07fd0ba43
+    files: ["*.json", "*.py", "model.safetensors"]

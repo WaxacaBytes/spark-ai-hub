@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixal3D</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%235BBD10'/><path d='m12 5 6 3.500v7L12 19l-6-3.500v-7z M6 8.500l6 3.500 6-3.500 M12 12v7' fill='none' stroke='%230A2000' stroke-width='1.600' stroke-linejoin='round'/></svg>">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('spark-ai-hub-theme')||'dark'}catch{}</script>
+<link rel="stylesheet" href="common/studio.css">
+</head>
+<body>
+<form id="form">
+ <div><div class="q" id="question"></div><div class="slots" id="pictures"></div><div class="mine all" id="examples" hidden></div></div>
+ <div><div class="q">Detail</div><div class="seg" id="detail"></div></div>
+ <div><div class="q">Texture</div><div class="seg" id="texture"></div></div>
+ <details><summary>Fine-tune</summary><div class="grid">
+  <label class="slide" style="grid-template-columns:110px minmax(0,1fr) 76px"><span>Triangles</span><input type="range" id="triangles" min="100000" max="1000000" step="10000" value="1000000"><output></output></label>
+  <label class="slide"><span>Outline steps</span><input type="range" id="steps" min="1" max="50" value="12"><output></output></label>
+  <label class="slide"><span>Follow outline</span><input type="range" id="structure" min="1" max="10" step="0.1" value="7.5"><output></output></label>
+  <label class="slide"><span>Follow shape</span><input type="range" id="shape" min="1" max="10" step="0.1" value="7.5"><output></output></label>
+  <label class="slide" id="angleBox" style="grid-template-columns:110px minmax(0,1fr)"><span>Lens angle</span><input type="number" id="angle" min="1" max="170" step="0.5" placeholder="Automatic (degrees)"></label>
+  <label class="slide" style="grid-template-columns:110px minmax(0,1fr)"><span>Seed</span><input type="number" id="seed" min="0" max="2147483647" placeholder="Random"></label>
+ </div></details>
+</form>
+<script src="common/studio.js"></script>
+<script src="common/meshes.js"></script>
+<script>
+const TASKS={single:{icon:'cube',name:'From one picture'},'multi-view':{icon:'cubes',name:'From several sides'}}
+const now={task:'single',detail:'1024',texture:'2048'}
+const sides=['front','left','back','right'].map(k=>[k,slot(k,{name:k[0].toUpperCase()+k.slice(1),hint:k==='front'?'Choose or drop the front':`${k[0].toUpperCase()+k.slice(1)} side`.replace('Back side','Back'),onchange:()=>showExamples()})])
+const front=sides[0][1]
+const exampleRow=examples($('examples'),front)
+const showExamples=()=>{exampleRow();if(now.task!=='single')$('examples').hidden=true}
+function draw(){
+ tiles(TASKS,now.task)
+ const many=now.task==='multi-view'
+ $('question').textContent=many?'Which sides do you have?':'Which object?'
+ $('pictures').replaceChildren(...sides.filter(([k])=>many||k==='front').map(([,o])=>o.box))
+ $('detail').innerHTML=picks('detail',[['1024','Fine'],['1536','Finest']],now.detail)
+ $('texture').innerHTML=picks('texture',[['1024','1K'],['2048','2K'],['4096','4K']],now.texture)
+ $('pictures').style.gridTemplateColumns=many?'1fr 1fr':'1fr'
+ $('angleBox').hidden=many;showExamples()}
+studio({...mesh,name:'Pixal3D',like:j=>`${j.task}${j.resolution}${j.texture_size}${j.steps}`,results:showExamples,
+ again(r){now.task=r.task;now.detail=String(r.resolution);now.texture=String(r.texture_size)
+  for(const [k,o] of sides)o.set(r.inputs[k]?{id:r.id,url:`files/${r.inputs[k]}`}:null)
+  set('triangles',r.triangles);set('steps',r.steps);set('structure',r.structure_guidance);set('shape',r.shape_guidance)
+  $('angle').value=r.angle||'';$('seed').value='';draw();toForm()}})
+$('go').textContent='Make it 3D'
+document.addEventListener('click',e=>{const t=e.target.closest('[data-task]'),p=e.target.closest('[data-pick]')
+ if(t){now.task=t.dataset.task;draw()}
+ if(p){now[p.dataset.pick]=p.dataset.value;draw()}})
+$('form').onsubmit=e=>{e.preventDefault()
+ if(!front.value)return fail(now.task==='single'?'Choose a picture first.':'Add the front picture first.')
+ const f=new FormData()
+ f.set('task',now.task);for(const [k,o] of sides)if(now.task==='multi-view'||k==='front')attach(f,k,o)
+ f.set('resolution',now.detail);f.set('texture_size',now.texture);f.set('triangles',$('triangles').value)
+ f.set('steps',$('steps').value);f.set('structure_guidance',$('structure').value);f.set('shape_guidance',$('shape').value)
+ for(const k of ['angle','seed'])if($(k).value)f.set(k,$(k).value)
+ run(f)}
+draw()
+</script>
+</body>
+</html>

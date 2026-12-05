@@ -1,0 +1,10 @@
+The surroundings the 3D viewer can light a model with. All of them are CC0 1.0
+(public domain), created by Greg Zaal, Poly Haven (https://polyhaven.com):
+- forest.exr: https://polyhaven.com/a/ninomaru_teien
+- sunset.exr: https://polyhaven.com/a/venice_sunset
+- courtyard.exr: https://polyhaven.com/a/courtyard
+
+They are the ones of Pixal3D's own demo (assets/hdri in
+https://huggingface.co/spaces/TencentARC/Pixal3D, whose license.txt says the
+same), averaged down from 1024x512 to 512x256 and saved as half-float EXR with
+DWAB compression at level 300.

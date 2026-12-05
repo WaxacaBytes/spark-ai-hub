@@ -1,19 +1,39 @@
 services:
   hunyuan3d:
-    image: abelpc/hunyuan3d-spark:latest
+    # Hunyuan3D 2.1's own page, on the stock SGLang image. studio/, beside this
+    # file, is the page and its server; the engine under it is the agents'
+    # Hunyuan3D 2.1 (hy3dgen-hunyuan3d-21/engine), and the weights are the
+    # same files. ../../studio is what the Hub's studio pages share.
+    image: lmsysorg/sglang:v0.5.22-cu130
     container_name: spark-ai-hub-hunyuan3d
     # No published port: the front-door proxy reaches this container
     # by name on the shared network, so nothing can collide and the
     # whole Hub stays behind one port.
     networks:
       - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
     volumes:
-      - hunyuan3d-cache:/root/.cache/huggingface
-      - hunyuan3d-output:/workspace/Hunyuan3D-2.1/output
+      - ./studio:/studio:ro
+      - ../../studio:/studio-common:ro
+      - ../hy3dgen-hunyuan3d-21/engine:/engine:ro
+      - ../../../data/app-weights/hunyuan3d-spark/tencent/Hunyuan3D-2.1:/models/tencent/Hunyuan3D-2.1:ro
+      - ../../../data/app-weights/hunyuan3d-spark/facebook/dinov2-giant:/models/facebook/dinov2-giant:ro
+      - ../../../data/app-weights/hunyuan3d-spark/lllyasviel/Annotators:/models/lllyasviel/Annotators:ro
+      - ../../../data/app-weights/hunyuan3d-spark/ZhengPeng7/BiRefNet:/models/ZhengPeng7/BiRefNet:ro
     environment:
-      - GRADIO_ROOT_PATH=/run/hunyuan3d-spark
+      - PYTHONPATH=/studio-common:/engine
+      - MODELS=/models
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      - PYTHONDONTWRITEBYTECODE=1
+    ipc: host
+    shm_size: 16gb
+    entrypoint:
+      - python3
+    command:
+      - /studio/server.py
     deploy:
       resources:
         reservations:
@@ -22,10 +42,6 @@ services:
               count: all
               capabilities: [gpu]
     restart: unless-stopped
-
-volumes:
-  hunyuan3d-cache:
-  hunyuan3d-output:
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

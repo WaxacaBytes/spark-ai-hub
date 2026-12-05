@@ -1,11 +1,10 @@
 name: "MiniMax Music 3 Studio"
 slug: minimax-music3
-version: "1.1.0"
-description: "Write a song and hear it. MiniMax Music 3 turns tagged lyrics plus a structured caption into a full track with vocals, streaming chunk by chunk as it generates. Two interfaces on one engine: the Suno-style Studio composer, and a node canvas that exposes the same pipeline as an editable graph."
+version: "2.0.0"
+description: "Write a song and hear it, on one page. Start from an idea and the language model running in your Hub writes the words, bring your own lyrics, or make music without singing. Fill in a form, or lay songs out on a canvas and compare versions. Listen while it is being made, then download it or make a video to share. Songs run up to six minutes. Runs the same files as the agents' model."
 author: "MiniMax AI"
 source: "spark-ai-hub"
 website: "https://huggingface.co/MiniMaxAI/MiniMax-Music3"
-upstream: "https://github.com/WaxacaBytes/minimax-music3-spark-ai-hub"
 fork: "https://huggingface.co/spaces/MiniMaxAI/MiniMax-Music3-workflow"
 category: multi-modal
 categories:
@@ -16,14 +15,14 @@ tags:
   - text-to-music
   - lyrics
   - minimax
-  - gradio
   - diffusion
 icon: "🎵"
 logo: "/logos/minimax.png"
 requirements:
-  min_memory_gb: 48
-  recommended_memory_gb: 64
-  disk_gb: 55
+  # Measured: 52 GB once loaded, 61 at its highest while it makes a song.
+  min_memory_gb: 64
+  recommended_memory_gb: 80
+  disk_gb: 95
   cuda_compute: "12.1"
 ui:
   type: web
@@ -31,19 +30,19 @@ ui:
   # the app is served at /run/minimax-music3/ on the Hub's own port.
   port: 7860
   proxy: true
-  # Two Gradio Spaces mounted on one FastAPI app, which strips the
-  # prefix itself -- so the proxy must leave it on the request.
-  strip_prefix: false
   path: "/"
+  health_path: "/health"
 docker:
   build: false
   gpu: true
 status: community-verified
 release_date: "2026-08"
+load_seconds: 196
+render_seconds: 336
+render_workload: "one 59 s song with vocals, 30 steps, the first after a launch"
 requires_hf_token: false
 weights:
+  # The same files as vllmomni-minimax-music3, the model agents use.
   - repo: MiniMaxAI/MiniMax-Music3
     revision: 1b525ccb685ae809f33027c51c351eeb5833cf72
-    files: ["modular_model_index.json", "condition_encoder/*", "language_model/*", "rvq_depth_decoder/*", "scheduler/*", "tokenizer/*", "transformer/*", "vocoder/*"]
-  - repo: Qwen/Qwen3.5-4B
-    ignore: ["*.pth", "original/*"]
+    ignore: ["*.gif", "*.jpg", "*.mp3", "*.png", "*.wav", "*.webp", "assets/*", "docs/*"]

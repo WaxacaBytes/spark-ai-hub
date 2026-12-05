@@ -2,7 +2,8 @@ services:
   lance:
     # Everything ByteDance's Lance does, on one page, from the stock arm64
     # vLLM-Omni image. studio/, beside this file, is the page and its server,
-    # which loads both Lance checkpoints with vLLM-Omni's deploy/lance.yaml.
+    # which loads both Lance checkpoints with vLLM-Omni's deploy/lance.yaml;
+    # ../../studio is what the Hub's studio pages share.
     # v0.34.0 is the first release that runs Lance's video checkpoint.
     image: vllm/vllm-omni:v0.34.0-aarch64
     container_name: spark-ai-hub-lance
@@ -18,13 +19,12 @@ services:
     volumes:
       - ../../../data/app-weights/lance/bytedance-research/Lance:/models/Lance:ro
       - ./studio:/studio:ro
-      - lance-results:/data/results
+      - ../../studio:/studio-common:ro
     environment:
+      - PYTHONPATH=/studio-common
       - LANCE_MODEL=/models/Lance
-      - LANCE_RESULTS=/data/results
       # "Improve" asks whichever language model is running in the Hub, over the
       # shared network, with the key of the account that launched this app.
-      - HUB_URL=http://spark-ai-hub-proxy:9000
       - HUB_KEY=${SAH_API_KEY:-not-needed}
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
@@ -44,9 +44,6 @@ services:
               count: all
               capabilities: [gpu]
     restart: unless-stopped
-
-volumes:
-  lance-results:
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

@@ -21,7 +21,7 @@ from pathlib import Path
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 
-from daemon.services import audio_service, image_service, video_service
+from daemon.services import audio_service, image_service, mesh_service, video_service
 
 MAX_IMAGE_BYTES = image_service.MAX_INPUT_BYTES
 MAX_VIDEO_BYTES = video_service.MAX_VIDEO_INPUT_BYTES
@@ -110,6 +110,28 @@ def save(raw: bytes) -> dict:
     return {"kind": "image", "id": image_id,
             "width": width, "height": height,
             "path": f"{image_service.PUBLIC_PREFIX}/{image_id}.png"}
+
+
+def save_result(raw: bytes, model: str, seed: int | None) -> str:
+    """Store what one of the Hub's app pages made where the MCP tools put their
+    own results, as it is: a see-through picture stays see-through. Returns its name."""
+    if raw.startswith(b"\x89PNG"):
+        try:
+            return f"{image_service.store(raw, model, seed).image_id}.png"
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+            raise UploadError("That picture cannot be read.") from None
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WAVE":
+        folder, suffix = audio_service.AUDIO_DIR, ".wav"
+    elif raw[:4] == b"glTF":
+        folder, suffix = mesh_service.MESH_DIR, ".glb"
+    elif _is_mp4(raw):
+        folder, suffix = video_service.VIDEO_DIR, ".mp4"
+    else:
+        raise UploadError("Not a PNG, MP4, WAV or GLB.")
+    folder.mkdir(parents=True, exist_ok=True)
+    name = secrets.token_hex(16) + suffix
+    (folder / name).write_bytes(raw)
+    return name
 
 
 def is_upload(path: Path) -> bool:

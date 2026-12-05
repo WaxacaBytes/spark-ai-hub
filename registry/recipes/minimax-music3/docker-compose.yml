@@ -1,79 +1,36 @@
 services:
   minimax-music3:
-    # The runtime (CUDA 13 + torch 2.11 aarch64 + diffusers + the two adapted
-    # Space interfaces) is the prebuilt image, run as published; its source is
-    # runtime/Dockerfile in this recipe. The weights come from the Repos store
-    # (volumes below): only the seven components MiniMax-Music3's
-    # modular_model_index.json declares (~28 GB), not the repo's unused
-    # flowmatching_vae.pth / dav.pth / qwen_7B tree, plus the prompt composer.
-    # Upstream asks a hosted DeepSeek to draft the lyrics and structured
-    # caption; the Hub talks only to your Spark, so the drafting model
-    # (Qwen3.5-4B, bf16, ~9 GB, loaded lazily on first use) ships with it.
-    # overlay/ holds modular_model_index.json with every component pointed at
-    # /models/MiniMax-Music3 instead of the repo id: a repo id sends diffusers
-    # to the Hub's model_info() even with a full cache; a path never leaves
-    # the box.
-    image: ghcr.io/waxacabytes/minimax-music3-spark-ai-hub:1.1.0
+    # MiniMax Music 3's own page, on stock vLLM-Omni and the same weights as
+    # the agents' model (vllmomni-minimax-music3). studio/, beside this file,
+    # is the page, its server and the engine's settings (music3.yaml);
+    # ../../studio is what the Hub's studio pages share. The words are written
+    # by the language model running in the Hub, so none is loaded here.
+    image: vllm/vllm-omni:v0.34.0-aarch64
     container_name: spark-ai-hub-minimax-music3
     # No published port: the front-door proxy reaches this container
     # by name on the shared network, so nothing can collide and the
     # whole Hub stays behind one port.
     networks:
       - spark-ai-hub-net
-    working_dir: /app
-    # Both Spaces on one Gradio server: the Studio composer at / and the node
-    # canvas at /workflow, sharing the single resident pipeline that app.py
-    # loads at import time.
-    command:
-      - python3
-      - -c
-      - |
-        import os
-        import gradio as gr, uvicorn
-        from fastapi import FastAPI
-        from fastapi.responses import RedirectResponse
-        import app, app_canvas
-        # GRADIO_ROOT_PATH is only read by launch(), and mounting skips it --
-        # so the prefix the Hub serves this app under has to be threaded
-        # through FastAPI and both mounts by hand, or every asset URL the two
-        # Spaces emit points at the Hub's own root instead of the app.
-        ROOT = os.environ.get("GRADIO_ROOT_PATH", "")
-        # Starlette strips root_path off the incoming path itself, so this app
-        # wants the prefix left on the request -- hence `strip_prefix: false`
-        # in recipe.yaml. Mounting is what forces the hand-threading here:
-        # GRADIO_ROOT_PATH is only read by launch(), which mounting skips.
-        api = FastAPI(root_path=ROOT)
-        # Order matters: a sub-app mounted at "/" matches every path, so the
-        # canvas is mounted first and the bare "/workflow" gets an explicit
-        # redirect (a mount only serves its own trailing-slash form).
-        api.get("/workflow")(lambda: RedirectResponse(ROOT + "/workflow/"))
-        gr.mount_gradio_app(api, app_canvas.demo, path="/workflow",
-                            root_path=ROOT + "/workflow")
-        # Gradio 6 ignores `theme=`/`css=` on the Blocks constructor (they moved
-        # to launch()), and mounting skips launch() entirely. Passed explicitly
-        # here or the Space loses the Citrus theme and its CSS -- which is what
-        # hides whichever of the two logo variants the color scheme is not using.
-        gr.mount_gradio_app(api, app.demo, path="/", root_path=ROOT,
-                            theme=gr.themes.Citrus(), css=app.CSS)
-        uvicorn.run(api, host="0.0.0.0", port=7860)
-    environment:
-      GRADIO_ROOT_PATH: "/run/minimax-music3"
-      HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-1}"
-      TRANSFORMERS_OFFLINE: "${TRANSFORMERS_OFFLINE:-1}"
-      PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
-      GRADIO_ANALYTICS_ENABLED: "False"
-      # The upstream torch.compile + StaticCache fast path for the 8B
-      # autoregressive stage (~1.9x upstream). Off by default: it costs a
-      # multi-minute compile ladder at every launch. Set to 1 to trade launch
-      # time for generation speed.
-      LM_COMPILE: "0"
     # Weights come from the Hub's Repos (data/repos), not the image: before
     # every launch the Hub links the revisions recipe.yaml pins into this
     # app's own read-only view.
     volumes:
+      - ./studio:/studio:ro
+      - ../../studio:/studio-common:ro
       - ../../../data/app-weights/minimax-music3/MiniMaxAI/MiniMax-Music3:/models/MiniMax-Music3:ro
-      - ../../../data/app-weights/minimax-music3/Qwen/Qwen3.5-4B:/models/composer:ro
-      - minimax-music3-songs:/data/songs
+    environment:
+      - PYTHONPATH=/studio-common
+      - PYTHONDONTWRITEBYTECODE=1
+      - HUB_KEY=${SAH_API_KEY:-not-needed}
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+    ipc: host
+    shm_size: 16gb
+    entrypoint:
+      - python3
+    command:
+      - /studio/server.py
     deploy:
       resources:
         reservations:
@@ -82,9 +39,6 @@ services:
               count: all
               capabilities: [gpu]
     restart: unless-stopped
-
-volumes:
-  minimax-music3-songs:
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.

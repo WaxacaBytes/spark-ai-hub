@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from daemon.config import settings
-from daemon.services import auth_service
+from daemon.services import auth_service, proxy_service
 from daemon.services.connect_service import client_ip as _client_ip, request_scheme
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -179,7 +179,8 @@ async def logout(request: Request, response: Response):
 
 
 @router.get("/me")
-async def me(user: dict = Depends(current_user)):
+async def me(response: Response, user: dict = Depends(current_user)):
+    response.headers[proxy_service.USER_HEADER] = str(user["id"])     # the front door tells the apps
     usage = await auth_service.usage_summary(user["id"])
     return {
         **auth_service.public_user(user),

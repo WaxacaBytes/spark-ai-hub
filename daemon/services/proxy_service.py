@@ -74,6 +74,10 @@ async def ensure_network() -> None:
     await _run("docker", "network", "create", NETWORK)
 
 
+# Who is asking: the id of the signed-in account, for an app that keeps each
+# person's work apart (registry/studio). Only /api/auth/me may say it.
+USER_HEADER = "X-Sah-User"
+
 PROBE_HEADER = "X-Sah-Probe"
 _PROBE_TOKEN_FILE = settings.data_dir / "proxy-probe-token"
 
@@ -166,6 +170,10 @@ def render_caddyfile() -> str:
         "}",
         "",
         f":{settings.public_port} {{",
+        # Never what a client says of itself. This runs before every route
+        # below, the probe's included.
+        f"\trequest_header -{USER_HEADER}",
+        "",
     ]
 
     token = probe_token()
@@ -201,6 +209,7 @@ def render_caddyfile() -> str:
             lines += [
                 f"\t\tforward_auth {daemon} {{",
                 "\t\t\turi /api/auth/me",
+                f"\t\t\tcopy_headers {USER_HEADER}",
                 "\t\t\t@denied status 401 403",
                 "\t\t\thandle_response @denied {",
                 "\t\t\t\tredir * / 302",
