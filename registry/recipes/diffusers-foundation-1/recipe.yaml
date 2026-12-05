@@ -1,0 +1,57 @@
+name: "Foundation-1"
+slug: diffusers-foundation-1
+version: "1.0.0"
+description: "Make building blocks for a track from a description of the sound, in 44.1 kHz stereo: loops of 4 or 8 bars in the key and tempo you ask for, cut to repeat without a gap (Foundation-1), and single notes of one instrument to play in a sampler (Foundation-1.2 Keybeds). Your coding agents reach it through the Hub's music tool (generate_music), and the sounds land in My files. Stability AI Community License."
+author: "RoyalCities"
+source: "community"
+website: "https://huggingface.co/RoyalCities/Foundation-1"
+fork: "https://github.com/RoyalCities/RC-stable-audio-tools"
+category: multi-modal
+categories:
+  - multi-modal
+tags:
+  - openai-music
+  # bars with bpm and key, or note.
+  - text-to-loop
+  - music
+  - stable-audio
+  - diffusers
+  - fp16
+icon: "\U0001F3B9"
+logo: "/logos/foundation1-official.png"
+requirements:
+  # Measured 2026-12-04: 8 GB in all; a loop in 4 s, a note in 2 s.
+  min_memory_gb: 10
+  recommended_memory_gb: 12
+  disk_gb: 40
+  cuda_compute: "12.1"
+ui:
+  # No web page of its own: the Hub's MCP music tool calls its API. The page is
+  # its own app, foundation-1.
+  type: api-only
+  port: 30000
+  proxy: true
+  path: "/v1/models"
+  health_path: "/health"
+docker:
+  build: false
+  gpu: true
+status: experimental
+release_date: "2026-03"
+engine: "Diffusers"
+quantization: "FP16"
+weights_gb: 5.7
+weights:
+  # Foundation-1.2 Samples is left out: it makes both loops and notes, and the
+  # author has a model for each, these two.
+  - repo: RoyalCities/Foundation-1
+    revision: 7b10fbbbc1be2f54cbc5540aab89ee383bc94e4a
+    files: ["LICENSE.md", "README.md", "Master_Tag_Reference.md", "model_config.json", "Foundation_1.safetensors", "Foundation-1.2-Keybeds.safetensors"]
+  # Reads the prompt.
+  - repo: google-t5/t5-base
+    revision: a9723ea7f1b39c1eae772870f3b547bf6ef7e6c1
+    files: ["*.json", "spiece.model", "model.safetensors"]
+requires_hf_token: false
+audio_defaults:
+  notes: "Loops: 4 or 8 bars at 100, 110, 120, 128, 130, 140 or 150 BPM, in any major or minor key. Notes: C0 to C7, C4 is middle C. No drums, songs or singing. style is tags: an instrument (Synth Lead, Reese Bass, Grand Piano, Violin, Kalimba...), tone (Warm, Gritty, Wide, Airy...), for a loop what it plays (Melody, Chord Progression, Arp, Bassline, Simple, Complex...), then effects (Low Reverb, Medium Delay, High Phaser...) or Dry."
+  source: "https://huggingface.co/RoyalCities/Foundation-1"

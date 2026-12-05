@@ -34,6 +34,12 @@ docker:
   gpu: true
 status: official
 release_date: "2025-06"
+requires_hf_token: false
+weights:
+  # s3gen.safetensors is the slower decoder Turbo does not load.
+  - repo: ResembleAI/chatterbox-turbo
+    revision: 749d1c1a46eb10492095d68fbcf55691ccf137cd
+    ignore: ["s3gen.safetensors"]
 
 cover:
   image: real-chatterbox.jpg

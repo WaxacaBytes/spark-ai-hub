@@ -923,6 +923,10 @@ const MEDIA_LABELS = {
   'image-to-3d': 'Image to 3D',
   'multi-view': 'Multiple views',
   'music-generation': 'Music generation',
+  'music-editing': 'Covers and repaints',
+  'loop-generation': 'Loops and notes',
+  'speech-generation': 'Text to speech',
+  'voice-cloning': 'Voice cloning',
 }
 
 function CapabilityField({ capabilities }) {

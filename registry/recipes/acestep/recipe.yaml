@@ -34,6 +34,13 @@ docker:
   gpu: true
 status: community-verified
 release_date: "2026-02"
+requires_hf_token: false
+weights:
+  - repo: ACE-Music/Ace-Step1.5
+    revision: 19671f406d603126926c1b7e2adc169acbcade22
+  # The larger songwriter: plans the song before it is made.
+  - repo: ACE-Music/acestep-5Hz-lm-4B
+    revision: 0a3ec94b557aea7d508da38b31cfe7341f6ff737
 
 cover:
   image: real-acestep.jpg

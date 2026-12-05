@@ -1,0 +1,53 @@
+services:
+  foundation:
+    # Foundation-1 (loops) and Foundation-1.2 Keybeds (single notes) on the stock
+    # vLLM-Omni image, behind the endpoint vLLM-Omni serves music on: POST
+    # /v1/audio/speech with the sound in `instructions`; it comes back as a
+    # 44.1 kHz stereo WAV.
+    #
+    # vLLM-Omni serves Stable Audio Open, the model these were trained from, but
+    # reads only diffusers folders, and these are stable-audio-tools checkpoints
+    # (checked 2026-12-04, v0.34.0). engine/server.py, beside this file, loads them
+    # into the image's diffusers and writes the prompts the way the author's own
+    # app does. The image is unmodified.
+    image: vllm/vllm-omni:v0.34.0-aarch64
+    container_name: spark-ai-hub-diffusers-foundation-1
+    # No published port: the Hub reaches this container by name through its
+    # front door at /run/diffusers-foundation-1/.
+    networks:
+      - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ./engine:/engine:ro
+      - ../../../data/app-weights/diffusers-foundation-1/RoyalCities/Foundation-1:/models/RoyalCities/Foundation-1:ro
+      - ../../../data/app-weights/diffusers-foundation-1/google-t5/t5-base:/models/google-t5/t5-base:ro
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      - PYTHONDONTWRITEBYTECODE=1
+      - FOUNDATION=/models/RoyalCities/Foundation-1
+      - T5=/models/google-t5/t5-base
+      - PORT=30000
+    ipc: host
+    shm_size: 16gb
+    working_dir: /engine
+    entrypoint:
+      - python3
+    command:
+      - /engine/server.py
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true

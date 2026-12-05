@@ -57,6 +57,7 @@ const FAMILY = [
   ['mistral', 'mistral'], ['mimo', 'xiaomi'], ['ornith', 'ornith'], ['clef', 'cloudflare'],
   ['intern-decision', 'internlm'], ['comet', 'multiverse'], ['kandinsky', 'kandinsky'],
   ['moss-image', 'openmoss'], ['ltx', 'lightricks'], ['wan2', 'wan'],
+  ['acestep', 'acestep'], ['foundation-1', 'royalcities'], ['chatterbox', 'resemble'],
 ]
 
 const BY_AUTHOR = {
@@ -114,6 +115,9 @@ export const VENDOR_LABELS = {
   openmoss: 'OpenMOSS · MOSS-Image',
   lightricks: 'Lightricks · LTX',
   wan: 'Alibaba · Wan',
+  acestep: 'ACE-Step',
+  royalcities: 'RoyalCities · Foundation-1',
+  resemble: 'Resemble AI · Chatterbox',
   generic: 'More models',
 }
 

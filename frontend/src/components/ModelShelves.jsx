@@ -163,7 +163,7 @@ const MODEL_SORTS = [
   },
 ]
 
-const KIND_ORDER = ['image', '3D model', 'video', 'song', null]
+const KIND_ORDER = ['image', '3D model', 'video', 'song', 'loop', 'voice clip', null]
 const BOARD_ORDER = ['text-to-image', 'image-editing', 'image-to-3d', 'text-to-video', 'image-to-video']
 
 export function byRelease(a, b) {

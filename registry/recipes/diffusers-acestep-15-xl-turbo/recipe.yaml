@@ -1,0 +1,66 @@
+name: "ACE-Step 1.5 XL Turbo"
+slug: diffusers-acestep-15-xl-turbo
+version: "1.0.0"
+description: "Make songs of 10 seconds to 10 minutes, sung from your lyrics in 50+ languages or without singing, in 48 kHz stereo: the 4B Turbo model of ACE-Step 1.5. It follows a style, tempo, key and time signature, makes a cover of a song you give it, makes only a part of a song again, and borrows the sound of a reference song. Your coding agents reach it through the Hub's music tool (generate_music), and the songs land in My files. MIT License."
+author: "ACE-Step"
+source: "community"
+website: "https://huggingface.co/ACE-Music/acestep-v15-xl-turbo-diffusers"
+fork: "https://github.com/ACE-Step/ACE-Step-1.5"
+category: multi-modal
+categories:
+  - multi-modal
+tags:
+  - openai-music
+  - text-to-music
+  # Lyrics are optional: without them it makes music with no singing.
+  - instrumental
+  # bpm, key, time_signature and language.
+  - music-controls
+  # A cover of a song, or only a part of it made again.
+  - music-editing
+  # Borrows the sound of another song.
+  - sound-reference
+  - music
+  - ace-step
+  - diffusers
+  - bf16
+icon: "\U0001F3B5"
+logo: "/logos/acestep.png"
+requirements:
+  # Measured 2026-12-04: up to 16.3 GB on the GPU; 30 s of music in 3 to 4 s; loads in 62 s.
+  min_memory_gb: 20
+  recommended_memory_gb: 24
+  disk_gb: 45
+  cuda_compute: "12.1"
+ui:
+  # No web page of its own: the Hub's MCP music tool calls its API. The page is
+  # its own app, acestep.
+  type: api-only
+  port: 30000
+  proxy: true
+  path: "/v1/models"
+  health_path: "/health"
+docker:
+  build: false
+  gpu: true
+status: experimental
+release_date: "2026-04"
+engine: "Diffusers"
+params_b: 4
+quantization: "BF16"
+weights_gb: 11.5
+weights:
+  - repo: ACE-Music/acestep-v15-xl-turbo-diffusers
+    revision: 200ba991ae448051e14b0183157e35c2d27c9fb0
+  # What a cover reads its song with: the same in XL Turbo and XL SFT,
+  # but left out of the Turbo repo.
+  - repo: ACE-Music/acestep-v15-xl-sft-diffusers
+    revision: 4bf7b60a63b27144f539f980927eeb89f5f912b0
+    files: ["audio_tokenizer/*", "audio_token_detokenizer/*"]
+    into: ACE-Music/acestep-v15-xl-turbo-diffusers
+requires_hf_token: false
+audio_defaults:
+  seconds: 60
+  max_seconds: 600
+  notes: "Sings in 50+ languages (pass language). 8 steps, ACE-Step's own Turbo setting, so a song takes seconds."
+  source: "https://huggingface.co/ACE-Music/acestep-v15-xl-turbo-diffusers"

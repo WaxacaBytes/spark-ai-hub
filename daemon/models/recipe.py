@@ -67,6 +67,13 @@ MEDIA_CAPABILITIES = {
     # Takes the object's left, back and right views besides the front one.
     "multi-view": "multi-view",
     "text-to-music": "music-generation",
+    # A song made again in another style, or only a part of it.
+    "music-editing": "music-editing",
+    # Loops in a key and tempo, and single notes: for building a track from.
+    "text-to-loop": "loop-generation",
+    "text-to-speech": "speech-generation",
+    # Speaks in the voice of a short clip.
+    "voice-cloning": "voice-cloning",
 }
 
 
@@ -167,8 +174,9 @@ class RecipeVideoDefaults(BaseModel):
 
 
 class RecipeAudioDefaults(BaseModel):
-    """Generation settings a music model's documentation recommends."""
+    """Generation settings a music or speech model's documentation recommends."""
     seconds: int | None = None
+    max_seconds: int | None = None
     notes: str = ""
     source: str = ""
 
@@ -312,7 +320,7 @@ class Recipe(BaseModel):
     integration: RecipeIntegration | None = None
     image_defaults: RecipeImageDefaults | None = None  # image models only
     video_defaults: RecipeVideoDefaults | None = None  # video models only
-    audio_defaults: RecipeAudioDefaults | None = None  # music models only
+    audio_defaults: RecipeAudioDefaults | None = None  # music and speech models only
     lora: RecipeLora | None = None  # LoRA add-ons only; see RecipeLora
     source: str = "community"  # spark-ai-hub | official | community
     status: str = "experimental"

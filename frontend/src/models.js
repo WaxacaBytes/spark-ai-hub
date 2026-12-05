@@ -101,6 +101,8 @@ export function mediaKind(recipe) {
   if (caps.includes('image-to-3d')) return '3D model'
   if (caps.includes('image-generation') || caps.includes('image-editing')) return 'image'
   if (caps.includes('music-generation')) return 'song'
+  if (caps.includes('loop-generation')) return 'loop'
+  if (caps.includes('speech-generation')) return 'voice clip'
   return null
 }
 
@@ -129,14 +131,14 @@ export function modelKind(recipe) {
   if (isLora(recipe)) return 'lora'
   if (!isModel(recipe)) return null
   if (isAgentModel(recipe)) return 'llm'
-  const makes = { image: 'image', video: 'video', '3D model': '3d', song: 'audio' }[mediaKind(recipe)]
+  const makes = { image: 'image', video: 'video', '3D model': '3d', song: 'audio', loop: 'audio', 'voice clip': 'audio' }[mediaKind(recipe)]
   if (makes) return makes
   if (recipe.tags.includes('decision-model')) return 'decision'
   return recipe.tags.includes('speech') ? 'audio' : 'other'
 }
 
-// What an app is for. One can be for several things (ComfyUI makes pictures,
-// clips and 3D); what is for none of them is a tool.
+// What an app is for. One can be for several things (pictures and
+// clips, say); what is for none of them is a tool.
 export const APP_KINDS = [
   { id: 'chat', label: 'Chat' },
   { id: 'image', label: 'Image' },
@@ -250,7 +252,7 @@ export function speedLabel(recipe) {
 // those have been wrong: a slug named "dspark" whose active algorithm is
 // EAGLE, and drafters running with no matching tag at all. Only the literal
 // runtime flag can be trusted.
-const DRAFTER_LABELS = { dflash: 'DFlash', dspark: 'DSpark', mtp: 'MTP', eagle: 'EAGLE' }
+const DRAFTER_LABELS = { dflash: 'DFlash', dflash2: 'DFlash2', dspark: 'DSpark', mtp: 'MTP', eagle: 'EAGLE' }
 
 // "INT4" alone hides which quantization algorithm actually produced it —
 // GPTQ and AutoRound W4A16 are different builds, not the same one. The

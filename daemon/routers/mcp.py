@@ -1,4 +1,4 @@
-"""MCP server: web search, image, video, 3D and music generation, and typed decisions, for any agent.
+"""MCP server: web search, image, video, 3D, music and speech generation, and typed decisions, for any agent.
 
 Speaks MCP's Streamable HTTP transport in its stateless form, at POST /mcp:
 one JSON-RPC request per POST, no session id, no server-initiated stream (GET
@@ -57,7 +57,7 @@ SERVER_INFO = {
                    "mimeType": "image/png", "sizes": ["128x128"]}]} if _ICON.is_file() else {}),
 }
 KEEPALIVE_SECONDS = 10
-# How long get_image / get_video / get_3d / get_music / start_model hold a call open
+# How long get_image / get_video / get_3d / get_music / get_speech / start_model hold a call open
 # before answering "not done yet". Short enough for any client's tool timeout,
 # long enough that polling needs no sleep and a render takes a handful of calls.
 # Fixed on purpose: renders have exactly one shape (start, then collect), with
@@ -70,9 +70,9 @@ INSTRUCTIONS = (
     "from the Spark). Use these for anything current or beyond your training data, and "
     "cite the URLs you rely on. If web_search says SearXNG is not running, start it with "
     "start_model (model \"searxng\") and search again.\n\n"
-    "Generates and edits images, generates and edits videos, turns pictures into 3D models, and composes "
-    "music, with open models running on the user's DGX Spark. Call list_image_models / "
-    "list_video_models / list_3d_models to see which are running and how much memory is free "
+    "Generates and edits images, generates and edits videos, turns pictures into 3D models, composes "
+    "music and reads text aloud, with open models running on the user's DGX Spark. Call list_image_models / "
+    "list_video_models / list_3d_models / list_audio_models to see which are running and how much memory is free "
     "(memory_free_gb; a stopped model's fits_now says whether it would start now). A model "
     "marked `favorite` is the one the Spark's admin recommends: use it unless the user "
     "names another or it cannot do the job. A stopped model can be started with start_model; when memory is short, "
@@ -86,14 +86,14 @@ INSTRUCTIONS = (
     "Files in your own workspace: tools take URLs, never file paths or file contents, "
     "because the models run on the Spark. To use a file you have, call create_upload "
     "and run the curl command it returns; the JSON it prints has the `url` to pass to "
-    "edit_image or generate_video. To save a result into your workspace, call "
+    "edit_image, generate_video, generate_music or generate_speech. To save a result into your workspace, call "
     "create_download with its URL and run that curl command. Both links are one-off "
     "and short-lived: ask for a new one each time. A picture "
     "attached to the chat is not a file you can upload; ask the user to add it at "
     "<Hub address>/files and paste the link.\n\n"
-    "Every render works the same way: generate_image, edit_image, generate_video, generate_3d "
-    "and generate_music start a job and return its job_id at once. Then call get_image, "
-    "get_video, get_3d or get_music with that job_id. Each get call waits up to "
+    "Every render works the same way: generate_image, edit_image, generate_video, generate_3d, "
+    "generate_music and generate_speech start a job and return its job_id at once. Then call get_image, "
+    "get_video, get_3d, get_music or get_speech with that job_id. Each get call waits up to "
     f"{CHECK_WAIT} seconds and returns either the result or \"Not done yet\"; call it "
     "again with the same job_id until it returns the result or an error. No sleep is "
     "needed between calls. Keep calling in the same turn instead of telling the user "
@@ -128,7 +128,7 @@ _STEPS_HINT = (
 
 _MODEL_ARG = {"type": "string",
               "description": ("A model id from list_image_models, list_video_models, "
-                              "list_3d_models or list_decision_models, a music model, or "
+                              "list_3d_models, list_audio_models or list_decision_models, or "
                               "\"searxng\" for the search engine web_search runs on.")}
 
 _IMAGE_REFS = (
@@ -465,23 +465,56 @@ TOOLS = [
         "name": "generate_music",
         "title": "Generate music",
         "description": (
-            "Compose a song on the Spark: lyrics plus a style caption in, a stereo WAV out. "
-            "Put structure tags ([Verse], [Chorus], [Bridge], [Outro]) each on its own line "
-            "in the lyrics. Describe genre, instruments, tempo (BPM), mood and production "
-            "in style. Returns a job_id at once, not the song: then call get_music with it "
-            "until the song arrives (composing takes minutes). Do not start it again."
+            "Make music on the Spark, as a stereo WAV: a song with or without singing, a song "
+            "made again in another style (source), only a part of a song made again (source with "
+            "repaint_start and repaint_end), or building blocks for a track: a loop cut to repeat "
+            "(bars), or single notes (note). "
+            "Models differ: list_audio_models shows what each takes. "
+            "Returns a job_id at once, not the music: then call get_music with it "
+            "until it arrives (seconds to minutes). Do not start it again."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "lyrics": {"type": "string", "description": "The lyrics, with structure tags on their own lines."},
-                "style": {"type": "string", "description": "Genre, instrumentation, tempo, mood, production."},
+                "style": {"type": "string",
+                          "description": ("Genre, instruments, mood, voice, production. For a loop or a note: "
+                                          "tags separated by commas, the instrument first, then its tone, what "
+                                          "it plays and effects, e.g. \"Synth Lead, Warm, Wide, Arp, Low Reverb\".")},
+                "lyrics": {"type": "string",
+                           "description": ("The words to sing, with structure tags ([Verse], [Chorus], [Bridge], "
+                                           "[Outro]) on their own lines. Leave it out for music without singing.")},
                 "seconds": {"type": "integer", "minimum": 5, "maximum": audio_service.MAX_SECONDS,
-                            "description": "Maximum length; the model may end the song sooner. Omit for 30."},
+                            "description": ("A song's length (list_audio_models: max_seconds); some models may end "
+                                            "it sooner. Leave it out for the model's own, or with a source.")},
+                "bpm": {"type": "integer", "minimum": 30, "maximum": 300, "description": "Tempo."},
+                "key": {"type": "string", "description": "e.g. \"C minor\", \"F# major\"."},
+                "time_signature": {"type": "string", "enum": ["2", "3", "4", "6"],
+                                   "description": "Beats to the bar: 4 is 4/4, 3 is 3/4, 6 is 6/8."},
+                "language": {"type": "string", "description": "Of the lyrics, as a code: en, es, zh, ja..."},
+                "bars": {"type": "integer", "enum": [4, 8],
+                         "description": "Make a loop this many bars long, in `key` at `bpm`."},
+                "note": {"type": "string",
+                         "description": ("Make single notes of one instrument, 3 s each: \"C4\", or up to six "
+                                         "a semitone apart, \"C4, C#4, D4\".")},
+                "source": {"type": "string",
+                           "description": ("The song to work from: a URL from generate_music, an upload's URL "
+                                           "(create_upload, or My files) or a public http(s) sound URL. Alone, it "
+                                           "is made again in `style` with the melody kept (a cover). Give its "
+                                           "lyrics again in `lyrics`.")},
+                "cover_strength": {"type": "number", "minimum": 0, "maximum": 1,
+                                   "description": "How much of the source's melody a cover keeps (default 1, all)."},
+                "repaint_start": {"type": "number", "minimum": 0,
+                                  "description": "Make only the part of the source from this second again..."},
+                "repaint_end": {"type": "number", "minimum": 0,
+                                "description": "...to this one. The rest of the song stays as it is."},
+                "reference": {"type": "string",
+                              "description": "A song whose sound (voice, instruments, mix) to borrow. Same kinds of URL."},
                 "seed": {"type": "integer", "minimum": 0},
-                "model": {"type": "string", "description": "Omit to use whichever music model is running."},
+                "model": {"type": "string",
+                          "description": ("A model id from list_audio_models. Omit to use a running one that "
+                                          "can do what you ask.")},
             },
-            "required": ["lyrics", "style"],
+            "required": ["style"],
             "additionalProperties": False,
         },
     },
@@ -489,9 +522,9 @@ TOOLS = [
         "name": "get_music",
         "title": "Get music",
         "description": (
-            f"Collect the song job that generate_music started. Waits up to {CHECK_WAIT} s; "
-            "returns the song URL when done, or \"Not done yet\", in which case call "
-            "get_music again with the same job_id until it returns the song or an error."
+            f"Collect the job that generate_music started. Waits up to {CHECK_WAIT} s; "
+            "returns the music's URL when done, or \"Not done yet\", in which case call "
+            "get_music again with the same job_id until it returns the music or an error."
         ),
         "inputSchema": {
             "type": "object",
@@ -501,13 +534,66 @@ TOOLS = [
         },
     },
     {
+        "name": "generate_speech",
+        "title": "Generate speech",
+        "description": (
+            "Read text aloud on the Spark, as a WAV: in the model's own voice, or in the voice of "
+            "a short clip. The user must have the right to use that voice. list_audio_models shows "
+            "each speech model's languages and the sounds it can make, such as [laugh]. "
+            "Returns a job_id at once, not the speech: then call get_speech with it "
+            "until it arrives. Do not start it again."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "text": {"type": "string", "maxLength": audio_service.MAX_TEXT, "description": "What to say."},
+                "voice": {"type": "string",
+                          "description": ("A clip of one person speaking, about 10 s, whose voice to copy: an "
+                                          "upload's URL (create_upload, or My files), a URL from generate_speech "
+                                          "or a public http(s) sound URL. Omit for the model's own voice.")},
+                "watermark": {"type": "boolean", "default": True,
+                              "description": ("The model's inaudible mark that tells AI speech from real. "
+                                              "false only when the user asks for speech without it.")},
+                "seed": {"type": "integer", "minimum": 0},
+                "model": {"type": "string",
+                          "description": "A model id from list_audio_models. Omit to use whichever is running."},
+            },
+            "required": ["text"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_speech",
+        "title": "Get speech",
+        "description": (
+            f"Collect the job that generate_speech started. Waits up to {CHECK_WAIT} s; "
+            "returns the speech's URL when done, or \"Not done yet\", in which case call "
+            "get_speech again with the same job_id until it returns the speech or an error."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"job_id": {"type": "string"}},
+            "required": ["job_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "list_audio_models",
+        "title": "List audio models",
+        "description": ("List the Spark's music and speech models: what each makes and takes, and "
+                        "whether it is running; plus the memory free to start one."),
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+    },
+    {
         "name": "create_upload",
         "title": "Create upload link",
         "description": (
             "Get a one-time link to upload one image, MP4/MOV video or sound file (WAV, MP3, "
             "FLAC, Ogg) from your workspace to the Hub, without any key. Run the returned curl "
             "command with your file; it prints JSON whose `url` you then pass to edit_image "
-            "(images) or generate_video (image, video or audio). The link works once and expires in "
+            "(images), generate_video (image, video or audio), generate_music or generate_speech "
+            "(sounds). The link works once and expires in "
             f"{link_service.LINK_TTL // 60} minutes; call this again for each file."
         ),
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
@@ -517,14 +603,14 @@ TOOLS = [
         "title": "Create download link",
         "description": (
             "Get a short-lived link to download one of the user's Hub files (an image, "
-            "video, 3D model or song URL from the other tools, or an upload) into your workspace, "
+            "video, 3D model or sound URL from the other tools, or an upload) into your workspace, "
             "without any key. Run the returned curl command. The link expires in "
             f"{link_service.LINK_TTL // 60} minutes; call this again whenever you need it."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {"url": {"type": "string",
-                                   "description": "The Hub URL of the image, video, 3D model or song."}},
+                                   "description": "The Hub URL of the image, video, 3D model or sound."}},
             "required": ["url"],
             "additionalProperties": False,
         },
@@ -535,13 +621,13 @@ TOOLS = [
         "description": (
             "What the Hub knows about one of the user's files, from its URL alone: the model and "
             "LoRA that made it, the prompt, seed, size, how long it took and when. Use it on a "
-            "picture, clip, 3D model or song you were handed rather than made, e.g. to edit it "
+            "picture, clip, 3D model or sound you were handed rather than made, e.g. to edit it "
             "or make another like it."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {"url": {"type": "string",
-                                   "description": "The Hub URL of the image, video, 3D model, song or upload."}},
+                                   "description": "The Hub URL of the image, video, 3D model, sound or upload."}},
             "required": ["url"],
             "additionalProperties": False,
         },
@@ -551,13 +637,13 @@ TOOLS = [
         "name": "delete_file",
         "title": "Delete file",
         "description": (
-            "Delete one of the user's Hub files for good: an image, video, 3D model or song URL from "
+            "Delete one of the user's Hub files for good: an image, video, 3D model or sound URL from "
             "the other tools, or an upload. Only when the user asks for it; it cannot be undone."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {"url": {"type": "string",
-                                   "description": "The Hub URL of the image, video, 3D model, song or upload."}},
+                                   "description": "The Hub URL of the image, video, 3D model, sound or upload."}},
             "required": ["url"],
             "additionalProperties": False,
         },
@@ -638,7 +724,7 @@ TOOLS = [
         "name": "start_model",
         "title": "Start model",
         "description": (
-            "Start one of the Spark's stopped image, video, 3D, music or decision models, or "
+            "Start one of the Spark's stopped image, video, 3D, audio or decision models, or "
             "SearXNG (model \"searxng\"), the search engine web_search runs on, so the other "
             "tools can use it. Loading takes from under a minute to about 15 minutes for "
             f"the largest. Waits up to {CHECK_WAIT} s; returns once the model is ready, or "
@@ -658,7 +744,7 @@ TOOLS = [
         "name": "stop_model",
         "title": "Stop model",
         "description": (
-            "Stop a running image, video, 3D, music or decision model, or SearXNG (model "
+            "Stop a running image, video, 3D, audio or decision model, or SearXNG (model "
             "\"searxng\"), to free its memory, e.g. to start another with start_model. Refused "
             "while the model is rendering a job. Only these can be stopped here; LLMs and every "
             "other app are managed in the Hub."
@@ -811,20 +897,36 @@ async def call_tool(name: str, args: dict, origin: str, on_progress=None,
             return await _start_model(args, origin, on_progress, user)
         if name == "stop_model":
             return await _stop_model(args)
+        if name == "list_audio_models":
+            return _text(await _with_memory(await audio_service.list_models()))
         if name == "generate_music":
-            lyrics = str(args.get("lyrics") or "").strip()
-            style = str(args.get("style") or "").strip()
-            if not lyrics or not style:
-                raise image_service.ImageError("'lyrics' and 'style' are both required.")
-            slug = (await audio_service.pick_backend(str(args.get("model") or "").strip() or None)).slug
+            style, lyrics = (str(args.get(k) or "").strip() for k in ("style", "lyrics"))
+            if not style:
+                raise image_service.ImageError("'style' is required: what the music should sound like.")
+            extras = {k: args[k] for arguments in audio_service.TAKES.values() for k in arguments
+                      if args.get(k) not in (None, "")}
+            if extras.keys() & {"cover_strength", "repaint_start", "repaint_end"} and "source" not in extras:
+                raise image_service.ImageError("cover_strength, repaint_start and repaint_end need a 'source'.")
+            slug = (await audio_service.pick_backend(str(args.get("model") or "").strip() or None,
+                                                     lyrics=bool(lyrics), extras=set(extras))).slug
             job_id = image_service.start_job("music", lambda: audio_service.generate(
                 lyrics=lyrics, style=style, seconds=_int(args, "seconds"), seed=_int(args, "seed"),
-                model=slug, user=user), slug, user)
+                model=slug, user=user, extras=extras), slug, user)
             return _started("get_music", job_id, slug)
-        if name in ("get_image", "get_music"):
+        if name == "generate_speech":
+            text, voice = (str(args.get(k) or "").strip() for k in ("text", "voice"))
+            if not text or len(text) > audio_service.MAX_TEXT:
+                raise image_service.ImageError(f"'text' is required, up to {audio_service.MAX_TEXT} characters.")
+            slug = (await audio_service.pick_backend(str(args.get("model") or "").strip() or None, makes="speech",
+                                                     extras={"voice"} if voice else set())).slug
+            job_id = image_service.start_job("speech", lambda: audio_service.speak(
+                text=text, voice=voice or None, seed=_int(args, "seed"), model=slug, user=user,
+                watermark=args.get("watermark") is not False), slug, user)
+            return _started("get_speech", job_id, slug)
+        if name in ("get_image", "get_music", "get_speech"):
             info = await image_service.check_job(_job_id(args), CHECK_WAIT, user)
-            if info["kind"] == "music":
-                return await _with_file(_music_result(info, origin), info, lambda r: f"{r['audio_id']}.wav")
+            if info["kind"] in ("music", "speech"):
+                return await _with_file(_audio_result(info, origin), info, lambda r: f"{r['audio_id']}.wav")
             return await _with_file(_image_result(info, origin), info, lambda r: f"{r.image_id}.png")
         if name == "get_file_info":
             return await _file_info(media_store.master(await _own_file(args, user)), origin)
@@ -989,7 +1091,7 @@ async def _startable(args: dict) -> str:
     installed = _startable_slugs() & await get_installed_slugs()
     if slug not in installed:
         raise image_service.ImageError(
-            f"'{slug}' is not an installed image, video, 3D, music or decision model, or "
+            f"'{slug}' is not an installed image, video, 3D, audio or decision model, or "
             f"SearXNG. Installed: {', '.join(sorted(installed)) or 'none'}.")
     return slug
 
@@ -1134,7 +1236,7 @@ async def _file_info(file_name: str, origin: str) -> dict:
 
 
 _KIND_NAMES = {"image": "image", "video": "video", "mesh": "3D model (GLB)",
-               "splat": "3D Gaussian splat (PLY)", "audio": "song"}
+               "splat": "3D Gaussian splat (PLY)", "audio": "sound"}
 
 
 def _took(seconds: float) -> str:
@@ -1261,21 +1363,22 @@ def _splat_result(info: dict, splat: dict, origin: str) -> dict:
             "structuredContent": {**splat, "url": url}, "isError": False}
 
 
-def _music_result(info: dict, origin: str) -> dict:
+def _audio_result(info: dict, origin: str) -> dict:
+    kind = info["kind"]                 # "music" or "speech"
     if info["status"] == "failed":
-        return _text(info.get("error") or f"Music job {info['job_id']} failed.", is_error=True)
+        return _text(info.get("error") or f"{kind.capitalize()} job {info['job_id']} failed.", is_error=True)
     if info["status"] != "completed":
-        return _not_done("get_music", info["job_id"],
-                         f"still composing on {info['model']} ({info['elapsed']}s so far)",
+        return _not_done(f"get_{kind}", info["job_id"],
+                         f"still working on {info['model']} ({info['elapsed']}s so far)",
                          {k: v for k, v in info.items() if k != "result"})
-    song = info["result"]
-    url = f"{origin}{audio_service.PUBLIC_PREFIX}/{song['audio_id']}.wav"
-    lines = [f"Music: {url}", f"Model: {song['model']}",
-             f"Length: {song['seconds']}s", f"Seed: {song['seed']}"]
-    if song.get("took_s") is not None:
-        lines.append(_took(song["took_s"]))
+    sound = info["result"]
+    url = f"{origin}{audio_service.PUBLIC_PREFIX}/{sound['audio_id']}.wav"
+    lines = [f"{kind.capitalize()}: {url}", f"Model: {sound['model']}",
+             f"Length: {sound['seconds']}s", f"Seed: {sound['seed']}"]
+    if sound.get("took_s") is not None:
+        lines.append(_took(sound["took_s"]))
     return {"content": [{"type": "text", "text": "\n".join(lines)}],
-            "structuredContent": {**song, "url": url}, "isError": False}
+            "structuredContent": {**sound, "url": url}, "isError": False}
 
 
 async def _own_file(args: dict, user: dict | None) -> str:
@@ -1284,7 +1387,7 @@ async def _own_file(args: dict, user: dict | None) -> str:
         raise image_service.ImageError("Files need a signed-in Hub account behind this connection.")
     file_name = media_store.name_in_url(str(args.get("url") or ""))
     if not file_name:
-        raise image_service.ImageError("'url' must be a Hub image, video, 3D model or song URL "
+        raise image_service.ImageError("'url' must be a Hub image, video, 3D model or sound URL "
                                        "(.../images/<id>.png, /videos/<id>.mp4, /meshes/<id>.glb "
                                        "(or .obj.zip / .stl / .ply), /splats/<id>.ply (or .spz) "
                                        "or /audio/<id>.wav).")
@@ -1305,7 +1408,7 @@ async def _link_tool(name: str, args: dict, origin: str, user: dict | None) -> d
         curl = f"curl -sS --data-binary @<your file> '{link}'"
         text = (f"Upload link (one file, expires in {minutes} minutes):\n{link}\n\n"
                 f"Run: {curl}\n"
-                "It prints JSON; pass its `url` to edit_image or generate_video. Images up to "
+                "It prints JSON; pass its `url` to the tool that needs the file. Images up to "
                 f"{upload_service.MAX_IMAGE_BYTES // 2**20} MB, MP4/MOV videos up to "
                 f"{upload_service.MAX_VIDEO_BYTES // 2**20} MB, sounds up to "
                 f"{upload_service.MAX_AUDIO_BYTES // 2**20} MB. A refused file leaves the link usable.")

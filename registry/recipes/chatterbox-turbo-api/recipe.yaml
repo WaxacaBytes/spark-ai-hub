@@ -1,0 +1,53 @@
+name: "Chatterbox Turbo"
+slug: chatterbox-turbo-api
+version: "1.0.0"
+description: "Read text aloud in English, in the model's own voice or in one copied from a clip of 5 to 15 seconds, with sounds such as [laugh], [sigh] or [cough] wherever you write them: Resemble AI's Chatterbox Turbo. Only use voices you have the right to use. What it says carries Resemble's inaudible PerTh watermark unless you ask your agent to leave it out. Your coding agents reach it through the Hub's speech tool (generate_speech), and the recordings land in My files. MIT License."
+author: "Resemble AI"
+source: "community"
+website: "https://huggingface.co/ResembleAI/chatterbox-turbo"
+fork: "https://github.com/resemble-ai/chatterbox"
+category: multi-modal
+categories:
+  - multi-modal
+tags:
+  - openai-speech
+  - text-to-speech
+  # voice: a clip to copy.
+  - voice-cloning
+  - speech
+  - chatterbox
+  - fp32
+icon: "\U0001F5E3"
+logo: "/logos/chatterbox.png"
+requirements:
+  # Measured 2026-12-04: 3 GB on the GPU, 4.5 GB in all; 21.6 s of speech in 6.8 s.
+  min_memory_gb: 6
+  recommended_memory_gb: 8
+  disk_gb: 35
+  cuda_compute: "12.1"
+ui:
+  # No web page of its own: the Hub's MCP speech tool calls its API. The page is
+  # its own app, chatterbox-turbo.
+  type: api-only
+  port: 30000
+  proxy: true
+  path: "/v1/models"
+  health_path: "/health"
+docker:
+  build: false
+  gpu: true
+status: experimental
+release_date: "2025-12"
+engine: "PyTorch"
+params_b: 0.35
+quantization: "FP32"
+weights_gb: 3.0
+weights:
+  # s3gen.safetensors is the slower decoder Turbo does not load.
+  - repo: ResembleAI/chatterbox-turbo
+    revision: 749d1c1a46eb10492095d68fbcf55691ccf137cd
+    ignore: ["s3gen.safetensors"]
+requires_hf_token: false
+audio_defaults:
+  notes: "English only. Sounds it makes where you write them: [laugh] [chuckle] [sigh] [gasp] [cough] [sniff] [groan] [shush] [clear throat]. The clip in voice needs more than 5 s of one person speaking; the first 15 s are used."
+  source: "https://huggingface.co/ResembleAI/chatterbox-turbo"

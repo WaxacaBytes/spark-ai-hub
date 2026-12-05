@@ -34,6 +34,16 @@ docker:
   gpu: true
 status: community-verified
 release_date: "2026-03"
+requires_hf_token: false
+weights:
+  # Foundation-1.2's two checkpoints are left out: the app was made for the first.
+  - repo: RoyalCities/Foundation-1
+    revision: 7b10fbbbc1be2f54cbc5540aab89ee383bc94e4a
+    files: ["LICENSE.md", "README.md", "Master_Tag_Reference.md", "model_config.json", "Foundation_1.safetensors"]
+  # Reads the prompt.
+  - repo: google-t5/t5-base
+    revision: a9723ea7f1b39c1eae772870f3b547bf6ef7e6c1
+    files: ["*.json", "spiece.model", "model.safetensors"]
 
 cover:
   image: real-foundation1.jpg

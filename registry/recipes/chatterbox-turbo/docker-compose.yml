@@ -11,10 +11,19 @@ services:
       GRADIO_ROOT_PATH: "/run/chatterbox-turbo"
       PORT: "7860"
       HF_HOME: "/root/.cache/huggingface"
+      HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-1}"
+      TRANSFORMERS_OFFLINE: "${TRANSFORMERS_OFFLINE:-1}"
       GRADIO_TEMP_DIR: "/outputs/gradio"
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
     volumes:
-      - chatterbox-turbo-hf-home:/root/.cache/huggingface
+      - ../../../data/app-weights/chatterbox-turbo/hub:/root/.cache/huggingface/hub:ro
+      - ./start.py:/opt/start.py:ro
       - chatterbox-turbo-outputs:/outputs
+    # Resemble's page downloads its sample voice from the internet to be built at
+    # all. start.py leaves that out, then runs the image's own /opt/launch.py.
+    command: ["python", "/opt/start.py"]
     deploy:
       resources:
         reservations:
@@ -25,7 +34,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  chatterbox-turbo-hf-home:
   chatterbox-turbo-outputs:
 
 # Created by the Hub, shared by every app, and never torn down with any

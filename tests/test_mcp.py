@@ -115,7 +115,7 @@ class McpProtocolTests(unittest.TestCase):
         self.assertEqual(names, {"generate_image", "edit_image", "get_image",
                                  "list_image_models", "generate_video", "get_video",
                                  "list_video_models", "get_prompt_guide", "generate_3d", "get_3d", "list_3d_models",
-                                 "generate_music", "get_music",
+                                 "generate_music", "get_music", "generate_speech", "get_speech", "list_audio_models",
                                  "create_upload", "create_download", "delete_file", "delete_lora", "get_file_info",
                                  "start_model", "stop_model", "web_search", "web_fetch",
                                  "decide", "list_decision_models"})
@@ -1302,12 +1302,14 @@ class UnifiedVideoEditAndMusicTests(unittest.TestCase):
         with mock.patch.object(audio_service, "pick_backend",
                                mock.AsyncMock(return_value=SimpleNamespace(slug="m"))), \
                 mock.patch.object(audio_service, "generate", mock.AsyncMock(return_value=song)), \
+                mock.patch.object(audio_service, "speak", mock.AsyncMock(return_value=song)), \
                 mock.patch.object(image_service, "pick_backend",
                                   mock.AsyncMock(return_value=SimpleNamespace(slug="i"))), \
                 mock.patch.object(image_service, "run", mock.AsyncMock(return_value=picture)):
             for start, args, get, expect in (
                     ("generate_music", {"lyrics": "[Verse]\nla", "style": "lofi"}, "get_music",
                      f"/audio/{'c' * 32}.wav"),
+                    ("generate_speech", {"text": "Hello."}, "get_speech", f"/audio/{'c' * 32}.wav"),
                     ("generate_image", {"prompt": "a cat"}, "get_image", "/images/abc.png"),
                     ("edit_image", {"prompt": "red", "images": ["/images/x.png"]}, "get_image",
                      "/images/abc.png")):
@@ -1326,7 +1328,7 @@ class UnifiedVideoEditAndMusicTests(unittest.TestCase):
         for tool in mcp.TOOLS:
             self.assertNotIn("wait_seconds", tool["inputSchema"].get("properties", {}), tool["name"])
 
-    def test_generate_music_needs_lyrics_and_style(self):
+    def test_generate_music_needs_a_style(self):
         r = self.client.post("/mcp", json=_rpc("tools/call", {
             "name": "generate_music", "arguments": {"lyrics": "x"}}))
         self.assertTrue(r.json()["result"]["isError"])
@@ -1340,6 +1342,96 @@ class UnifiedVideoEditAndMusicTests(unittest.TestCase):
                          ["text-to-video", "video-editing"])
         self.assertEqual(Recipe(name="m", slug="m", tags=["openai-music", "text-to-music"]).media_capabilities,
                          ["music-generation"])
+
+
+class AudioModelTests(unittest.TestCase):
+    """Which music or speech model a request goes to, and what it is sent."""
+
+    RECIPES = {
+        "songs-only": ["openai-music", "text-to-music"],
+        "songs": ["openai-music", "text-to-music", "instrumental", "music-controls", "music-editing",
+                  "sound-reference"],
+        "loops": ["openai-music", "text-to-loop"],
+        "voices": ["openai-speech", "text-to-speech", "voice-cloning"],
+        "reader": ["openai-speech", "text-to-speech"],
+        "an-app": ["text-to-music", "tts"],
+    }
+
+    def setUp(self):
+        from daemon.models.recipe import Recipe
+        recipes = {slug: Recipe(name=slug, slug=slug, tags=tags) for slug, tags in self.RECIPES.items()}
+        self.installed = set(recipes)
+        for target, value in (("get_recipes", lambda: recipes),
+                              ("get_installed_slugs", mock.AsyncMock(side_effect=lambda: self.installed)),
+                              ("is_recipe_running", mock.AsyncMock(return_value=False)),
+                              ("pick_ready", mock.AsyncMock(side_effect=lambda able, what: able[0]))):
+            patch = mock.patch.object(audio_service, target, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def pick(self, model=None, **kwargs):
+        return asyncio.run(audio_service.pick_backend(model, **kwargs)).slug
+
+    def test_a_request_goes_to_a_model_that_can_do_it(self):
+        self.installed = {"songs-only", "songs", "loops", "voices", "reader"}
+        self.assertEqual(self.pick(lyrics=False), "songs")                      # MiniMax needs lyrics
+        self.assertEqual(self.pick(lyrics=True, extras={"source"}), "songs")
+        self.assertEqual(self.pick(lyrics=False, extras={"bars", "key", "bpm"}), "loops")
+        self.assertEqual(self.pick(lyrics=False, extras={"note"}), "loops")
+        self.assertEqual(self.pick("loops", lyrics=False), "loops")
+        self.assertEqual(self.pick(makes="speech", extras={"voice"}), "voices")
+
+    def test_what_a_model_cannot_do_is_said(self):
+        for model, kwargs, why in (
+                ("songs-only", {"extras": {"bpm"}}, "does not take bpm"),
+                ("songs-only", {"lyrics": False}, "needs lyrics"),
+                ("songs", {"extras": {"bars"}}, "not loops or notes"),
+                ("loops", {"lyrics": True}, "does not sing"),
+                ("loops", {"lyrics": False, "extras": {"source"}}, "does not take source"),
+                ("reader", {"makes": "speech", "extras": {"voice"}}, "cannot copy a voice"),
+                ("voices", {}, "not an installed music model"),
+                ("an-app", {}, "not an installed music model"),
+                ("songs", {"makes": "speech"}, "not an installed speech model")):
+            with self.subTest(model=model, **kwargs), self.assertRaisesRegex(image_service.ImageError, why):
+                self.pick(model, **kwargs)
+        self.installed = {"songs-only"}
+        with self.assertRaisesRegex(image_service.ImageError, "songs-only does not take source"):
+            self.pick(extras={"source"})
+
+    def test_list_says_what_each_takes(self):
+        models = {m["model"]: m for m in asyncio.run(audio_service.list_models())}
+        self.assertNotIn("an-app", models)
+        self.assertEqual(models["songs-only"]["lyrics"], "required")
+        self.assertEqual(models["songs"]["lyrics"], "optional")
+        self.assertEqual(models["loops"]["takes"], ["bars", "bpm", "key", "note"])
+        self.assertEqual(models["voices"]["tool"], "generate_speech")
+
+    def test_bodies(self):
+        songs = audio_service.backends()["songs"]
+        self.assertEqual(
+            audio_service.music_body(lyrics="", style="lofi", seconds=999, seed=3, backend=songs, extras={"bpm": 90}),
+            {"input": "", "instructions": "lofi", "seed": 3, "response_format": "wav",
+             "seconds": audio_service.DEFAULT_MAX_SECONDS, "bpm": 90})
+
+    def test_sounds_are_sent_as_data_and_the_rest_as_given(self):
+        async def render(backend, body, sounds, user, prompt):
+            return backend.slug, body, sounds, prompt
+        with mock.patch.object(audio_service, "_render", render):
+            slug, body, sounds, prompt = asyncio.run(audio_service.generate(
+                lyrics="la", style="jazz", seconds=None, seed=1, model=None, user=OWNER,
+                extras={"source": "/audio/x.wav", "repaint_start": 2, "repaint_end": 5}))
+            self.assertEqual((slug, sounds, prompt), ("songs", {"source": "/audio/x.wav"}, "jazz\n\nla"))
+            self.assertEqual((body["repaint_start"], body["repaint_end"]), (2, 5))
+            self.assertNotIn("source", body)
+            self.assertEqual(asyncio.run(audio_service.generate(
+                lyrics="", style="Bass, Warm", seconds=None, seed=1, model=None,
+                extras={"key": "A minor", "bars": 4, "bpm": 120}))[3], "Bass, Warm, A minor, 4 bars, 120 BPM")
+            slug, body, sounds, _ = asyncio.run(audio_service.speak(
+                text="Hi.", voice="/audio/v.wav", seed=2, model=None, user=OWNER))
+            self.assertEqual((slug, body, sounds), ("voices", {"input": "Hi.", "seed": 2, "response_format": "wav"},
+                                                    {"ref_audio": "/audio/v.wav"}))
+            self.assertIs(asyncio.run(audio_service.speak(
+                text="Hi.", voice=None, seed=2, model=None, watermark=False))[1]["watermark"], False)
 
 
 class StartStopModelTests(unittest.TestCase):
@@ -1401,7 +1493,7 @@ class StartStopModelTests(unittest.TestCase):
             for slug in ("llm", "open-webui"):
                 result = self.call(name, model=slug)
                 self.assertTrue(result["isError"])
-                self.assertIn("not an installed image, video, 3D, music or decision model, or SearXNG",
+                self.assertIn("not an installed image, video, 3D, audio or decision model, or SearXNG",
                               result["content"][0]["text"])
         self.launch.assert_not_called()
         self.stop.assert_not_called()

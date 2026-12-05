@@ -10,17 +10,25 @@ services:
     environment:
       GRADIO_ROOT_PATH: "/run/acestep"
       PORT: "7860"
-      HF_HOME: "/root/.cache/huggingface"
-      HF_HUB_OFFLINE: "0"
-      TRANSFORMERS_OFFLINE: "0"
+      HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-1}"
+      TRANSFORMERS_OFFLINE: "${TRANSFORMERS_OFFLINE:-1}"
       ACESTEP_CONFIG_PATH: "acestep-v15-turbo"
       ACESTEP_LM_MODEL_PATH: "acestep-5Hz-lm-4B"
       ACESTEP_LLM_BACKEND: "pt"
       ACESTEP_INIT_SERVICE: "true"
       TOKENIZERS_PARALLELISM: "false"
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
     volumes:
-      - acestep-checkpoints:/app/checkpoints
-      - acestep-hf-cache:/root/.cache/huggingface
+      # File by file: the app writes its own version of the model's code beside them.
+      - ../../../data/app-weights/acestep/ACE-Music/Ace-Step1.5/acestep-v15-turbo/config.json:/app/checkpoints/acestep-v15-turbo/config.json:ro
+      - ../../../data/app-weights/acestep/ACE-Music/Ace-Step1.5/acestep-v15-turbo/model.safetensors:/app/checkpoints/acestep-v15-turbo/model.safetensors:ro
+      - ../../../data/app-weights/acestep/ACE-Music/Ace-Step1.5/acestep-v15-turbo/silence_latent.pt:/app/checkpoints/acestep-v15-turbo/silence_latent.pt:ro
+      - ../../../data/app-weights/acestep/ACE-Music/Ace-Step1.5/vae:/app/checkpoints/vae:ro
+      - ../../../data/app-weights/acestep/ACE-Music/Ace-Step1.5/Qwen3-Embedding-0.6B:/app/checkpoints/Qwen3-Embedding-0.6B:ro
+      - ../../../data/app-weights/acestep/ACE-Music/Ace-Step1.5/acestep-5Hz-lm-1.7B:/app/checkpoints/acestep-5Hz-lm-1.7B:ro
+      - ../../../data/app-weights/acestep/ACE-Music/acestep-5Hz-lm-4B:/app/checkpoints/acestep-5Hz-lm-4B:ro
       - acestep-outputs:/app/gradio_outputs
       - acestep-lora:/app/lora_output
     shm_size: "2gb"
@@ -34,8 +42,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  acestep-checkpoints:
-  acestep-hf-cache:
   acestep-outputs:
   acestep-lora:
 

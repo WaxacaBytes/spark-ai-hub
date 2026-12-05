@@ -12,12 +12,21 @@ services:
       PORT: "7860"
       FOUNDATION_MODELS_ROOT: "/models"
       FOUNDATION_OUTPUT_DIR: "/outputs"
-      HF_HOME: "/root/.cache/huggingface"
+      HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-1}"
+      TRANSFORMERS_OFFLINE: "${TRANSFORMERS_OFFLINE:-1}"
       GRADIO_TEMP_DIR: "/outputs/gradio"
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
     volumes:
-      - foundation-1-models:/models
-      - foundation-1-hf-home:/root/.cache/huggingface
+      - ../../../data/app-weights/foundation-1/RoyalCities/Foundation-1:/models/Foundation-1:ro
+      # The app asks for "t5-base", which is this folder when run from here.
+      - ../../../data/app-weights/foundation-1/google-t5/t5-base:/opt/RC-stable-audio-tools/t5-base:ro
+      - ./start.py:/opt/start.py:ro
       - foundation-1-outputs:/outputs
+    # The image's /opt/launch.py downloads the model into its folder. start.py
+    # hands it the files above instead, then runs it.
+    command: ["python", "/opt/start.py"]
     deploy:
       resources:
         reservations:
@@ -28,8 +37,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  foundation-1-models:
-  foundation-1-hf-home:
   foundation-1-outputs:
 
 # Created by the Hub, shared by every app, and never torn down with any
