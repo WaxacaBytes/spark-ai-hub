@@ -28,7 +28,7 @@ For every AI tool that lacks official ARM64 + CUDA support, we maintain isolated
 
 This applies across the hub:
 
-- **Multimodal models** — Qwen Image, MiniCPM-o, SpatialEdit, Deep Live Cam: all rebuilt with native ARM64 CUDA libraries
+- **Multimodal models** — Qwen Image, Deep Live Cam: all rebuilt with native ARM64 CUDA libraries
 - **Audio/voice tools** — Chatterbox, Voicebox, Foundation 1: native compilation, no Rosetta
 - **Speculative decoding** — DFlash integration built from source into vLLM ARM64 images for accelerated inference
 - **Community quantizations** — GGUF and FP8 checkpoints from the community, curated and verified to run within the Spark's VRAM budget

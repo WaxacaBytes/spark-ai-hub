@@ -78,14 +78,10 @@ covers stand for.
   https://github.com/Mintplex-Labs/anything-llm
 - **real-chatterbox.jpg** — Chatterbox Turbo key art, Resemble AI  
   https://github.com/resemble-ai/chatterbox/blob/master/Chatterbox-Turbo.jpg
-- **real-comfyui.jpg** — ComfyUI running locally  
-  https://www.comfy.org/
 - **real-deep-live-cam.jpg** — Deep-Live-Cam demo reel, hacksider  
   https://github.com/hacksider/Deep-Live-Cam/blob/main/media/streamers.gif
 - **real-facefusion.jpg** — FaceFusion project preview  
   https://github.com/facefusion/facefusion/blob/master/.github/preview.png
-- **real-firered.jpg** — FireRed Image Edit showcase, FireRed Team  
-  https://github.com/FireRedTeam/FireRed-Image-Edit
 - **real-flowise.jpg** — Flowise agentflow demo, FlowiseAI  
   https://github.com/FlowiseAI/Flowise/blob/main/images/flowise_agentflow.gif
 - **real-foundation1.jpg** — Foundation-1 banner, RoyalCities  
@@ -106,12 +102,8 @@ covers stand for.
   https://docs.openwebui.com/
 - **real-pixal3d.jpg** — Pixal3D teaser, TencentARC  
   https://github.com/TencentARC/Pixal3D/blob/master/assets/teaser.png
-- **real-qwen-angles.jpg** — Multiple-Angles LoRA demo, fal  
-  https://huggingface.co/fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA
 - **real-qwen-image.jpg** — Qwen-Image 2512 showcase, Alibaba  
   https://huggingface.co/Qwen/Qwen-Image-2512
-- **real-spatialedit.jpg** — SpatialEdit task figure, EasonXiao-888  
-  https://github.com/EasonXiao-888/SpatialEdit/blob/main/assets/task_definition.png
 - **real-trellis2.jpg** — TRELLIS.2 teaser, Microsoft  
   https://github.com/microsoft/TRELLIS.2/blob/main/assets/teaser.webp
 - **real-voicebox.jpg** — Voicebox site artwork, Jamie Pine  

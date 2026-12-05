@@ -111,8 +111,6 @@ MODEL_COVERS: dict[tuple[str, float], dict] = {
 
 # ── one picture per application recipe ────────────────────────────────
 APP_COVERS: dict[str, dict] = {
-    "comfyui-spark": local("app-comfyui", "banners/comfyui-spark.jpg",
-        "A ComfyUI node graph — the app's own interface.", "contain"),
     "facefusion-spark": local("app-facefusion", "banners/facefusion-spark.png",
         "FaceFusion's own project artwork."),
     "hunyuan3d-spark": local("app-hunyuan3d", "banners/hunyuan3d-spark.png",
@@ -135,24 +133,16 @@ APP_COVERS: dict[str, dict] = {
         "Resemble AI's Chatterbox Multilingual key art, from the project's README.", "contain"),
     "deep-live-cam": local("app-deep-live-cam", "banners/apps/deep-live-cam.jpg",
         "A frame from Deep-Live-Cam's own demo reel."),
-    "firered-image-edit": local("app-firered", "banners/apps/firered.jpg",
-        "A portrait-editing showcase from FireRed Image Edit's model card."),
     "foundation-1": local("app-foundation1", "banners/apps/foundation1.jpg",
         "Foundation-1's banner from its Hugging Face model card.", "contain"),
     "lance": local("app-lance", "banners/apps/lance.jpg",
         "ByteDance's Lance logo art. The model card's video previews are only 288px wide, too small to use as a cover.", "contain"),
-    "minicpm-o": local("app-minicpm-o", "banners/apps/minicpm-o.jpg",
-        "A video-understanding demo from MiniCPM-o's README.", "contain"),
     "onyx": local("app-onyx", "banners/apps/onyx.jpg",
         "A frame from Onyx's own product demo.", "contain"),
     "pixal3d-spark": local("app-pixal3d", "banners/apps/pixal3d.jpg",
         "Pixal3D's teaser image, from TencentARC's repository."),
     "qwen-image-2512": local("app-qwen-image", "banners/apps/qwen-image.jpg",
         "Qwen-Image 2512's showcase grid, from Alibaba's model card.", "contain"),
-    "qwen-image-perspective": local("app-qwen-angles", "banners/apps/qwen-angles.jpg",
-        "A frame from the Multiple-Angles LoRA's animation grid, showing one subject re-shot from many camera angles.", "contain"),
-    "spatialedit": local("app-spatialedit", "banners/apps/spatialedit.jpg",
-        "A camera-control edit from SpatialEdit's repository."),
     "voicebox": local("app-voicebox", "banners/apps/voicebox.jpg",
         "Voicebox's own site artwork.", "contain"),
 }

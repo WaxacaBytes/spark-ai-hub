@@ -5,14 +5,9 @@ import yaml
 
 RECIPES = Path(__file__).resolve().parent.parent / "registry" / "recipes"
 
-# Apps that resolve model names internally (inside their own code) rather than
-# on the command line, so their weights cannot be baked in without a hand-written
-# repo list. They download at first launch and are the only recipes allowed to
-# keep a model cache volume.
-RUNTIME_DOWNLOAD_APPS = {
-    "acestep", "chatterbox-turbo", "firered-image-edit", "foundation-1",
-    "hunyuan3d-spark", "onyx", "spatialedit",
-}
+# Onyx resolves its embedding models inside its own code and downloads them at
+# first launch. It is the only recipe allowed to keep a model cache volume.
+RUNTIME_DOWNLOAD_APPS = {"onyx"}
 
 HF_CACHE_HINTS = ("huggingface", "hf_home", "/workspace/cache", "/root/.cache/hf")
 

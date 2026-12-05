@@ -70,7 +70,6 @@ start it with `SPARK_AI_HUB_AUTH_ENABLED=false`.
 |-----|-------------|-----|
 | Open WebUI + Ollama | Chat with local LLMs | Yes |
 | vLLM (Qwen 3.5) | High-performance LLM inference (8 model sizes) | Yes |
-| ComfyUI | Image & video generation workflows | Yes |
 | FaceFusion | Face swap & enhancement | Yes |
 | Hunyuan3D 2.1 | Image to 3D model generation | Yes |
 | TRELLIS 2 | Text/image to 3D generation | Yes |

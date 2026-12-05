@@ -20,7 +20,6 @@ BANNERS = [
     "qwen-basketball.png",
     "qwen-driving.png",
     "qwen-coder.png",
-    "comfyui-spark.jpg",
     "facefusion-spark.png",
     "ollama-openwebui.png",
     "hunyuan3d-spark.png",

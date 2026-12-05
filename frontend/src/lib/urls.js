@@ -25,7 +25,7 @@ export function hubOrigin() {
  * Proxied apps are served by the Hub itself under /run/{slug}/, so the link is
  * root-relative and needs no host at all — it works over the LAN, Tailscale
  * and a tunnel unchanged. The handful of recipes that still publish a host
- * port of their own (ComfyUI, Open WebUI, Flowise, …) can only be linked
+ * port of their own (Open WebUI, Flowise, …) can only be linked
  * host:port; that is reachable when the reader is on the same network as the
  * Spark, and nothing the Hub prints can make it reachable when they are not.
  * The hostname at least follows the page instead of being hardcoded, and the
