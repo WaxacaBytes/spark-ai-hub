@@ -113,6 +113,35 @@ def _weights_from_compose(recipe_dir: Path) -> list[RecipeWeights]:
     return list(weights.values())
 
 
+# A container's name is a hostname on the Hub's network: the front door dials
+# spark-ai-hub-<slug> by it, and a DNS label holds at most 63 characters. A
+# longer name starts and serves, but the proxy cannot resolve it (502), so
+# such a recipe is refused here, with the reason, instead of hanging on
+# "starting" (2026-12-06: -cyber-frost-fp8-dflash2-looped2, 70 characters).
+MAX_CONTAINER_NAME = 63
+
+
+def container_names(recipe_dir: Path, slug: str) -> list[str]:
+    """Every container the recipe's compose names (spark-ai-hub-<slug> when it names none)."""
+    compose = recipe_dir / "docker-compose.yml"
+    try:
+        services = (yaml.safe_load(compose.read_text()) or {}).get("services") or {} if compose.is_file() else {}
+    except Exception:
+        services = {}
+    names = [str(s["container_name"]) for s in services.values() if isinstance(s, dict) and s.get("container_name")]
+    return names or [f"spark-ai-hub-{slug}"]
+
+
+def check_container_names(recipe_dir: Path, slug: str) -> None:
+    for name in container_names(recipe_dir, slug):
+        if len(name) > MAX_CONTAINER_NAME:
+            raise ValueError(
+                f"container name {name} is {len(name)} characters; a hostname label takes at most "
+                f"{MAX_CONTAINER_NAME}, so the Hub could not reach it. Shorten the slug "
+                f"(at most {MAX_CONTAINER_NAME - len('spark-ai-hub-')} characters) or container_name."
+            )
+
+
 def load_recipes() -> dict[str, Recipe]:
     global _recipes
     _recipes = {}
@@ -127,6 +156,7 @@ def load_recipes() -> dict[str, Recipe]:
             with open(yaml_path) as f:
                 data = yaml.safe_load(f)
             recipe = Recipe(**data)
+            check_container_names(recipe_dir, recipe.slug)
             if recipe.context_tokens is None:
                 # An engine given no context flag serves the model's native
                 # window, which the recipe states as its integration's
