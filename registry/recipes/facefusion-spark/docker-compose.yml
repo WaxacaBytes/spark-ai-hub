@@ -28,8 +28,13 @@ services:
     # whole Hub stays behind one port.
     networks:
       - spark-ai-hub-net
-    # Results are saved to the output volume unless the page says otherwise.
-    command: ["python", "facefusion.py", "run", "--execution-providers", "cuda", "--output-path", "/output"]
+    # One FaceFusion per Hub account (router/router.py): each person gets
+    # their own copy of this command, with its own uploads, settings and
+    # results in a folder only that copy can read. Nothing is kept on the
+    # Spark: a copy whose tab has been closed for 30 minutes stops and its
+    # folder is deleted, and Stop deletes the container with everything.
+    # Download a result from the page before leaving.
+    command: ["python", "/router/router.py", "python", "facefusion.py", "run", "--execution-providers", "cuda"]
     environment:
       GRADIO_ROOT_PATH: "/run/facefusion-spark"
       # Nothing is downloaded at run time: FaceFusion fetches a missing model
@@ -39,7 +44,7 @@ services:
       # FaceFusion's models, from the Hub's Repos (data/repos): before every
       # launch the Hub links the revisions recipe.yaml pins into one folder.
       - ../../../data/app-weights/facefusion-spark/facefusion/models-3.0.0:/facefusion/.assets/models:ro
-      - facefusion-output:/output
+      - ./router:/router:ro
     deploy:
       resources:
         reservations:
@@ -48,9 +53,6 @@ services:
               count: all
               capabilities: [gpu, video]
     restart: unless-stopped
-
-volumes:
-  facefusion-output:
 
 # Created by the Hub, shared by every app, and never torn down with any
 # single one of them -- hence external.
