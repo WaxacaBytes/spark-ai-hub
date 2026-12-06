@@ -88,6 +88,18 @@ services:
       # states. The cookbook expects about 27-31 GiB left for everything else.
       - --mem-fraction-static
       - "0.65"
+      # The share above is a ceiling: by itself SGLang fills it with a
+      # 1.53M-token cache. 1M of context plus one prefill chunk is all a
+      # request can use, so the cache stops there.
+      - --max-total-tokens
+      - "1056768"
+      # At most 5 requests at once. Each takes 5 DeltaNet state slots; the
+      # other 25 keep earlier prompts cached for reuse. Left to itself SGLang
+      # makes 130 slots (26 requests).
+      - --max-running-requests
+      - "5"
+      - --max-mamba-cache-size
+      - "50"
       - --linear-attn-prefill-backend
       - flashinfer
       - --linear-attn-decode-backend

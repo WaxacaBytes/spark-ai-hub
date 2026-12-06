@@ -1,0 +1,89 @@
+name: "Qwen4-35B-A3B FP8 DFlash2"
+slug: tensorfold-qwen4-35b-a3b-fp8-dflash2
+version: "1.0.0"
+description: "Alibaba's Qwen4-35B-A3B, released 2026-12-03: a 35B mixture of experts (3B active) that reads text and images, served by TensorFold's Zig engine (tensorfold-native, its Flash Next family) following Mia's AI Lab Qwen4-35B FP8 recipe v1.1 of 2026-12-06 (TensorFold 1.3.8 with Mia's sm_121 kernels and drowzeys's DFlash2 adaptation). Qwen's own FP8 weights (128x128 block-FP8 routed experts); at load the engine re-quantizes the dense, attention, hyper-connection and head projections to 1x64 FP8 groups (Mia's defaults, slightly lossy). Drafted by the SGLang team's DFlash2 model (RadixArk), every draft verified by the model. Sixteen requests decode together; the first holds a contiguous 524,288-token window and the others share 256-token pages of one FP8 KV pool (on an otherwise idle Spark 16,383 pages, 4.2M tokens, 59 GiB at most), taken as requests need them: about 45 GiB at start, growing under load toward all memory free at launch. The n-gram (PLE) table is read from disk, not held in GPU memory. Images work as OpenAI image_url parts (PNG, JPEG, WebP; 50 a request), as do tool calling (including tool_choice \"required\"), JSON-schema structured output and reasoning (off, low, high, xhigh); the chain-of-thought arrives in reasoning_content. There is no prompt cache in this layout: every request prefills its whole prompt (about 5,000 tokens a second)."
+author: "Alibaba Cloud + RadixArk"
+source: "community"
+website: "https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8"
+upstream: "https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark"
+category: llm
+logo: "/logos/qwen.png"
+tags:
+  - llm
+  - moe
+  - tensorfold
+  - fp8
+  - qwen
+  - multimodal
+  - vision
+  - reasoning
+  - coding
+  - agentic
+  - tool-use
+  - structured-output
+  - speculative-decoding
+  - dflash2
+  - long-context
+requirements:
+  # 38.2 GiB model + the first stream's 7.8 GiB window at start; the other
+  # streams' KV pages come out of what is free (TENSORFOLD_MEMORY_RESERVE_GIB=2).
+  min_memory_gb: 56
+  recommended_memory_gb: 128
+  disk_gb: 63
+  cuda_compute: "12.1"
+ui:
+  type: api-only
+  port: 8888
+  proxy: true
+  path: "/v1/models"
+docker:
+  build: false
+  gpu: true
+status: experimental
+engine: "TensorFold"
+# Effort levels its chat template takes (daemon/models/reasoning.py).
+reasoning: "qwen4"
+params_b: 35
+active_params_b: 3
+arch: moe
+quantization: "FP8"
+speculative_method: "dflash2"
+artificial_analysis_index: 25
+weights_gb: 61.0
+weights:
+  - repo: Qwen/Qwen4-35B-A3B-FP8
+    revision: 4d35041fcd017a5608bd83bb65388757919d029c
+  - repo: RadixArk/Qwen4-35B-A3B-Dflash2
+    revision: cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7
+release_date: "2026-12-03"
+requires_hf_token: false
+tokens_per_second: 80.6
+tokens_per_second_editing: 390.6
+editing_workload: "code-edit"
+benchmarks:
+  prose: 60.38
+  explainer: 78.82
+  code: 125.43
+  code-edit: 390.64
+concurrent:
+  requests: 5
+  tokens_per_second: 220.1
+  measured: "2026-12-06"
+context_length: 524288
+tested_on:
+  dgx_os: "7.2"
+  date: "2026-12-06"
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "Qwen/Qwen4-35B-A3B-FP8"
+  max_context: "524288"
+  api_key: "<API_KEY>"
+  curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"Qwen/Qwen4-35B-A3B-FP8\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a quicksort in Python.\"}], \"max_tokens\": 4096}'"
+
+cover:
+  image: qwen-35b.jpg
+  caption: "The Qwen capybara bench-pressing. Shared by Qwen models of 35B parameters."
+  fit: contain
+  grade: false
+  credit: "cfahlgren1/flux-qwen-capybara — a FLUX.1-dev LoRA recreating the Qwen capybara · FLUX.1-dev non-commercial licence"
+  source: "https://huggingface.co/cfahlgren1/flux-qwen-capybara"

@@ -55,6 +55,24 @@ class BuildViewTests(unittest.TestCase):
         self.assertEqual((blobs / f"{SHA_A}-config.json").read_text(), "orig")
         self.assertEqual((blobs / f"{SHA_A}-tok.json").read_text(), "t-a")
 
+    def test_overlay_link_names_a_file_of_the_view(self):
+        # Qwen4 keeps tokenizer.json under tokenizer-compat/; an engine that
+        # reads it from the root gets a link, within a repo or from another.
+        (self.recipe_dir / "overlay" / "org" / "model" / "sub").mkdir()
+        os.symlink("../../extra/tok.json", self.recipe_dir / "overlay" / "org" / "model" / "sub" / "from-b.json")
+        os.symlink("model.safetensors", self.recipe_dir / "overlay" / "org" / "model" / "same.safetensors")
+        view = self._build([RecipeWeights(repo=A, revision=SHA_A), RecipeWeights(repo=B, revision=SHA_B)])
+        for base in (view / "org" / "model", view / "hub" / "models--org--model" / "snapshots" / SHA_A):
+            self.assertEqual((base / "same.safetensors").read_text(), "w")
+            self.assertFalse((base / "same.safetensors").is_symlink())             # a hardlink, not a copy of the link
+            self.assertEqual((base / "same.safetensors").stat().st_ino, (base / "model.safetensors").stat().st_ino)
+            self.assertEqual((base / "sub" / "from-b.json").read_text(), "t-b")
+
+    def test_overlay_link_outside_the_view(self):
+        os.symlink("../../../etc/passwd", self.recipe_dir / "overlay" / "org" / "model" / "x")
+        with self.assertRaises(ValueError):
+            self._build([RecipeWeights(repo=A, revision=SHA_A)])
+
     def test_into_a_repo_the_recipe_does_not_load(self):
         with self.assertRaises(ValueError):
             self._build([RecipeWeights(repo=B, revision=SHA_B, into="org/missing")])

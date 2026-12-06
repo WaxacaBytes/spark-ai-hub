@@ -50,6 +50,10 @@ const BUILD_TOKENS = new Set([
   // FP4 checkpoint with drowzeys's Keys attention-projection overlay. Another
   // uncensored build, in the same row as the other uncensored builds.
   'keys',
+  // `looped2` / `looped3` mark the Qwen4-35B-A3B builds of Mia's LOOP_PASSES=2|3:
+  // the same checkpoint with a 23 MB sidecar that runs the middle layers two or
+  // three times. A build of the model, in its row.
+  'looped2', 'looped3',
 ])
 
 // ── Kinds ─────────────────────────────────────────────────────────────

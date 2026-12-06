@@ -1018,14 +1018,26 @@ def build_view(slug: str) -> int:
             count += 1
     from daemon.services.registry_service import get_recipe_dir
     overlay = (get_recipe_dir(slug) or Path("/nonexistent")) / "overlay"
-    for src in sorted(p for p in overlay.rglob("*") if p.is_file()) if overlay.is_dir() else []:
+    entries = sorted(p for p in overlay.rglob("*") if p.is_symlink() or p.is_file()) if overlay.is_dir() else []
+    for src in entries:
         parts = src.relative_to(overlay).parts
         repo = "/".join(parts[:2])
         if repo not in shas or len(parts) < 3:
             shutil.rmtree(tmp)
             raise ValueError(f"overlay/{'/'.join(parts)}: {repo} is not a repo this recipe loads.")
+        real = None
+        if src.is_symlink():
+            # A link names a file the view already holds, read from where the
+            # link sits in the repo's folder (tokenizer-compat/tokenizer.json,
+            # or ../../Org/Repo/file of another repo this recipe loads): the
+            # view links that file here too, nothing is copied.
+            named = Path(os.path.normpath(tmp / parts[0] / parts[1] / Path(*parts[2:]).parent / os.readlink(src)))
+            if not (named.is_relative_to(tmp) and named.is_file()):
+                shutil.rmtree(tmp)
+                raise ValueError(f"overlay/{'/'.join(parts)} names {os.readlink(src)}, which is not in this app's view.")
+            real = os.path.realpath(named)
         for base in places(repo):
-            put(base / Path(*parts[2:]), copy=src)
+            put(base / Path(*parts[2:]), real=real, copy=None if real else src)
     if recipe and recipe.lora and recipe.lora.convert is not None and is_store_lora(slug):
         # The publisher's file, rewritten into the names and layout the base
         # reads: a file of the view's own, not a link into the store.

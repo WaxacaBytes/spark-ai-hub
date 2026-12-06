@@ -1,0 +1,116 @@
+services:
+  tensorfold:
+    # Qwen4-35B-A3B Cyber-Frost FP8 DFlash2 on TensorFold's Zig engine (tensorfold-native,
+    # Flash Next family, one GPU): Mia's AI Lab Qwen4-35B FP8 recipe v1.1, CYBER=1
+    # mode, pinned to commit 7d12c29 (2026-12-06):
+    #   https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark
+    #   https://x.com/MiaAI_lab/status/2129600925107196219
+    # The engine is their scripts/rebuild.sh build of TensorFold/Dockerfile.source
+    # (CUDA 13.0.2, Zig 0.17.0, libjpeg-turbo 3.1.4.1, libwebp 1.6.0) plus the
+    # libtfgrammar step of their PR #7 (tool_choice "required" and JSON schema),
+    # published pre-built (no weights) from
+    # github.com/WaxacaBytes/tensorfold-qwen4-35b-spark-ai-hub (tag v1.1-7d12c29):
+    # Mia publishes no image. Their start.sh / scripts/config.sh defaults are
+    # written out below as plain serve flags and TF_FLASHNEXT_* / TENSORFOLD_*
+    # variables. Not taken: their sudo drop_caches before start.
+    image: ghcr.io/waxacabytes/tensorfold-qwen4-35b-spark-ai-hub@sha256:2209383e1313c10e8809fa90216b2d72fe8810c8c878b49be87ed3f573c1a630
+    container_name: spark-ai-hub-tensorfold-qwen4-35b-a3b-cyber-frost-fp8-dflash2
+    networks:
+      - spark-ai-hub-net
+    ipc: host
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view. Qwen4 keeps tokenizer.json and the chat
+    # template under tokenizer-compat/; the engine reads them from the
+    # checkpoint's root, so this recipe's overlay/ links them there (what
+    # Mia's start.sh copies).
+    volumes:
+      - ../../../data/app-weights/tensorfold-qwen4-35b-a3b-cyber-frost-fp8-dflash2/Blackfrost-AI/Cyber-Frost-35B-FP8:/models/Cyber-Frost-35B-FP8:ro
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TENSORFOLD_NO_UPDATE_CHECK=1
+      # Memory the engine leaves free when it sizes the KV pool.
+      - TENSORFOLD_MEMORY_RESERVE_GIB=2
+      # KV: 256-token pages; lane 0 contiguous, lanes 1-15 paged.
+      - TF_FLASHNEXT_KV_PAGES=256
+      - TF_FLASHNEXT_KV_PAGES_ALL=0
+      # Built-in MTP settings (Mia's defaults, kept though DFlash2 drafts).
+      - TF_FLASHNEXT_CONFIDENCE=-0.35
+      - TF_FLASHNEXT_DRAFTS=6
+      - TF_FLASHNEXT_DRAFTS_GREEDY=8
+      - TF_FLASHNEXT_GRAPH_TAIL=1
+      # DFlash2 is incompatible with decode CUDA graphs: start.sh forces 0.
+      - TF_FLASHNEXT_DECODE_GRAPH=0
+      - TF_FLASHNEXT_WINDOW_GRAPH_PARITY=1
+      - TF_FLASHNEXT_GATHER_EARLY=1
+      - TF_FLASHNEXT_PREFILL_MTP_LEAN=1
+      - TF_FLASHNEXT_GDN_CHAIN_TPR=0
+      - TF_FLASHNEXT_WARM_AHEAD=1
+      - TF_FLASHNEXT_FUSED_SPLIT=1
+      - TF_FLASHNEXT_ATTN_LANES=1
+      # Load-time 1x64 FP8 groups for dense, hyper-connection, head and pooled
+      # projections and the decode MoE (Mia's defaults; slightly lossy).
+      - TF_FLASHNEXT_DENSE_FP8=1
+      - TF_FLASHNEXT_HC_FP8=1
+      - TF_FLASHNEXT_HEAD_FP8=1
+      - TF_FLASHNEXT_POOLED_FP8=1
+      - TF_FLASHNEXT_MOE_DECODE_FP8=1
+      - TF_QMMF_HALF_BN=1
+      # Prefill chunk (tokens) and the share of a step prefill may take.
+      - TF_FLASHNEXT_CHUNK=4352
+      - TENSORFOLD_PREFILL_SHARE=0.68
+      # DFlash2 tap (DFLASH_TAP).
+      - TF_FLASHNEXT_TAP=6
+    command:
+      - serve
+      - /models/Cyber-Frost-35B-FP8
+      - --name
+      - Blackfrost-AI/Cyber-Frost-35B-FP8
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8888"
+      # 512K window (1M is supported), FP8 KV, sixteen streams.
+      - --context
+      - "524288"
+      - --kv-cache
+      - fp8
+      - --parallel
+      - "16"
+      # Reply length for a request without max_tokens.
+      - --max-tokens
+      - "8192"
+      # Sampling for requests that do not set their own.
+      - --temperature
+      - "0.6"
+      - --top-p
+      - "0.95"
+      - --top-k
+      - "20"
+      - --backend
+      - cuda
+      - --thinking
+      - --vision
+      - --vision-max-images
+      - "50"
+      # Mia's CYBER=1 drafter is Blackfrost-AI/Cyber-Frost-35B-DFlash2; the
+      # checkpoint carries the same file in dflash2/ (identical SHA-256, model
+      # and config), so no second copy is cloned.
+      - --drafter
+      - /models/Cyber-Frost-35B-FP8/dflash2
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # NOT unless-stopped: the server takes most of unified memory, so a boot
+    # that fails must stop instead of looping.
+    restart: on-failure:1
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true
