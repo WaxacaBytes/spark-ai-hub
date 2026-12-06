@@ -49,6 +49,7 @@ active_params_b: 3
 arch: moe
 quantization: "FP8"
 speculative_method: "dflash2"
+loop_passes: 2
 artificial_analysis_index: 25
 weights_gb: 61.0
 weights:

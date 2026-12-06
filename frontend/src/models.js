@@ -366,7 +366,8 @@ export function whyKept(recipe, siblings) {
 export function buildLabel(recipe) {
   const quant = resolvedQuant(recipe)
   const drafter = DRAFTER_LABELS[recipe.speculative_method] || ''
-  const label = [quant, drafter].filter(Boolean).join(' ')
+  const looped = recipe.loop_passes > 1 ? `Looped ×${recipe.loop_passes}` : ''
+  const label = [quant, drafter, looped].filter(Boolean).join(' ')
   return label || recipe.engine || 'Default build'
 }
 
@@ -386,6 +387,15 @@ export function groupModels(recipes, comparator, buildComparator = comparator) {
   for (const group of groups.values()) {
     group.items.sort(buildComparator)
     group.label = commonPrefix(group.items.map((r) => r.name || ''))
+    // When every build shares its quant and drafter ("… FP8 DFlash2"), the
+    // shared prefix ends in them. Each build line already prints its label,
+    // so the heading drops those trailing words.
+    if (group.items.length > 1) {
+      const buildWords = new Set(group.items.flatMap((r) => buildLabel(r).split(' ')))
+      const words = group.label.split(' ')
+      while (words.length > 1 && buildWords.has(words[words.length - 1])) words.pop()
+      group.label = words.join(' ')
+    }
     group.lead = group.items[0]
     out.push(group)
   }

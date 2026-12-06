@@ -361,6 +361,10 @@ class Recipe(BaseModel):
     # whose active config is EAGLE; drafters with no matching tag at all) that
     # only the literal runtime flag can be trusted. Empty if no drafter runs.
     speculative_method: str = ""          # mtp | dflash | dspark | eagle | ...
+    # How many times a looped build runs its middle layers (TensorFold's
+    # TF_FLASHNEXT_LOOP_PASSES, e.g. Mia's Looped-Qwen4 sidecar). 0 = not looped.
+    # Part of the build label, the one thing that tells such builds apart.
+    loop_passes: int = 0
     # Published Artificial Analysis Intelligence Index score for the base
     # model (artificialanalysis.ai) — one capability score per model group,
     # shared across every quant/drafter build of it. None where no
