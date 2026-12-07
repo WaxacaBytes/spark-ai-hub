@@ -1,7 +1,7 @@
 name: "Qwen4-35B-A3B Cyber-Frost FP8 DFlash2 Looped T=3"
 slug: tensorfold-qwen4-35b-a3b-cyber-frost-fp8-looped3
 version: "1.0.0"
-description: "Blackfrost-AI's Cyber-Frost-35B, a cybersecurity fine-tune of Alibaba's Qwen4-35B-A3B (35B mixture of experts, 3B active, text and images): LoRA training baked into the weights plus Blackfrost's domain weight modification, in Blackfrost's own block-FP8 release, served by TensorFold's Zig engine (tensorfold-native, its Flash Next family) in Mia's AI Lab Qwen4-35B recipe v1.1 (2026-12-06) CYBER=1 mode. Blackfrost reports 88.7% on their STEM-922 set and 87.9% GPQA Diamond (the BF16 master 90.5%), 10 of 10 on their Cyber-10 tasks, and 75.4% of 443 harmful prompts answered by the BF16 master, 0 of 75 safe ones refused, on their own vLLM runs, not a controlled evaluation. It removes most safety refusals the upstream model was trained to have; supply your own guardrails and treat its output as untrusted data. Drafted by Blackfrost's own DFlash2 model, every draft verified by the model. Sixteen requests decode together; the first holds a contiguous 524,288-token window and the others share 256-token pages of one FP8 KV pool (on an otherwise idle Spark 16,383 pages, 4.2M tokens, 59 GiB at most), taken as requests need them: about 45 GiB at start, growing under load toward all memory free at launch. The n-gram (PLE) table is read from disk, not held in GPU memory. Images work as OpenAI image_url parts (PNG, JPEG, WebP; 50 a request), as do tool calling (including tool_choice \"required\"), JSON-schema structured output and reasoning (off, low, high, xhigh); the chain-of-thought arrives in reasoning_content. There is no prompt cache in this layout: every request prefills its whole prompt (about 5,000 tokens a second). LOOPED T=3: Jason Titus's Looped-Qwen4-35B-A3B sidecar (a 23 MB BF16 adapter, MIT) runs the model's middle layers 3 times (72 effective layers instead of 40) for more depth per token from the same weights; Mia's opt-in LOOP_PASSES=3. The adapter was trained on the stock Qwen4-35B-A3B; Mia reports no speed gain from looping."
+description: "Blackfrost-AI's Cyber-Frost-35B, a cybersecurity fine-tune of Alibaba's Qwen4-35B-A3B (35B mixture of experts, 3B active, text and images): LoRA training baked into the weights plus Blackfrost's domain weight modification, in Blackfrost's own block-FP8 release, served by TensorFold's Zig engine (tensorfold-native, its Flash Next family) in Mia's AI Lab Qwen4-35B recipe v1.1 (2026-12-06) CYBER=1 mode. Blackfrost reports 88.7% on their STEM-922 set and 87.9% GPQA Diamond (the BF16 master 90.5%), 10 of 10 on their Cyber-10 tasks, and 75.4% of 443 harmful prompts answered by the BF16 master, 0 of 75 safe ones refused, on their own vLLM runs, not a controlled evaluation. It removes most safety refusals the upstream model was trained to have; supply your own guardrails and treat its output as untrusted data. Drafted by Blackfrost's own DFlash2 model, every draft verified by the model. Sixteen requests decode together; the first holds a contiguous 1,048,576-token window (the model's full context) and the others share 256-token pages of one FP8 KV pool (on an otherwise idle Spark 16,383 pages, 4.2M tokens, 59 GiB at most), taken as requests need them: about 45 GiB at start, growing under load toward all memory free at launch. The n-gram (PLE) table is read from disk, not held in GPU memory. Images work as OpenAI image_url parts (PNG, JPEG, WebP; 50 a request), as do tool calling (including tool_choice \"required\"), JSON-schema structured output and reasoning (off, low, high, xhigh); the chain-of-thought arrives in reasoning_content. A 16 GiB prompt cache (Mia's default) keeps prompt states: the same 100K-token prompt sent again answered in 0.18 s instead of 19.6 s (208K: 0.33 s instead of 45 s); once full it holds up to 16 GiB of memory. A new prompt prefills at about 5,000 tokens a second. LOOPED T=3: Jason Titus's Looped-Qwen4-35B-A3B sidecar (a 23 MB BF16 adapter, MIT) runs the model's middle layers 3 times (72 effective layers instead of 40) for more depth per token from the same weights; Mia's opt-in LOOP_PASSES=3. The adapter was trained on the stock Qwen4-35B-A3B; Mia reports no speed gain from looping."
 author: "Blackfrost-AI (Qwen4-35B-A3B by Alibaba Cloud) + sliderforthewin"
 source: "community"
 website: "https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B"
@@ -66,26 +66,26 @@ weights:
     files: ["mlx/default_t3/loop_adapter_mlx.json", "mlx/default_t3/loop_adapter_mlx.safetensors"]
 release_date: "2026-12-06"
 requires_hf_token: false
-tokens_per_second: 46.9
-tokens_per_second_editing: 228.3
+tokens_per_second: 47.5
+tokens_per_second_editing: 227.3
 editing_workload: "code-edit"
 benchmarks:
-  prose: 41.64
-  explainer: 46.31
-  code: 54.64
-  code-edit: 228.34
+  prose: 39.56
+  explainer: 48.76
+  code: 57.63
+  code-edit: 227.33
 concurrent:
   requests: 5
-  tokens_per_second: 110.7
+  tokens_per_second: 91.4
   measured: "2026-12-06"
-context_length: 524288
+context_length: 1048576
 tested_on:
   dgx_os: "7.2"
   date: "2026-12-06"
 integration:
   api_url: "<HUB>/v1"
   model_id: "Blackfrost-AI/Cyber-Frost-35B-FP8"
-  max_context: "524288"
+  max_context: "1048576"
   api_key: "<API_KEY>"
   curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"Blackfrost-AI/Cyber-Frost-35B-FP8\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a quicksort in Python.\"}], \"max_tokens\": 4096}'"
 

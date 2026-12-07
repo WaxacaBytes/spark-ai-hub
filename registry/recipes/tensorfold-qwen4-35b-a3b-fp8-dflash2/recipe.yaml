@@ -1,7 +1,7 @@
 name: "Qwen4-35B-A3B FP8 DFlash2"
 slug: tensorfold-qwen4-35b-a3b-fp8-dflash2
 version: "1.0.0"
-description: "Alibaba's Qwen4-35B-A3B, released 2026-12-03: a 35B mixture of experts (3B active) that reads text and images, served by TensorFold's Zig engine (tensorfold-native, its Flash Next family) following Mia's AI Lab Qwen4-35B FP8 recipe v1.1 of 2026-12-06 (TensorFold 1.3.8 with Mia's sm_121 kernels and drowzeys's DFlash2 adaptation). Qwen's own FP8 weights (128x128 block-FP8 routed experts); at load the engine re-quantizes the dense, attention, hyper-connection and head projections to 1x64 FP8 groups (Mia's defaults, slightly lossy). Drafted by the SGLang team's DFlash2 model (RadixArk), every draft verified by the model. Sixteen requests decode together; the first holds a contiguous 524,288-token window and the others share 256-token pages of one FP8 KV pool (on an otherwise idle Spark 16,383 pages, 4.2M tokens, 59 GiB at most), taken as requests need them: about 45 GiB at start, growing under load toward all memory free at launch. The n-gram (PLE) table is read from disk, not held in GPU memory. Images work as OpenAI image_url parts (PNG, JPEG, WebP; 50 a request), as do tool calling (including tool_choice \"required\"), JSON-schema structured output and reasoning (off, low, high, xhigh); the chain-of-thought arrives in reasoning_content. There is no prompt cache in this layout: every request prefills its whole prompt (about 5,000 tokens a second)."
+description: "Alibaba's Qwen4-35B-A3B, released 2026-12-03: a 35B mixture of experts (3B active) that reads text and images, served by TensorFold's Zig engine (tensorfold-native, its Flash Next family) following Mia's AI Lab Qwen4-35B FP8 recipe v1.1 (commit 9d5ad0d) of 2026-12-06 (TensorFold 1.3.8 with Mia's sm_121 kernels and drowzeys's DFlash2 adaptation). Qwen's own FP8 weights (128x128 block-FP8 routed experts); at load the engine re-quantizes the dense, attention, hyper-connection and head projections to 1x64 FP8 groups (Mia's defaults, slightly lossy). Drafted by the SGLang team's DFlash2 model (RadixArk), every draft verified by the model. Sixteen requests decode together; the first holds a contiguous 1,048,576-token window (the model's full context) and the others share 256-token pages of one FP8 KV pool (on an otherwise idle Spark 16,383 pages, 4.2M tokens, 59 GiB at most), taken as requests need them: about 45 GiB at start, growing under load toward all memory free at launch. The n-gram (PLE) table is read from disk, not held in GPU memory. Images work as OpenAI image_url parts (PNG, JPEG, WebP; 50 a request), as do tool calling (including tool_choice \"required\"), JSON-schema structured output and reasoning (off, low, high, xhigh); the chain-of-thought arrives in reasoning_content. A 16 GiB prompt cache (Mia's default) keeps prompt states: the same 100K-token prompt sent again answered in 0.18 s instead of 19.6 s (208K: 0.33 s instead of 45 s); once full it holds up to 16 GiB of memory. A new prompt prefills at about 5,000 tokens a second."
 author: "Alibaba Cloud + RadixArk"
 source: "community"
 website: "https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8"
@@ -57,26 +57,26 @@ weights:
     revision: cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7
 release_date: "2026-12-03"
 requires_hf_token: false
-tokens_per_second: 80.6
-tokens_per_second_editing: 390.6
+tokens_per_second: 80.9
+tokens_per_second_editing: 390.8
 editing_workload: "code-edit"
 benchmarks:
-  prose: 60.38
-  explainer: 78.82
-  code: 125.43
-  code-edit: 390.64
+  prose: 64.21
+  explainer: 78.78
+  code: 113.52
+  code-edit: 390.8
 concurrent:
   requests: 5
-  tokens_per_second: 220.1
+  tokens_per_second: 212.5
   measured: "2026-12-06"
-context_length: 524288
+context_length: 1048576
 tested_on:
   dgx_os: "7.2"
   date: "2026-12-06"
 integration:
   api_url: "<HUB>/v1"
   model_id: "Qwen/Qwen4-35B-A3B-FP8"
-  max_context: "524288"
+  max_context: "1048576"
   api_key: "<API_KEY>"
   curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"Qwen/Qwen4-35B-A3B-FP8\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a quicksort in Python.\"}], \"max_tokens\": 4096}'"
 

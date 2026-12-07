@@ -2,18 +2,18 @@ services:
   tensorfold:
     # Qwen4-35B-A3B Cyber-Frost FP8 DFlash2 on TensorFold's Zig engine (tensorfold-native,
     # Flash Next family, one GPU): Mia's AI Lab Qwen4-35B FP8 recipe v1.1, CYBER=1
-    # mode, pinned to commit 7d12c29 (2026-12-06):
+    # mode, pinned to commit 9d5ad0d (2026-12-06):
     #   https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark
     #   https://x.com/MiaAI_lab/status/2129600925107196219
     # The engine is their scripts/rebuild.sh build of TensorFold/Dockerfile.source
-    # (CUDA 13.0.2, Zig 0.17.0, libjpeg-turbo 3.1.4.1, libwebp 1.6.0) plus the
-    # libtfgrammar step of their PR #7 (tool_choice "required" and JSON schema),
+    # (CUDA 13.0.2, Zig 0.17.0, libjpeg-turbo 3.1.4.1, libwebp 1.6.0, and since
+    # their PR #7 libtfgrammar for tool_choice "required" and JSON schema),
     # published pre-built (no weights) from
-    # github.com/WaxacaBytes/tensorfold-qwen4-35b-spark-ai-hub (tag v1.1-7d12c29):
+    # github.com/WaxacaBytes/tensorfold-qwen4-35b-spark-ai-hub (tag v1.1-9d5ad0d):
     # Mia publishes no image. Their start.sh / scripts/config.sh defaults are
     # written out below as plain serve flags and TF_FLASHNEXT_* / TENSORFOLD_*
     # variables. Not taken: their sudo drop_caches before start.
-    image: ghcr.io/waxacabytes/tensorfold-qwen4-35b-spark-ai-hub@sha256:2209383e1313c10e8809fa90216b2d72fe8810c8c878b49be87ed3f573c1a630
+    image: ghcr.io/waxacabytes/tensorfold-qwen4-35b-spark-ai-hub@sha256:efb9378f686028e1ec4ece1cd8c329d6226f907ff9e681b3cce72902b1a3894b
     container_name: spark-ai-hub-tensorfold-qwen4-35b-a3b-cyber-frost-fp8-dflash2
     networks:
       - spark-ai-hub-net
@@ -70,12 +70,17 @@ services:
       - "0.0.0.0"
       - --port
       - "8888"
-      # 512K window (1M is supported), FP8 KV, sixteen streams.
+      # 1M window, the model's full context (Mia's CONTEXT=1048576), FP8 KV,
+      # sixteen streams.
       - --context
-      - "524288"
+      - "1048576"
       - --kv-cache
       - fp8
       - --parallel
+      - "16"
+      # Prompt cache, GiB (Mia's PROMPT_CACHE_GIB=16): a repeated prompt prefix
+      # resumes from a kept state instead of prefilling again.
+      - --prompt-cache-gib
       - "16"
       # Reply length for a request without max_tokens.
       - --max-tokens
