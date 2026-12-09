@@ -98,9 +98,11 @@ STYLES: dict[str, tuple[str, dict[str, dict]]] = {
         "xhigh": {"reasoning_effort": "xhigh"},
         "max": {"reasoning_effort": "max"},
     }),
-    # GLM-5.3: reasoning_effort low|high, anything else is max; the Hub's
-    # recipe patches its template so enable_thinking=false skips thinking.
-    "glm-5.3": ("max", {
+    # GLM-5.3 (Mia's TensorFold build): reasoning_effort low|high, anything
+    # else is max; the server starts with --no-thinking (her THINKING=0), so
+    # a request that names no effort does not think, and any effort but none
+    # switches thinking on.
+    "glm-5.3": ("none", {
         "none": {"enable_thinking": False},
         "low": {"reasoning_effort": "low"},
         "high": {"reasoning_effort": "high"},
