@@ -1,0 +1,87 @@
+name: "GLM-5.3-Flash (DERISKED-Cyber EXL3 2.33bpw)"
+slug: tensorfold-glm53-flash-exl3-derisked-dflash2
+version: "1.0.0"
+description: "Blackfrost-AI's Derisked fine-tune of Z.AI GLM-5.3-Flash (320B total, 18B active), an uncensored build that answers what the stock model refuses, on one DGX Spark, following Mia's AI Lab single-Spark recipe in its CYBER=1 mode (commit 2bd1a30, 2026-12-09): TensorFold's Zig engine (tensorfold-native) at commit 81de26f6 with Mia's 58 engine patches, the same engine build as the 2.5bpw recipe. Mia's EXL3 2.33-bpw quant of it (mcg codebook, BF16 attention, shared experts, embeddings and head; about 101 GiB; 92.86% top-1 agreement with Blackfrost's BF16 in her test). Drafted by Inco AI's DFlash2 model loaded at 4 bits, every draft verified by the model. The draft model is licensed for noncommercial use only (CC BY-NC-ND 4.0), and the weights carry the GLM-5.3-Flash license Blackfrost publishes. Four requests at once share one pool of FP8 KV pages; one request may hold up to 786,432 tokens (768K). Images and short videos work as OpenAI image_url / video_url parts (50 a request), as do tool calling (including tool_choice \"required\") and JSON-schema output. Thinking is off unless a request asks for an effort (low, high or max); the chain-of-thought then arrives in reasoning_content. A 1 GiB prompt cache keeps recent prompt states."
+author: "Z.AI + Blackfrost-AI + Mia's AI Lab"
+source: "community"
+website: "https://huggingface.co/Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-2.33bpw"
+upstream: "https://github.com/MiaAI-Lab/GLM-5.3-Flash-Single-DGX-Spark/tree/2bd1a30"
+category: llm
+logo: "/logos/zai.svg"
+tags:
+  - llm
+  - moe
+  - zhipu
+  - tensorfold
+  - exl3
+  - trellis
+  - multimodal
+  - vision
+  - video
+  - reasoning
+  - coding
+  - agentic
+  - tool-use
+  - structured-output
+  - speculative-decoding
+  - dflash2
+  - long-context
+  - uncensored
+  - experimental
+  - 2-bit
+requirements:
+  # ~101 GiB model in memory (Mia's figure), 6.5 GiB reserve
+  # (TENSORFOLD_MEMORY_RESERVE_GIB); the KV pages come out of what is left.
+  min_memory_gb: 118
+  recommended_memory_gb: 128
+  disk_gb: 115
+  cuda_compute: "12.1"
+ui:
+  type: api-only
+  port: 8888
+  proxy: true
+  path: "/v1/models"
+docker:
+  build: false
+  gpu: true
+status: experimental
+engine: "TensorFold"
+# Effort levels its chat template takes (daemon/models/reasoning.py); the
+# server starts with thinking off (Mia's THINKING=0).
+reasoning: "glm-5.3"
+params_b: 320
+active_params_b: 18
+arch: moe
+quantization: "DERISKED-Cyber EXL3 2.33bpw"
+speculative_method: "dflash2"
+artificial_analysis_index: 28
+weights_gb: 110.5
+weights:
+  - repo: Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-2.33bpw
+    revision: c1491ff048173d8c6074cf8839e48df0afd0477b
+  - repo: incoai/GLM-5.3-Flash-DFlash2
+    revision: bf582e4eacc1810f76656d1811693ff6c6737d2a
+release_date: "2026-08-30"
+requires_hf_token: false
+tokens_per_second: 38.7
+tokens_per_second_editing: 112.1
+editing_workload: "code-edit"
+benchmarks:
+  prose: 31.32
+  explainer: 40.35
+  code: 48.03
+  code-edit: 112.1
+load_seconds: 85
+concurrent:
+  requests: 4
+  tokens_per_second: 100.9
+  measured: "2026-12-09"
+tested_on:
+  dgx_os: "7.2"
+  date: "2026-12-09"
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-2.33bpw"
+  max_context: "786432"
+  api_key: "<API_KEY>"
+  curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-2.33bpw\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a quicksort in Python.\"}], \"max_tokens\": 4096}'"

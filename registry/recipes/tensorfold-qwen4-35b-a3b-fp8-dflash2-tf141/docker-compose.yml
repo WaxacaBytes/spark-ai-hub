@@ -1,0 +1,75 @@
+services:
+  tensorfold:
+    # TEST BUILD (not committed): Qwen4-35B-A3B FP8 + DFlash2 on TensorFold
+    # 1.4.1's official release image plus its optional media libraries
+    # (github.com/WaxacaBytes/tensorfold-media-spark-ai-hub: libtfvideo over
+    # FFmpeg 9.0.2, libjpeg-turbo, libwebp, PDFium), against Mia's 9d5ad0d
+    # build (tensorfold-qwen4-35b-a3b-fp8-dflash2). Upstream 1.4.x reads
+    # Qwen4 pictures AND video on one GPU (#6590), runs the FP8 checkpoint on
+    # the Flash Next lane path (#6737), where it refuses --drafter and drafts
+    # with the model's own MTP head (first launch 2026-12-08: "this CUDA family
+    # drafts with its own MTP head: serve without --drafter"); it lacks Mia's sm_121 FP8G kernels, so only upstream
+    # defaults here (no TF_FLASHNEXT_* switches). Same window, streams, KV,
+    # prompt cache and sampling as Mia's recipe.
+    image: ghcr.io/waxacabytes/tensorfold-media-spark-ai-hub@sha256:23722563dd0fd1147f228f63fca119e9b4b905740ab7d2b032b87119c49effb5
+    container_name: spark-ai-hub-tensorfold-qwen4-35b-a3b-fp8-dflash2-tf141
+    networks:
+      - spark-ai-hub-net
+    ipc: host
+    volumes:
+      - ../../../data/app-weights/tensorfold-qwen4-35b-a3b-fp8-dflash2-tf141/Qwen/Qwen4-35B-A3B-FP8:/models/Qwen4-35B-A3B-FP8:ro
+      - ../../../data/app-weights/tensorfold-qwen4-35b-a3b-fp8-dflash2-tf141/RadixArk/Qwen4-35B-A3B-Dflash2:/models/Qwen4-35B-A3B-Dflash2:ro
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TENSORFOLD_NO_UPDATE_CHECK=1
+      - TENSORFOLD_MEMORY_RESERVE_GIB=2
+    # The image's entrypoint is tensorfold-native.
+    command:
+      - serve
+      - /models/Qwen4-35B-A3B-FP8
+      - --name
+      - Qwen/Qwen4-35B-A3B-FP8
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8888"
+      - --context
+      - "1048576"
+      - --kv-cache
+      - fp8
+      - --parallel
+      - "16"
+      - --prompt-cache-gib
+      - "16"
+      - --max-tokens
+      - "8192"
+      - --temperature
+      - "0.6"
+      - --top-p
+      - "0.95"
+      - --top-k
+      - "20"
+      - --backend
+      - cuda
+      - --thinking
+      - --vision
+      - --vision-max-images
+      - "50"
+      - --vision-max-videos
+      - "4"
+      - --vision-video-tokens
+      - "16384"
+      - --vision-pdf
+      - --no-update-check
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: on-failure:1
+
+networks:
+  spark-ai-hub-net:
+    external: true

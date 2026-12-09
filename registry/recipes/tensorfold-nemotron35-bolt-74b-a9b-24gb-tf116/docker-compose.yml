@@ -1,0 +1,102 @@
+services:
+  tensorfold:
+    # TEST BUILD (not committed): Mia 6b064a3 on TensorFold v1.1.6, engine CI-built at
+    # github.com/WaxacaBytes/tensorfold-bolt-spark-ai-hub (zig-eea9dc9-4425be0c2259).
+    # nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB on TensorFold's Zig engine
+    # (tensorfold-native): the 24 GB checkpoint (experts in IQ2_XXS, Mamba
+    # layers in NVFP4, embeddings and head in Q8_0) with NVIDIA's LiLiCorr
+    # drafter, and up to 16 requests decoded together.
+    # It replaced the vLLM build on 2026-12-02, measured back to back: editing
+    # 124 against 71 tok/s, 8 requests at once 137 against 49.
+    #
+    # Mia's AI Lab's published image and serving settings, commit 6f61d772
+    # (2026-10-16), TensorFold 1.0.12 with her Bolt backend (libbolt):
+    #   https://github.com/MiaAI-Lab/Nemotron-3.5-Bolt-TensorFold-DGX-Spark
+    # Her start.sh / scripts/config.sh defaults are written out below as plain
+    # flags. Run as published: the image holds no weights.
+    # Tag zig-46a08c1-5e11cf1ed295, pinned by digest.
+    image: ghcr.io/waxacabytes/tensorfold-bolt-spark-ai-hub@sha256:822ecd5c054b65ea0597d4bc047628277df69ab4700db1ec6925e4766be49257
+    container_name: spark-ai-hub-tensorfold-nemotron35-bolt-74b-a9b-24gb-tf116
+    networks:
+      - spark-ai-hub-net
+    ipc: host
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/tensorfold-nemotron35-bolt-74b-a9b-24gb-tf116/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB:/models/Nemotron-3.5-Bolt:ro
+      - ../../../data/app-weights/tensorfold-nemotron35-bolt-74b-a9b-24gb-tf116/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr:/models/Nemotron-3.5-Bolt-LiLiCorr:ro
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TENSORFOLD_NO_UPDATE_CHECK=1
+      # MemAvailable the engine leaves free.
+      - TENSORFOLD_MEMORY_RESERVE_GIB=10
+      # NVIDIA's drafter, run inside libbolt; every draft is verified.
+      - BOLT_DRAFT=/models/Nemotron-3.5-Bolt-LiLiCorr
+      # bf16 attention cache, mapped as each stream grows (8 KB a token).
+      - BOLT_KV=bf16
+      - BOLT_KV_PIN=0
+      # Mia 6b064a3 (TensorFold v1.1.6), her scripts/config.sh defaults:
+      # one copy of each stream's Mamba state (with the 524513f fix), the
+      # drafter's projections in Q8_0 (proposals only), and the prompt pass's
+      # NVFP4 projections on the FP4 tensor cores (+17-20% prefill; perplexity
+      # +0.8% on her harness, later greedy tokens can differ).
+      - BOLT_SSM_LAZY=1
+      - BOLT_DRAFT_Q8=1
+      - BOLT_NV4_FP4=1
+    command:
+      - tensorfold-native
+      - serve
+      - /models/Nemotron-3.5-Bolt
+      - --name
+      - nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8888"
+      # The model's full window, for every one of the 16 streams.
+      - --context
+      - "262144"
+      - --parallel
+      - "16"
+      # Reply length for a request without max_tokens.
+      - --max-tokens
+      - "32768"
+      # generation_config.json's sampling; a request's own values win.
+      - --temperature
+      - "1.0"
+      - --top-p
+      - "0.95"
+      # Kept prompt states: a repeated system prompt or chat history is not
+      # read again.
+      - --prompt-cache-gib
+      - "8"
+      - --thinking
+      # Images and video through the model's own C-RADIO tower.
+      - --vision
+      - --vision-max-images
+      - "64"
+      - --vision-max-videos
+      - "4"
+      - --vision-image-tokens
+      - "262144"
+      - --vision-video-tokens
+      - "131072"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # NOT unless-stopped: a boot that fails must stop instead of looping.
+    restart: on-failure:1
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true

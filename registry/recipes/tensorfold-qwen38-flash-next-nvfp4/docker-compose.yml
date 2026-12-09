@@ -14,7 +14,7 @@ services:
     # The engine is their scripts/prepare.sh build, published pre-built (no
     # weights) at ghcr.io/waxacabytes/tensorfold-flashnext-spark-ai-hub from
     # github.com/WaxacaBytes/tensorfold-flashnext-spark-ai-hub, tagged as their
-    # scripts/config.sh computes it (v1.2.7-93a2e93-8c6d4102b116): they publish
+    # scripts/config.sh computes it (v1.2.7-93a2e93-2d53e041c157): they publish
     # no image of this patch set, and the recipe pulls it rather than
     # compiling it on the Spark.
     # Their start.sh / scripts/config.sh defaults are written out as plain
@@ -24,16 +24,16 @@ services:
       dockerfile_inline: |
         # --- engine: Mia's prepare.sh build of TensorFold's Zig engine -------
         # NVIDIA's PyTorch 26.07, Zig 0.17.0, TensorFold v1.2.7 (93a2e93) with
-        # Mia's patches 0001-0005 (tf.patches=8c6d4102b116), kernels embedded
+        # Mia's patches 0001-0013 (tf.patches=2d53e041c157, her commit 4238157), kernels embedded
         # in the binary, PDFium, and libtfvideo.so over a static FFmpeg 9.0.2.
-        FROM ghcr.io/waxacabytes/tensorfold-flashnext-spark-ai-hub@sha256:c980698d8ce5c44b98825b6a4c882319824e7ae11bfdb65bc56c4570fcaa7e5b
+        FROM ghcr.io/waxacabytes/tensorfold-flashnext-spark-ai-hub@sha256:262046e25c92595f0e2e87781897f0606d5544e7c61300897df20c35588f033e
         # --- video (Mia's VIDEO=1) ------------------------------------------
         # The engine finds libtfvideo.so by dlopen, and the image keeps it off
         # every path the server probes; this puts its directory on the loader's
         # path, after what the base image already has there.
         ENV LD_LIBRARY_PATH=$${LD_LIBRARY_PATH}:/opt/tensorfold/libexec/tfvideo
         WORKDIR /workspace
-    image: spark-ai-hub/tensorfold-qwen38-flash-next-nvfp4:v1.2.7-93a2e93-8c6d4102b116
+    image: spark-ai-hub/tensorfold-qwen38-flash-next-nvfp4:v1.2.7-93a2e93-2d53e041c157
     container_name: spark-ai-hub-tensorfold-qwen38-flash-next-nvfp4
     networks:
       - spark-ai-hub-net
@@ -74,6 +74,20 @@ services:
       # wider on a 128 x 128 tile (+7-9% prefill; within the exact kernels'
       # rounding bound, and a row's bits do not depend on its chunk).
       - TF_FLASHNEXT_PROMPT_MX128=1024
+      # Mia's commit 4238157 (patches 0006-0013), her scripts/config.sh
+      # defaults: 0006/0007/0009 on (same bits as the kernels they replace),
+      # the number-changing opt-ins 0008/0010/0011/0013 off, 0012's async
+      # n-gram hints and the table warm-up (26.8 GiB read into the page cache)
+      # on. The warm-up cost no start time or free memory when measured.
+      - TF_FLASHNEXT_HC_UPMIX=1
+      - TF_FLASHNEXT_HEAD_TWOSTAGE=1
+      - TF_FLASHNEXT_ATTN_RAW=1
+      - TF_FLASHNEXT_PROMPT_FP4_TC=0
+      - TF_FLASHNEXT_QSA_TC=0
+      - TF_FLASHNEXT_GDN_WY=0
+      - TF_FLASHNEXT_WARM_ASYNC=1
+      - TF_FLASHNEXT_TABLE_WARM=1
+      - TF_FLASHNEXT_MOE_B16=0
       # The draft chain stops on the running product of its draft
       # probabilities (keep draft j while p1*...*pj >= 0.4), beside other
       # streams too. Only the number of drafts changes.

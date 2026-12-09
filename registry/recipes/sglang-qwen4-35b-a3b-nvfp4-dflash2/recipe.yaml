@@ -67,6 +67,7 @@ benchmarks:
   explainer: 64.25
   code: 95.43
   code-edit: 148.5
+load_seconds: 260
 release_date: "2026-12-03"
 context_length: 1048576
 tested_on:

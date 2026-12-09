@@ -60,6 +60,7 @@ benchmarks:
   explainer: 17.04
   code: 21.82
   code-edit: 39.13
+load_seconds: 355
 integration:
   api_url: "<HUB>/v1"
   model_id: "deepseek-v4.1-flash-1017-derisked"

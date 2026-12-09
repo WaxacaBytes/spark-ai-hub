@@ -13,6 +13,10 @@ slightly-different numbers (e.g. 50.3/50.4) — set tokens_per_second_editing
 equal to the existing tokens_per_second so the pair reads e.g. 50.3/50.3.
 The existing tokens_per_second (writing) value is NEVER touched by this script.
 
+It also records Ready in (load_seconds): seconds from the Hub's launch call
+until the Hub reports the model ready. Only a launch from stopped counts; a
+model that was already running keeps its published figure.
+
 The last model benchmarked is LEFT RUNNING, so it is ready to use the moment
 the script finishes. When several slugs are given, each one is stopped just
 before the next launches, so every model is measured alone on the GPU.
@@ -90,12 +94,17 @@ def _hub_session():
         con.close()
 
 
-HUB_SESSION = _hub_session()
+# Minted on the first Hub call rather than at import, so importing the
+# module (the tests do) writes nothing to the Hub database.
+HUB_SESSION = None
 
 
 def http_json(url, data=None, method=None, timeout=30):
+    global HUB_SESSION
     body = json.dumps(data).encode("utf-8") if data is not None else None
     headers = {"Content-Type": "application/json"}
+    if url.startswith(HUB_API):
+        HUB_SESSION = HUB_SESSION or _hub_session()
     if HUB_SESSION and url.startswith(HUB_API):
         headers["Cookie"] = f"spark_ai_hub_session={HUB_SESSION}"
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
@@ -172,6 +181,14 @@ def launch(slug):
         return False
 
 
+def is_up(slug):
+    try:
+        r = http_json(f"{HUB_API}/api/recipes/{slug}", timeout=10)
+        return bool(r.get("running") or r.get("starting"))
+    except Exception:
+        return False
+
+
 def wait_ready(slug, timeout=1800):
     start = time.time()
     while time.time() - start < timeout:
@@ -181,7 +198,8 @@ def wait_ready(slug, timeout=1800):
                 return True
         except Exception:
             pass
-        time.sleep(3)
+        # Every second: the poll interval is the resolution of Ready in.
+        time.sleep(1)
     return False
 
 
@@ -256,7 +274,7 @@ def run_benchmark(model_id):
     return writing_measured, editing_measured, per_workload
 
 
-def update_recipe_yaml(slug, editing_value, workload_dict):
+def update_recipe_yaml(slug, editing_value, workload_dict, ready_seconds=None):
     p = RECIPES_DIR / slug / "recipe.yaml"
     content = p.read_text()
     m = re.search(r'^tokens_per_second:\s*([\d.]+)', content, re.M)
@@ -271,6 +289,10 @@ def update_recipe_yaml(slug, editing_value, workload_dict):
     content = re.sub(r'^editing_workload:\s*"[^"]*"\n', '', content, flags=re.M)
     content = re.sub(r'^benchmarks:\s*\n(?:^\s+\S.*\n)*', '', content, flags=re.M)
     content = re.sub(r'^benchmarks:\s*\{\}\n', '', content, flags=re.M)
+    # Ready in is replaced only when this run measured it (a launch from
+    # stopped); otherwise the published figure stays where it is.
+    if ready_seconds is not None:
+        content = re.sub(r'^load_seconds:.*\n', '', content, flags=re.M)
 
     benchmarks_lines = "benchmarks:\n"
     for k in ("prose", "explainer", "code", "code-edit"):
@@ -287,6 +309,7 @@ def update_recipe_yaml(slug, editing_value, workload_dict):
         f"tokens_per_second_editing: {editing_value:.1f}\n"
         f'editing_workload: "code-edit"\n'
         f"{benchmarks_lines}"
+        + (f"load_seconds: {round(ready_seconds)}\n" if ready_seconds is not None else "")
     )
 
     new_content, n = re.subn(
@@ -314,6 +337,10 @@ def process(slug, results):
             return
         print("  Installed.")
 
+    # Ready in counts from the launch call, the moment a user clicks Launch,
+    # and only from stopped: an already-running model is "ready" at once.
+    cold = not is_up(slug)
+    t0 = time.time()
     if not launch(slug):
         results[slug] = "LAUNCH_FAILED"
         return
@@ -322,6 +349,9 @@ def process(slug, results):
         results[slug] = "NOT_READY_TIMEOUT"
         stop(slug)
         return
+    ready_seconds = time.time() - t0 if cold else None
+    print(f"  ready in {ready_seconds:.1f} s" if cold
+          else "  was already running: Ready in not measured")
 
     try:
         writing_measured, editing_measured, workload_dict = run_benchmark(model_id)
@@ -355,8 +385,9 @@ def process(slug, results):
     # headline number it's shown alongside — if editing was snapped to the
     # writing value, the code-edit row must show that same snapped value too.
     workload_dict["code-edit"] = final_editing
-    update_recipe_yaml(slug, final_editing, workload_dict)
-    results[slug] = f"OK writing={final_writing} (unchanged) editing={final_editing} ({verdict})"
+    update_recipe_yaml(slug, final_editing, workload_dict, ready_seconds)
+    results[slug] = (f"OK writing={final_writing} (unchanged) editing={final_editing} ({verdict})"
+                     + (f" ready={round(ready_seconds)} s" if ready_seconds is not None else ""))
 
 
 def main():

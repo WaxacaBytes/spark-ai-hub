@@ -66,6 +66,21 @@ function Tile({ recipe }) {
 }
 
 function Figure({ recipe }) {
+  const main = <MainFigure recipe={recipe} />
+  if (recipe.load_seconds == null) return main
+  // The wait before that figure applies: Launch on a stopped model to ready.
+  // Plain text colour, so the speed or render time above still leads.
+  return (
+    <div className="flex flex-col gap-1">
+      {main}
+      <div className="font-label text-[12px] tabular-nums text-text-muted">
+        Ready in <b className="font-display text-[18px] font-extrabold text-text">{formatDuration(recipe.load_seconds)}</b>
+      </div>
+    </div>
+  )
+}
+
+function MainFigure({ recipe }) {
   if (isAgentModel(recipe) && recipe.tokens_per_second != null) {
     return (
       <div className="font-label text-[12px] tabular-nums text-text-muted">

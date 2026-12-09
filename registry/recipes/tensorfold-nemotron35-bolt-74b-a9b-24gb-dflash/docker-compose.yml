@@ -7,13 +7,20 @@ services:
     # It replaced the vLLM build on 2026-12-02, measured back to back: editing
     # 124 against 71 tok/s, 8 requests at once 137 against 49.
     #
-    # Mia's AI Lab's published image and serving settings, commit 6f61d772
-    # (2026-10-16), TensorFold 1.0.12 with her Bolt backend (libbolt):
+    # Mia's AI Lab's serving settings and engine build, commit 6b064a3:
+    # TensorFold v1.1.6 (eea9dc9) with her Bolt backend (libbolt):
     #   https://github.com/MiaAI-Lab/Nemotron-3.5-Bolt-TensorFold-DGX-Spark
+    # She publishes no image of this commit, so the engine is her
+    # scripts/prepare.sh build, published pre-built (no weights) at
+    # ghcr.io/waxacabytes/tensorfold-bolt-spark-ai-hub from
+    # github.com/WaxacaBytes/tensorfold-bolt-spark-ai-hub.
     # Her start.sh / scripts/config.sh defaults are written out below as plain
-    # flags. Run as published: the image holds no weights.
-    # Tag zig-46a08c1-5e11cf1ed295, pinned by digest.
-    image: ghcr.io/miaai-lab/nemotron-3.5-bolt-tensorfold-dgx-spark@sha256:9d39df6d1526ede3d0afb983d122643284ae4a92f50c07ee544c47e2b7befa1e
+    # flags, except BOLT_NV4_FP4 (below).
+    # Tag zig-eea9dc9-4425be0c2259, pinned by digest. It replaced her 1.0.12
+    # image on 2026-12-08, measured back to back: writing 98 against 82 tok/s,
+    # editing 151 against 129, 8 requests at once 332 against 196, ready in
+    # 31 against 74 s.
+    image: ghcr.io/waxacabytes/tensorfold-bolt-spark-ai-hub@sha256:822ecd5c054b65ea0597d4bc047628277df69ab4700db1ec6925e4766be49257
     container_name: spark-ai-hub-tensorfold-nemotron35-bolt-74b-a9b-24gb-dflash
     networks:
       - spark-ai-hub-net
@@ -37,6 +44,16 @@ services:
       # bf16 attention cache, mapped as each stream grows (8 KB a token).
       - BOLT_KV=bf16
       - BOLT_KV_PIN=0
+      # Mia 6b064a3's defaults: one copy of each stream's Mamba state, and the
+      # drafter's projections in Q8_0 (proposals only; every draft is still
+      # verified by the model).
+      - BOLT_SSM_LAZY=1
+      - BOLT_DRAFT_Q8=1
+      # Her default also runs the prompt pass's NVFP4 projections on the FP4
+      # tensor cores (+17-20% prefill), at +0.8% perplexity on her harness.
+      # Off here, so replies keep the model's own numbers: a 93.8K-token
+      # prompt reads in 54 s instead of 45 s.
+      - BOLT_NV4_FP4=0
     command:
       - tensorfold-native
       - serve

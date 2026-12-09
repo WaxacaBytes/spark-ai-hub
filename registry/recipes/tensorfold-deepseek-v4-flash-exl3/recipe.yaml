@@ -63,6 +63,7 @@ benchmarks:
   explainer: 36.76
   code: 38.31
   code-edit: 125.15
+load_seconds: 214
 integration:
   api_url: "<HUB>/v1"
   model_id: "deepseek-v4-flash-0731"

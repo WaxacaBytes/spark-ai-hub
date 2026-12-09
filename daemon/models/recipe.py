@@ -398,6 +398,13 @@ class Recipe(BaseModel):
     # benchmark snippet prints: code, explainer, prose, code-edit. Shown on the
     # detail page so a range can be checked rather than taken on faith.
     benchmarks: dict[str, float] = {}
+    # "Ready in": seconds from the Hub's launch call on a stopped model to
+    # ready, measured on our Spark like the speeds (the LLM harness records it
+    # when it launches a recipe, benchmark_media.py for media models); never
+    # an author's or README's figure. Any kind of model: a 40 s render or a
+    # 60 tok/s model behind a 6 min load is a 6 min wait the first time. The
+    # Installed page also uses it for the starting progress bar.
+    load_seconds: float | None = None
     concurrent: RecipeConcurrent | None = None
     # Why this build is kept beside its siblings, for a reason the Models page
     # cannot compute from the fields here (quality, mostly): one short fact,
@@ -408,12 +415,10 @@ class Recipe(BaseModel):
     # how long a result takes. `render_seconds` is one result (picture, clip,
     # 3D model) from a warm model at its own card settings, which
     # `render_workload` names ("1024x1024, 8 steps"; "10 s 16:9 clip, 768p")
-    # because the figure means nothing without them. `load_seconds` is a
-    # stopped model to ready -- agents start media models on demand, so a
-    # 40 s render behind a 14 min load is a 14 min wait the first time.
+    # because the figure means nothing without them. Their Ready in is
+    # `load_seconds`, above.
     render_seconds: float | None = None
     render_workload: str = ""
-    load_seconds: float | None = None
     arena: list[RecipeArenaScore] = []
     context_tokens: int | None = None     # served context window; read off the
                                           # compose command when not declared

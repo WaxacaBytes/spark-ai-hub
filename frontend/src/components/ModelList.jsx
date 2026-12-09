@@ -30,18 +30,18 @@ const VARIANTS = {
   // the only reason this table exists. Cards and the hero print the range,
   // where it reads as prose and costs nothing.
   build: {
-    columns: 'minmax(0,1fr) 56px 44px 44px 66px 50px 34px 48px',
+    columns: 'minmax(0,1fr) 56px 44px 44px 52px 66px 50px 34px 48px',
     headers: ['Engine'],
-    fixedHeaders: ['Writing', 'Editing', 'Params', 'Size', 'Ctx'],
+    fixedHeaders: ['Writing', 'Editing', 'Ready in', 'Params', 'Size', 'Ctx'],
     first: 'Build',
     lead: null,
     wrap: false,
     aaIndex: false,
   },
   ranked: {
-    columns: '26px minmax(200px,1fr) 56px 46px 50px 50px 74px 62px 42px 44px 62px',
+    columns: '26px minmax(200px,1fr) 56px 46px 50px 50px 56px 74px 62px 42px 44px 62px',
     headers: ['Engine', 'Quant'],
-    fixedHeaders: ['Writing', 'Editing', 'Params', 'Size', 'Ctx', 'AA Index'],
+    fixedHeaders: ['Writing', 'Editing', 'Ready in', 'Params', 'Size', 'Ctx', 'AA Index'],
     first: 'Model · build',
     lead: 'rank',
     wrap: true,
@@ -140,11 +140,11 @@ function tracksAfterLabel(w, narrow, media, variant = 'build') {
     const lead = [Math.max(40, w.engineRanked), Math.max(36, w.quant)]
     return media
       ? [...lead, 56, 56, 50, params, 62, 62]      // Time, Ready in, Arena, Params, Size, action
-      : [...lead, 50, 50, params, 62, 42, 44, 62]  // Writing, Editing, Params, Size, Ctx, AA, action
+      : [...lead, 50, 50, 56, params, 62, 42, 44, 62]  // Writing, Editing, Ready in, Params, Size, Ctx, AA, action
   }
   return media
     ? [w.engine, 52, 52, 44, params, 50, 48]       // Time, Ready in, Arena, Params, Size, action
-    : [w.engine, 44, 44, params, 50, 34, 48]       // Writing, Editing, Params, Size, Ctx, action
+    : [w.engine, 44, 44, 52, params, 50, 34, 48]   // Writing, Editing, Ready in, Params, Size, Ctx, action
 }
 
 // A ranked table splits into side-by-side columns only when each can still
@@ -216,7 +216,7 @@ const HEADER_HINTS = {
   Time: 'How long one result takes once the model is loaded, at its model card\'s settings, '
     + 'measured through the Hub\'s MCP tools the way agents call them: one picture (1024×1024 '
     + 'unless the model only renders larger), one 3D model from a picture, one 10 s clip.',
-  'Ready in': 'From stopped to ready to render — the wait the first time an agent starts it.',
+  'Ready in': 'From Launch on a stopped model to ready — the wait the first time it starts.',
   Arena: 'Human-preference Elo from a public arena (Artificial Analysis, 3D Arena) for the model\'s '
     + 'main task, as published on the date its page shows. Elo compares only within one board. '
     + 'A lighter number is the base model\'s score, for a variant the board does not list.',
@@ -466,6 +466,11 @@ function BuildRow({ recipe, variant, v, rank, highlight, onFrontier, why = null 
       >
         {recipe.tokens_per_second_editing ?? '—'}
       </span>
+      {/* Phones keep two speeds and one more figure; Ready in is on the
+          model's page there. */}
+      {v.fixedHeaders.includes('Ready in') && (
+        <Cell className="text-right text-text-muted">{formatDuration(recipe.load_seconds)}</Cell>
+      )}
       </>)}
       {v.fixedHeaders.includes('Params') && (
         <Cell className={`text-right ${highlight === 'params' ? 'text-secondary font-bold' : 'text-text-muted'}`}>

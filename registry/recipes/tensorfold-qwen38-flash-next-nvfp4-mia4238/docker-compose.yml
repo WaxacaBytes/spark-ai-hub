@@ -1,0 +1,166 @@
+services:
+  tensorfold:
+    # Qwen3.8-Flash-Next on TensorFold's Zig engine (tensorfold-native, one
+    # GPU), from NVIDIA's quantization-aware-distilled FP4 checkpoint: NVFP4
+    # routed experts (all 512, 10 active), MXFP8 attention and shared-expert
+    # linears, an FP8 n-gram table and the MTP head.
+    #
+    # TEST BUILD (not committed): Mia 4238157, patches 0001-0013.
+    # Recipe shape and every serving setting follow Mia's AI Lab's single-Spark
+    # TensorFold recipe, pinned to commit b956dba (2026-11-18: TensorFold
+    # v1.2.7 with patches 0001-0005, the NVIDIA FP4 default), with its two
+    # opt-ins on: VIDEO=1 (patch 0005, video parts) and PDF=1 (PDF parts):
+    #   https://github.com/MiaAI-Lab/Qwen3.8-Flash-Next-Single-DGX-Spark-TensorFold
+    #   https://mia-ai.net/models/Qwen3.8-Flash-Next-Single-DGX-Spark-TensorFold
+    # The engine is their scripts/prepare.sh build, published pre-built (no
+    # weights) at ghcr.io/waxacabytes/tensorfold-flashnext-spark-ai-hub from
+    # github.com/WaxacaBytes/tensorfold-flashnext-spark-ai-hub, tagged as their
+    # scripts/config.sh computes it (v1.2.7-93a2e93-8c6d4102b116): they publish
+    # no image of this patch set, and the recipe pulls it rather than
+    # compiling it on the Spark.
+    # Their start.sh / scripts/config.sh defaults are written out as plain
+    # `tensorfold-native serve` flags and TENSORFOLD_* / TF_FLASHNEXT_* variables.
+    build:
+      context: .
+      dockerfile_inline: |
+        # --- engine: Mia's prepare.sh build of TensorFold's Zig engine -------
+        # NVIDIA's PyTorch 26.07, Zig 0.17.0, TensorFold v1.2.7 (93a2e93) with
+        # Mia's patches 0001-0013 (tf.patches=2d53e041c157), kernels embedded
+        # in the binary, PDFium, and libtfvideo.so over a static FFmpeg 9.0.2.
+        FROM ghcr.io/waxacabytes/tensorfold-flashnext-spark-ai-hub@sha256:262046e25c92595f0e2e87781897f0606d5544e7c61300897df20c35588f033e
+        # --- video (Mia's VIDEO=1) ------------------------------------------
+        # The engine finds libtfvideo.so by dlopen, and the image keeps it off
+        # every path the server probes; this puts its directory on the loader's
+        # path, after what the base image already has there.
+        ENV LD_LIBRARY_PATH=$${LD_LIBRARY_PATH}:/opt/tensorfold/libexec/tfvideo
+        WORKDIR /workspace
+    image: spark-ai-hub/tensorfold-qwen38-flash-next-nvfp4-mia4238:v1.2.7-93a2e93-2d53e041c157
+    container_name: spark-ai-hub-tensorfold-qwen38-flash-next-nvfp4-mia4238
+    networks:
+      - spark-ai-hub-net
+    ipc: host
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/tensorfold-qwen38-flash-next-nvfp4-mia4238/nvidia/Qwen3.8-Flash-Next-FP4-Local:/models/Qwen3.8-Flash-Next-FP4-Local:ro
+    environment:
+      # Offline: the checkpoint is in the Repos store, mounted below.
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      - TENSORFOLD_NO_UPDATE_CHECK=1
+      # Prompt rows a pass (v1.2.7's default is 1,536): about 4% faster
+      # prefill for 0.8 GiB of the prompt cache.
+      - TF_FLASHNEXT_CHUNK=3072
+      # MTP: up to 6 drafts a round, verified (output matches serial decoding).
+      - TF_FLASHNEXT_DRAFTS=6
+      # v1.2.7's own forms of what the v1.1.4 patches did, already its
+      # defaults and listed as Mia lists them: sampled streams in the batched
+      # draft pass, pending DeltaNet rows, the shared expert on a side stream
+      # and the lanes' DeltaNet steps in one launch. None changes a reply's
+      # tokens.
+      - TF_FLASHNEXT_SAMPLED_HEADS=1
+      - TF_FLASHNEXT_KEEP_LATE=1
+      - TF_FLASHNEXT_SHARED_SIDE=1
+      - TF_FLASHNEXT_GDN_LANES=1
+      # Opt-in upstream, on here: the next prompt chunk's n-gram rows hinted
+      # to the page cache during the current one, and the NVFP4 prompt experts
+      # on the shared-memory K32 tiles (2: gate/up and down).
+      - TF_FLASHNEXT_WARM_AHEAD=1
+      - TF_FLASHNEXT_PROMPT_EXPERT_TILE=2
+      # Patch 0004: prompt passes run the MXFP8 projections 1,024 columns or
+      # wider on a 128 x 128 tile (+7-9% prefill; within the exact kernels'
+      # rounding bound, and a row's bits do not depend on its chunk).
+      - TF_FLASHNEXT_PROMPT_MX128=1024
+      # Mia 4238157 (patches 0006-0013), her scripts/config.sh defaults:
+      # 0006/0007/0009 on (same bits as the kernels they replace), the
+      # number-changing opt-ins 0008/0010/0011/0013 off, 0012's async n-gram
+      # hints and the table warm-up (26.8 GiB read into the page cache) on.
+      - TF_FLASHNEXT_HC_UPMIX=1
+      - TF_FLASHNEXT_HEAD_TWOSTAGE=1
+      - TF_FLASHNEXT_ATTN_RAW=1
+      - TF_FLASHNEXT_PROMPT_FP4_TC=0
+      - TF_FLASHNEXT_QSA_TC=0
+      - TF_FLASHNEXT_GDN_WY=0
+      - TF_FLASHNEXT_WARM_ASYNC=1
+      - TF_FLASHNEXT_TABLE_WARM=1
+      - TF_FLASHNEXT_MOE_B16=0
+      # The draft chain stops on the running product of its draft
+      # probabilities (keep draft j while p1*...*pj >= 0.4), beside other
+      # streams too. Only the number of drafts changes.
+      - TF_FLASHNEXT_CONFIDENCE=-0.4
+      - TF_FLASHNEXT_SHARED_DRAFTS=0
+      # The MTP draft head's rows in 4 bits; drafts are only proposals, so
+      # replies are the target's either way.
+      - TF_FLASHNEXT_DRAFT_HEAD=affine4
+      # Image and video budgets (a video's frame pairs count among the 50
+      # image groups: about 50 seconds of footage a request), and the vision
+      # helper's 2 GiB workspace.
+      - TENSORFOLD_MAX_IMAGES=50
+      - TENSORFOLD_IMAGE_TOKENS=16384
+      - TENSORFOLD_VIDEO_TOKENS=16384
+      - TENSORFOLD_VISION_WORKSPACE_MIB=2048
+      # MemAvailable the engine leaves free when it sizes the KV pool; 9 so
+      # five full 262,144-token windows still fit.
+      - TENSORFOLD_MEMORY_RESERVE_GIB=9
+      - PYTHONUNBUFFERED=1
+    command:
+      - tensorfold-native
+      - serve
+      - /models/Qwen3.8-Flash-Next-FP4-Local
+      - --name
+      - Qwen/Qwen3.8-Flash-Next
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8888"
+      # The native window (v1.2.7's Flash-Next engine has no YaRN, so also the
+      # maximum); five requests decoded together share one FP8 KV pool.
+      - --context
+      - "262144"
+      - --parallel
+      - "5"
+      - --max-tokens
+      - "32768"
+      # Qwen's thinking-mode sampling; a request's own values win.
+      - --temperature
+      - "1.0"
+      - --top-p
+      - "0.95"
+      - --top-k
+      - "20"
+      - --thinking
+      - --kv-cache
+      - fp8
+      # Images, videos and PDFs through the model's own 0.84 GiB tower, data
+      # URLs only. PDF pages are rendered by the image's PDFium (32 MiB and 16
+      # pages a document, sharing the image budget).
+      - --vision
+      - --vision-max-images
+      - "50"
+      - --vision-max-videos
+      - "4"
+      - --vision-image-tokens
+      - "16384"
+      - --vision-pdf
+      - --vision-video-tokens
+      - "16384"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # NOT unless-stopped: the server holds most of unified memory, so a boot
+    # that fails must stop instead of looping.
+    restart: on-failure:1
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true

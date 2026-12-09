@@ -55,14 +55,15 @@ requires_hf_token: false
 tested_on:
   dgx_os: "7.2"
   date: "2026-09-16"
-tokens_per_second: 34.6
-tokens_per_second_editing: 55.8
+tokens_per_second: 38.6
+tokens_per_second_editing: 64.5
 editing_workload: "code-edit"
 benchmarks:
-  prose: 32.77
-  explainer: 34.3
-  code: 38.3
-  code-edit: 55.78
+  prose: 38.64
+  explainer: 33.26
+  code: 45.45
+  code-edit: 64.47
+load_seconds: 64
 keep_for: "Full 262K context inside a hard 16 GB cap"
 integration:
   api_url: "<HUB>/v1"

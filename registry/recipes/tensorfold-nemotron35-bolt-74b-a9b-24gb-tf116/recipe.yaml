@@ -1,0 +1,78 @@
+name: "Nemotron-3.5 Bolt 74B-A9B 24GB LiLiCorr (TF 1.1.6 test)"
+slug: tensorfold-nemotron35-bolt-74b-a9b-24gb-tf116
+version: "1.0.0"
+description: "NVIDIA Nemotron-3.5 Bolt (74B total / 9B active), released 2026-10-15: Nemotron 3.5 Super VL compressed and quantization-aware-distilled to native 2-bit (IQ2) so the whole model is 24 GB. A vision-language agent model (text, images and video in) that NVIDIA reports beating Qwen3.6-35B-A3B on Terminal-Bench, GPQA and BrowseComp. Served by TensorFold's Zig engine from Mia's AI Lab's published single-Spark image, with NVIDIA's LiLiCorr drafter: up to 16 requests at once, each with the full 256K window, and up to 64 images and 4 videos a request. JSON-schema output and forced tool calls work. OpenAI-compatible API."
+author: "NVIDIA"
+source: "community"
+website: "https://research.nvidia.com/labs/nemotron/Nemotron-3.5-Bolt-24GB/"
+upstream: "https://github.com/MiaAI-Lab/Nemotron-3.5-Bolt-TensorFold-DGX-Spark"
+category: llm
+logo: "/logos/nvidia.png"
+tags:
+  - llm
+  - moe
+  - mamba
+  - vision
+  - video
+  - reasoning
+  - coding
+  - agentic
+  - tool-use
+  - tensorfold
+  - speculative-decoding
+  - dflash
+  - nvidia-official
+requirements:
+  min_memory_gb: 56
+  recommended_memory_gb: 64
+  disk_gb: 50
+  cuda_compute: "12.1"
+ui:
+  type: api-only
+  port: 8888
+  proxy: true
+  path: "/v1/models"
+docker:
+  build: false
+  gpu: true
+status: community-verified
+engine: "TensorFold"
+# Effort levels its chat template takes (daemon/models/reasoning.py).
+reasoning: "nemotron-medium"
+params_b: 74
+active_params_b: 9
+arch: moe
+quantization: "IQ2"
+speculative_method: "dflash"
+artificial_analysis_index: null
+weights_gb: 25.1
+weights:
+  - repo: nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB
+    revision: c6cc2e8ffa353403213d6b9b18aaf8eb684d705a
+  - repo: nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr
+    revision: 4c6a5613b6d887194a3a5493e3a18a5b3930bb86
+tokens_per_second: 83.3
+tokens_per_second_editing: 124.0
+editing_workload: "code-edit"
+benchmarks:
+  prose: 75.6
+  explainer: 78.28
+  code: 99.74
+  code-edit: 124.0
+release_date: "2026-10-15"
+tested_on:
+  dgx_os: "7.2"
+  date: "2026-12-02"
+requires_hf_token: false
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB"
+  api_key: "<API_KEY>"
+  max_context: "262144"
+  curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a quicksort in Python.\"}], \"max_tokens\": 4096, \"temperature\": 1.0, \"top_p\": 0.95}'"
+
+cover:
+  image: nvidia-dgx-spark.jpg
+  caption: "The NVIDIA DGX Spark itself — the machine this build is tuned for."
+  credit: "Nvidia DGX Spark oblique view dllu.jpg · Daniel Lu (User:dllu) · CC BY-SA 4.0"
+  source: "https://commons.wikimedia.org/wiki/File%3ANvidia%20DGX%20Spark%20oblique%20view%20dllu.jpg"

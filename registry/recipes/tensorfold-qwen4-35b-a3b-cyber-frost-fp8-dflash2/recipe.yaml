@@ -69,6 +69,7 @@ benchmarks:
   explainer: 79.58
   code: 135.2
   code-edit: 389.2
+load_seconds: 149
 concurrent:
   requests: 5
   tokens_per_second: 206.6

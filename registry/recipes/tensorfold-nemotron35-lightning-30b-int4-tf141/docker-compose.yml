@@ -1,0 +1,55 @@
+services:
+  tensorfold:
+    # TEST BUILD (not committed): Nemotron 3.5 Lightning on TensorFold 1.4.1's
+    # native engine, straight from TensorFold's official release image
+    # (signed archive in a CUDA 13.0.2 image, pinned by digest), against the
+    # 0.6.1 Python recipe tensorfold-nemotron35-lightning-30b-a3b-int4-mtp.
+    # Same checkpoint, same sampling and window; the native engine adds shared
+    # rounds (--parallel), a prompt cache and structured output.
+    image: ghcr.io/ashhart/tensorfold:v1.4.1@sha256:8b023348c16dad7b480dfccd6ccb989adfa3471439fbcb7489f5aa7957218434
+    container_name: spark-ai-hub-tensorfold-nemotron35-lightning-30b-int4-tf141
+    networks:
+      - spark-ai-hub-net
+    volumes:
+      - ../../../data/app-weights/tensorfold-nemotron35-lightning-30b-int4-tf141/TensorFold/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit:/models/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit:ro
+    ipc: host
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TENSORFOLD_NO_UPDATE_CHECK=1
+    # The image's entrypoint is tensorfold-native.
+    command:
+      - serve
+      - /models/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8888"
+      - --name
+      - nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B
+      - --context
+      - "262144"
+      - --parallel
+      - "8"
+      - --temperature
+      - "1.0"
+      - --top-p
+      - "0.95"
+      - --thinking
+      - --max-tokens
+      - "32768"
+      - --no-update-check
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: on-failure:1
+
+networks:
+  spark-ai-hub-net:
+    external: true

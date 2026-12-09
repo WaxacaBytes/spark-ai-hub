@@ -1,50 +1,18 @@
 services:
   tensorfold:
     # NVIDIA Nemotron 3.5 Lightning 30B-A3B (Mamba-2 + attention + MoE)
-    # served by TensorFold's nemotron_h CUDA engine from TensorFold's own MLX
-    # 4-bit checkpoint (affine, groups of 64) with the MTP head converted from
-    # NVIDIA's BF16 release in mtp-4bit.safetensors, the only format that
-    # engine reads on CUDA. Upstream's recipe, as `tensorfold serve` flags:
-    #   https://github.com/ashhart/TensorFold/blob/v0.6.1/docs/recipes/nemotron-3.5.md
-    build:
-      context: .
-      dockerfile_inline: |
-        # --- runtime stage ---------------------------------------------------
-        # TensorFold publishes no image. This is the one the Flash-Next recipe
-        # runs, pinned by the same digest (tag v0.6.1-797af1d9df4d) so the two
-        # share every layer: NVIDIA's nvcr.io/nvidia/pytorch:26.07-py3 (arm64,
-        # CUDA 13), i.e. upstream's CUDA container, with TensorFold v0.6.1 and
-        # Mia's AI Lab's one patch, written for Flash-Next:
-        # 0002-flash-next-v061: video input and up to 50 images on TensorFold's
-        # own Flash Next vision, copy drafts, the prompt-chunk rows override,
-        # SSD read-ahead around the n-gram table, first token before the next
-        # draft. Live /health totals, draft stats, tiled QSA selection and image
-        # input are TensorFold's own since v0.5.0 / v0.6.0.
-        FROM ghcr.io/miaai-lab/qwen3.8-flash-next-single-dgx-spark-tensorfold@sha256:667693ccd7eea95d365ee5a17eed97067e13deb131a6e61fbbbbe6f69d0ebc69
-        # TensorFold compiles its CUDA extensions on first use into
-        # TORCH_EXTENSIONS_DIR (upstream: a host cache mounted at /cache).
-        # Compiled here instead, for GB10 (sm_121) only, so they ship inside
-        # the image and launch compiles nothing. No GPU is needed to compile:
-        # the capability TensorFold asks the driver for is stated instead.
-        ENV TORCH_EXTENSIONS_DIR=/opt/tensorfold/torch_extensions \
-            TRITON_CACHE_DIR=/tmp/triton \
-            TORCH_CUDA_ARCH_LIST=12.1
-        RUN <<'PY' python3
-        import importlib, pkgutil, torch, tensorfold
-        torch.cuda.get_device_capability = lambda *a: (12, 1)
-        for m in pkgutil.walk_packages(tensorfold.__path__, "tensorfold."):
-            if any(k in m.name for k in ("mlx", "metal", "__main__")):
-                continue
-            try:
-                mod = importlib.import_module(m.name)
-            except BaseException:
-                continue
-            ext = getattr(mod, "_ext", None)
-            if callable(ext) and getattr(ext, "__module__", "") == m.name:
-                ext()
-                print("built", m.name, flush=True)
-        PY
-    image: spark-ai-hub/tensorfold-nemotron35-lightning-30b-a3b-int4-mtp:tf-v0.6.1-d9d758f
+    # served by TensorFold's native engine (tensorfold-native) from TensorFold's
+    # own MLX 4-bit checkpoint (affine, groups of 64) with the MTP head
+    # converted from NVIDIA's BF16 release in mtp-4bit.safetensors. Upstream's
+    # recipe, as `tensorfold serve` flags:
+    #   https://github.com/ashhart/TensorFold/blob/v1.4.1/docs/recipes/nemotron-3.5.md
+    # TensorFold's official release image, v1.4.1, pinned by digest: its signed
+    # Linux archive in a CUDA 13.0.2 image, the binary as its entrypoint.
+    # It replaced the 0.6.1 Python engine on 2026-12-08, measured back to
+    # back: writing 160 against 142 tok/s, five requests at once 327 against
+    # 132 (the native engine decodes requests together), ready in 25 s
+    # against 19.
+    image: ghcr.io/ashhart/tensorfold:v1.4.1@sha256:8b023348c16dad7b480dfccd6ccb989adfa3471439fbcb7489f5aa7957218434
     container_name: spark-ai-hub-tensorfold-nemotron35-lightning-30b-a3b-int4-mtp
     networks:
       - spark-ai-hub-net
@@ -61,13 +29,10 @@ services:
       # Offline-first: the checkpoint comes from the Hub's Repos, served from a
       # directory path, so nothing is resolved against the Hub.
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
-      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
       # No "is there a newer TensorFold" call to GitHub at each start.
       - TENSORFOLD_NO_UPDATE_CHECK=1
-      - PYTHONUNBUFFERED=1
-    # The image's entrypoint (NVIDIA's banner) runs this command.
+    # The image's entrypoint is tensorfold-native.
     command:
-      - tensorfold
       - serve
       - /models/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit
       - --host
@@ -78,11 +43,13 @@ services:
       - nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B
       # The checkpoint's configured 262,144-token window. TensorFold's CUDA
       # default for this family is 16,384; an explicit window that does not
-      # fit is refused at startup with the one that does. Requests take turns
-      # (this engine has no --parallel), and --prefill-fp8 is refused: its
-      # prompt matmuls have no FP8 kernel.
+      # fit is refused at startup with the one that does. --prefill-fp8 is
+      # refused: its prompt matmuls have no FP8 kernel.
       - --context
       - "262144"
+      # Up to eight requests share each decoding round, MTP drafts included.
+      - --parallel
+      - "8"
       # NVIDIA's sampling (the checkpoint's generation_config); a request's
       # own values win. Reasoning is on by default, as in the chat template.
       - --temperature
@@ -94,6 +61,7 @@ services:
       # can end a reasoning reply before it answers).
       - --max-tokens
       - "32768"
+      - --no-update-check
     deploy:
       resources:
         reservations:

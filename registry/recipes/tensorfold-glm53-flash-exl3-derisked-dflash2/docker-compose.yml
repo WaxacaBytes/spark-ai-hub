@@ -1,0 +1,140 @@
+services:
+  tensorfold:
+    # GLM-5.3-Flash DERISKED-Cyber EXL3 2.33bpw + DFlash2 on TensorFold's Zig
+    # engine (tensorfold-native, one Spark, TP=1): Mia's AI Lab single-Spark
+    # recipe in its CYBER=1 mode, which their repo carried until eb8ff28
+    # (2026-12-09); flags from the commit before it, 2bd1a30:
+    #   https://github.com/MiaAI-Lab/GLM-5.3-Flash-Single-DGX-Spark/tree/2bd1a30
+    # The weights are Blackfrost-AI's Derisked fine-tune of GLM-5.3-Flash as
+    # Mia's EXL3 2.33bpw quant (mcg codebook). The engine is the same build as
+    # the 2.5bpw recipe: their docker/Dockerfile and 58 patches are identical
+    # at 2bd1a30 and 0c19ce5, and patch 0058 keeps the mcg path beside mul1.
+    # Published pre-built (no weights) from
+    # github.com/WaxacaBytes/tensorfold-glm53-spark-ai-hub, tag 9eeccbe5d48b
+    # (their image tag): Mia publishes no image. Their start.sh defaults with
+    # scripts/config.sh are written out below as plain serve flags and
+    # TF_* / TENSORFOLD_* variables; MEMORY_RESERVE_GIB is their default 6.5
+    # (4.5 was their 2.5bpw setting only). Not taken: MEMGUARD (a host script
+    # that stops the server when MemAvailable stays under 2.5 GiB), the
+    # CONTEXT=auto retry (the window is fixed at its 786432 maximum) and the
+    # engine's digest cache folder (HOME=/state/home): nothing is kept here
+    # between launches. Their NOTICE.md is beside this file.
+    image: ghcr.io/waxacabytes/tensorfold-glm53-spark-ai-hub@sha256:4765753a00312482a837bbd0c91613ac48ee94cb9cab47d8ce183f35faaca66f
+    container_name: spark-ai-hub-tensorfold-glm53-flash-exl3-derisked-dflash2
+    networks:
+      - spark-ai-hub-net
+    ipc: host
+    shm_size: 16g
+    init: true
+    ulimits:
+      stack: 67108864
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view. This recipe's overlay/ lays two files over
+    # Mia's checkpoint in that view (what their start.sh mounts):
+    #   config.json: the checkpoint's own with quantization_config.bits 4
+    #     added (a mixed-width EXL3 quant names avg_bits only; the engine's
+    #     GLM check wants bits) and num_nextn_predict_layers 0 (config.json
+    #     declares an MTP layer the shards do not hold); their
+    #     CONFIG_OVERLAY=auto.
+    #   glm-5.3-flash-vision.jinja: their templates/ file (the checkpoint's
+    #     template, its media branch writing GLM's image and video markers)
+    #     with the effort line written only when thinking is on (their
+    #     EFFORT_LINE=thinking).
+    volumes:
+      - ../../../data/app-weights/tensorfold-glm53-flash-exl3-derisked-dflash2/Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-2.33bpw:/model:ro
+      - ../../../data/app-weights/tensorfold-glm53-flash-exl3-derisked-dflash2/incoai/GLM-5.3-Flash-DFlash2:/dflash2:ro
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TENSORFOLD_NO_UPDATE_CHECK=1
+      - TENSORFOLD_NO_LIVE=1
+      - CUDA_DEVICE_ORDER=PCI_BUS_ID
+      # Memory the engine leaves free when it sizes the KV pool (GiB).
+      - TENSORFOLD_MEMORY_RESERVE_GIB=6.5
+      # Dense and LM-head linears that are stored BF16 run as 8-bit codes
+      # (the native EXL3 dense/head stay EXL3).
+      - TF_GLM_DENSE_BITS=8
+      - TF_GLM_HEAD_BITS=8
+      # Earlier turns' reasoning is dropped from the prompt.
+      - TF_GLM_CLEAR_THINKING=1
+      # One shared pool of 512-row FP8 KV pages for every stream.
+      - TF_KV_PAGES=on
+      - TF_GLM_CE_EXCHANGE=0
+      # Tensor-core absorb_q/expand_v in prefill (+8%, same answers);
+      # int8 prompt activations stay off.
+      - TF_GLM_ABSORB_MMA=1
+      - TF_GLM_W8A8=0
+      - TF_CUDA_DEVICE=0
+      - TF_GLM_RANK=0
+      - TF_GLM_WORLD=1
+      - TF_ROCE=0
+      # Share of wall time a long prompt's chunks get while others decode.
+      - TENSORFOLD_PREFILL_SHARE=0.68
+      # Pinned host prompt tier off: on GB10 it is the same memory.
+      - TF_GLM_HOST_CACHE_GIB=0
+      # The prompt cache is set aside before the KV pages are counted.
+      - TF_PROMPT_CACHE_FIRST=1
+      # L2 prefetch of the router + shared experts during decode (site f).
+      - TF_GLM_L2PF=1
+      - TF_GLM_L2PF_SITES=f
+      # GLM-5.3 can close a reply with <|assistant|>: end it there.
+      - TF_EXTRA_EOS=<|assistant|>
+    # The image keeps NVIDIA's entrypoint; the server is tensorfold-native
+    # (what their start.sh runs with --entrypoint).
+    entrypoint: ["tensorfold-native"]
+    command:
+      - serve
+      - /model
+      - --name
+      - Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-2.33bpw
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8888"
+      # One request's cap, prompt + reply: 768K (their CONTEXT_MAX on one
+      # Spark), four streams sharing the FP8 page pool.
+      - --context
+      - "786432"
+      - --parallel
+      - "4"
+      # Reply length for a request without max_tokens.
+      - --max-tokens
+      - "32768"
+      - --kv-cache
+      - fp8
+      - --no-update-check
+      # Thinking off unless a request asks for it; asked without a level,
+      # xhigh (the template's "Reasoning Effort: Max").
+      - --no-thinking
+      - --reasoning-effort
+      - xhigh
+      # Images and videos, 50 a request.
+      - --vision
+      - --vision-max-images
+      - "50"
+      - --chat-template
+      - /model/glm-5.3-flash-vision.jinja
+      # DFlash2 (incoai/GLM-5.3-Flash-DFlash2, CC BY-NC-ND 4.0) at 4 bits.
+      - --drafter
+      - /dflash2
+      - --drafter-bits
+      - "4"
+      # Prompt cache, GiB (their PROMPT_CACHE_GIB=1 on one Spark).
+      - --prompt-cache-gib
+      - "1"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # NOT unless-stopped: the server takes most of unified memory, so a boot
+    # that fails must stop instead of looping.
+    restart: on-failure:1
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true

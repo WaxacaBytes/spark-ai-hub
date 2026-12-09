@@ -1,0 +1,139 @@
+services:
+  exllamav3:
+    # OrcaRouter's abliterated (refusal-removed) Qwen3.8-27B as a 2.75 bpw EXL3
+    # quant (H4 head, V4 vision tower, 4-bit MTP head; 12.3 GB), served by
+    # ExLlamaV3 through MiaAI Lab's OpenAI-compatible server - the uncensored
+    # sibling of exllamav3-qwen38-27b-exl3, same runtime, same flags.
+    #   base   : https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
+    #   quant  : https://huggingface.co/dr-housemd/orcarouter-Qwen3.8-27B-Uncensored-exl3-2.75bpw-H4-V4
+    #   server : https://github.com/MiaAI-Lab/Qwen3.8-27B-16gb-NVIDIA-GPUs-one-click-install
+    #
+    # The quant is a community upload (nobody on the trusted-publisher list
+    # ships an EXL3 of this model), and its uploader warns it is prone to token
+    # loops. This removes safety refusals the upstream model was trained to
+    # have; supply your own guardrails.
+    #
+    # Built to share the Spark with an image or video model: the server hard-caps
+    # its own CUDA allocation (--grid_size) at 16 GB.
+    #
+    # There is no stock aarch64 image for ExLlamaV3 (TabbyAPI's is amd64 only)
+    # and turboderp publishes no aarch64 wheel. v1.6.0 - the version Mia's kit
+    # pins since 2026-10-09 - is the first whose source compiles on ARM (the
+    # AVX2/F16C probes are now x86-only), so the engine stage builds that
+    # release for the GB10 (sm_121) once, at install. Nothing compiles at launch.
+    image: spark-ai-hub/exllamav3-qwen38-27b-uncensored-exl3-171:exllamav3-1.7.1-bbb11db4
+    build:
+      context: .
+      dockerfile_inline: |
+        # --- server stage ----------------------------------------------------
+        # Mia's server, pinned to one commit. Only serve_openai.py and the
+        # token_budget.py it imports are used; nothing else from the kit.
+        # bbb11db4 (2026-10-09): replies default to 32,768 tokens when a client
+        # sends no max_tokens (was 1,024, which cut thinking replies short), and
+        # max_tokens is clamped to what the KV cache can admit.
+        FROM alpine/git:latest AS server
+        RUN git clone https://github.com/MiaAI-Lab/Qwen3.8-27B-16gb-NVIDIA-GPUs-one-click-install /kit \
+         && git -C /kit checkout bbb11db4b7ff688a62841c68e0892fa099bc3362
+
+        # --- engine stage ----------------------------------------------------
+        # ExLlamaV3 v1.7.1 (commit 0ae901b) compiled into a wheel for sm_121,
+        # against the same torch the runtime installs.
+        FROM nvidia/cuda:13.0.3-devel-ubuntu24.04 AS engine
+        ENV DEBIAN_FRONTEND=noninteractive
+        RUN apt-get update && apt-get install -y --no-install-recommends \
+              python3.12 python3.12-venv python3.12-dev python3-pip \
+              build-essential ca-certificates git \
+         && rm -rf /var/lib/apt/lists/*
+        RUN python3.12 -m venv /opt/venv
+        ENV PATH=/opt/venv/bin:/usr/local/cuda/bin:$PATH
+        RUN pip install --no-cache-dir --upgrade pip setuptools wheel ninja \
+         && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cu130 \
+              "torch==2.13.0+cu130"
+        RUN git init -q /exllamav3 && cd /exllamav3 \
+         && git remote add origin https://github.com/turboderp-org/exllamav3 \
+         && git fetch -q --depth 1 origin 0ae901ba08387d3b5d4237af0bd2d798ad75d22c \
+         && git checkout -q --detach FETCH_HEAD
+        RUN cd /exllamav3 && TORCH_CUDA_ARCH_LIST="12.1" MAX_JOBS=8 \
+            pip wheel --no-cache-dir --no-build-isolation --no-deps -w /wheels . \
+         && ls /wheels/exllamav3-1.7.1-*.whl
+
+        # --- runtime stage ---------------------------------------------------
+        # CUDA 13.0 devel: flash-linear-attention's Triton kernels (the Gated
+        # DeltaNet layers) JIT-compile at first use and need a compiler.
+        FROM nvidia/cuda:13.0.3-devel-ubuntu24.04
+        ENV DEBIAN_FRONTEND=noninteractive
+        RUN apt-get update && apt-get install -y --no-install-recommends \
+              python3.12 python3.12-venv python3.12-dev python3-pip \
+              build-essential ca-certificates \
+         && rm -rf /var/lib/apt/lists/*
+        RUN python3.12 -m venv /opt/venv
+        ENV PATH=/opt/venv/bin:/usr/local/cuda/bin:$PATH
+        RUN pip install --no-cache-dir --upgrade pip setuptools wheel ninja \
+         && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cu130 \
+              "torch==2.13.0+cu130"
+        # ExLlamaV3 1.7.1 (TEST BUILD; the committed recipe keeps 1.6.0, the version Mia's kit pins).
+        # Its chat template imports transformers, which the engine no longer
+        # pulls in; without it every chat request fails (Mia's changelog).
+        RUN --mount=type=bind,from=engine,source=/wheels,target=/wheels \
+            pip install --no-cache-dir /wheels/exllamav3-1.7.1-*.whl
+        RUN pip install --no-cache-dir aiohttp pillow "transformers==5.19.0"
+        COPY --from=server /kit/tools/serve_openai.py /kit/tools/token_budget.py /app/
+        RUN python -c "import exllamav3, exllamav3_ext; from exllamav3.version import __version__ as v; print('exllamav3', v)"
+    container_name: spark-ai-hub-exllamav3-qwen38-27b-uncensored-exl3-171
+    networks:
+      - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/exllamav3-qwen38-27b-uncensored-exl3-171/dr-housemd/orcarouter-Qwen3.8-27B-Uncensored-exl3-2.75bpw-H4-V4:/models/Qwen3.8-27B-Uncensored-EXL3-2.75bpw:ro
+    ipc: host
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+    working_dir: /app
+    command:
+      - python
+      - -u
+      - /app/serve_openai.py
+      - --model
+      - /models/Qwen3.8-27B-Uncensored-EXL3-2.75bpw
+      - --model_id
+      - qwen3.8-27b-uncensored-exl3-2.75bpw
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      # Memory budget in GB: autosplit size AND a hard per-process CUDA cap, so
+      # this server never grows past it and leaves the rest of the Spark to
+      # whatever else is running.
+      - --grid_size
+      - "16"
+      # Full native context. Must be a multiple of 256.
+      - --cache_size
+      - "262144"
+      # int4 KV - Mia's measured default on every profile, within 0.001 KL of fp16.
+      - --cache_quant
+      - "4"
+      # Speculative decoding off the checkpoint's own MTP head; no extra weights.
+      - --draft_model
+      - mtp
+      - --vision
+      - auto
+      # API only: no landing page for a chat harness this image does not ship.
+      - --ui
+      - "off"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: on-failure:1
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true
