@@ -30,3 +30,6 @@ class SystemMetrics(BaseModel):
     disk_used_gb: float = 0.0
     disk_total_gb: float = 0.0
     disk_free_gb: float = 0.0
+    # The memory guard's last actions, newest last: which app it stopped,
+    # when, and why. The banner shows the newest one the user has not closed.
+    memory_guard_events: list[dict] = []
