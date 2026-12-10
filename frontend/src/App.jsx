@@ -7,6 +7,7 @@ import { useMetrics } from './hooks/useMetrics'
 import { Page, PageHead } from './components/Page'
 import ThemeToggle from './components/ThemeToggle'
 import RunningTray from './components/RunningTray'
+import MemoryGuardBanner from './components/MemoryGuardBanner'
 import HfTokenModal from './components/HfTokenModal'
 import HfAccessModal from './components/HfAccessModal'
 import LaunchConflictModal from './components/LaunchConflictModal'
@@ -291,6 +292,8 @@ export default function App() {
             <RunningTray scroll />
           </div>
         </header>
+
+        <MemoryGuardBanner />
 
         {/* Content */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden pb-20 md:pb-0">

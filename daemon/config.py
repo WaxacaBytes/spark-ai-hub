@@ -33,6 +33,17 @@ class Settings(BaseSettings):
     # http://<lan-ip>:9000. Set this to force Secure on in every case.
     force_secure_cookie: bool = False
 
+    # ── Memory guard ──
+    # When the memory free for new work (MemAvailable) falls below this many
+    # GiB, the Hub stops one running app before the kernel starts killing
+    # processes on its own. On 2026-12-09 the kernel took over at about 1.5 GiB
+    # available, so a floor under that would never fire first.
+    memory_guard_enabled: bool = True
+    memory_guard_floor_gib: float = 2.0
+    # How often to read MemAvailable, in seconds. Memory has fallen by about
+    # 2 GB a second at worst while apps ran, so this has to be well under one.
+    memory_guard_interval_s: float = 0.25
+
     model_config = {"env_prefix": "SPARK_AI_HUB_"}
 
 

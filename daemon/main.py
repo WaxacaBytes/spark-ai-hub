@@ -19,7 +19,7 @@ from daemon.services.connect_service import compute_connect_info, request_origin
 from daemon.services.registry_service import load_recipes, get_recipes
 from daemon.services.auth_service import purge_expired_sessions
 from daemon.services.docker_service import is_recipe_running, start_health_check
-from daemon.services import hf_fork_safe, repo_store, favorites_service, link_service, media_store, oauth_service, proxy_service
+from daemon.services import hf_fork_safe, repo_store, favorites_service, link_service, media_store, memory_guard, oauth_service, proxy_service
 
 DIST_DIR = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
@@ -69,6 +69,10 @@ async def lifespan(app: FastAPI):
     asyncio.create_task(_check_running_readiness())
     asyncio.create_task(_session_janitor())
     asyncio.create_task(repo_store.backfill_dates())
+    # Stops an app before the shared CPU/GPU memory runs out, so the kernel
+    # never has to pick something to kill (it picked the Hub on 2026-12-09).
+    memory_guard.load_events()
+    asyncio.create_task(memory_guard.run())
     yield
 
 

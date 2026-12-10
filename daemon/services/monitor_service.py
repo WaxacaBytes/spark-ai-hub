@@ -58,6 +58,9 @@ async def get_system_metrics() -> SystemMetrics:
     except Exception:
         pass
 
+    from daemon.services import memory_guard
+    metrics.memory_guard_events = memory_guard.events()[-5:]
+
     # Disk usage
     try:
         usage = shutil.disk_usage("/home")

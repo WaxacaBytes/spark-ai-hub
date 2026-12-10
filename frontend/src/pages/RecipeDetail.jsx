@@ -329,7 +329,9 @@ function RecipeDetailPage({ slug }) {
             <span className="text-error text-base leading-6">⚠</span>
             <div className="min-w-0">
               <div className="text-error text-sm font-semibold font-label">
-                {recipe.installed ? "Couldn't start" : "Couldn't install"}
+                {/* The memory guard's own words begin "Stopped at". */}
+                {recipe.error.startsWith('Stopped at ') ? 'Stopped to free memory'
+                  : recipe.installed ? "Couldn't start" : "Couldn't install"}
               </div>
               <div className="text-text-muted text-sm mt-0.5">{recipe.error}</div>
             </div>
