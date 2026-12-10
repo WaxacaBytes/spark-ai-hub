@@ -63,22 +63,22 @@ weights:
     revision: bf582e4eacc1810f76656d1811693ff6c6737d2a
 release_date: "2026-08-30"
 requires_hf_token: false
-tokens_per_second: 38.7
-tokens_per_second_editing: 112.1
+tokens_per_second: 39.3
+tokens_per_second_editing: 114.4
 editing_workload: "code-edit"
 benchmarks:
-  prose: 31.32
-  explainer: 40.35
-  code: 48.03
-  code-edit: 112.1
-load_seconds: 85
+  prose: 31.88
+  explainer: 40.81
+  code: 48.8
+  code-edit: 114.36
+load_seconds: 103
 concurrent:
   requests: 4
-  tokens_per_second: 100.9
-  measured: "2026-12-09"
+  tokens_per_second: 101.0
+  measured: "2026-12-10"
 tested_on:
   dgx_os: "7.2"
-  date: "2026-12-09"
+  date: "2026-12-10"
 integration:
   api_url: "<HUB>/v1"
   model_id: "Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-2.33bpw"

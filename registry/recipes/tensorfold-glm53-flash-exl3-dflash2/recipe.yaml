@@ -1,11 +1,11 @@
 name: "GLM-5.3-Flash (EXL3 2.5bpw)"
 slug: tensorfold-glm53-flash-exl3-dflash2
 version: "1.0.0"
-description: "Z.AI GLM-5.3-Flash, 320B total and 18B active, on one DGX Spark, following Mia's AI Lab single-Spark recipe (commit 0c19ce5, 2026-12-09): TensorFold's Zig engine (tensorfold-native) at commit 81de26f6 with Mia's 58 engine patches (EXL3 mul1 kernels, FP8 paged KV cache, DFlash2 cost tables tuned for one GB10). Mia's own 2.5-bpw EXL3 quant (mul1 codebook, 5/6-bit native EXL3 dense, attention and head; about 100 GiB in memory; 92.98% top-1 agreement with BF16 in her test). Drafted by Inco AI's DFlash2 model loaded at 4 bits, every draft verified by the model. The draft model is licensed for noncommercial use only (CC BY-NC-ND 4.0). Four requests at once share one pool of FP8 KV pages; one request may hold up to 786,432 tokens (768K). Images and short videos work as OpenAI image_url / video_url parts (50 a request), as do tool calling (including tool_choice \"required\") and JSON-schema output. Thinking is off unless a request asks for an effort (low, high or max); the chain-of-thought then arrives in reasoning_content. A 1 GiB prompt cache keeps recent prompt states."
+description: "Z.AI GLM-5.3-Flash, 320B total and 18B active, on one DGX Spark, following Mia's AI Lab's GLM-5.3-Flash 1210 release (commit 9d8e256, 2026-12-10): TensorFold's Zig engine (tensorfold-native) at commit 81de26f6 with Mia's 93 engine patches (dual-path EXL3 mcg + mul1 kernels picked at startup, FP8 paged KV cache, DFlash2 cost tables tuned for one GB10). Mia's own 2.5-bpw EXL3 quant (mul1 codebook, 5/6-bit native EXL3 dense, attention and head; about 100 GiB in memory; 92.98% top-1 agreement with BF16 in her test). Drafted by Inco AI's DFlash2 model loaded at 4 bits, every draft verified by the model. The draft model is licensed for noncommercial use only (CC BY-NC-ND 4.0). Four requests at once share one pool of FP8 KV pages; one request may hold up to 786,432 tokens (768K). Images and short videos work as OpenAI image_url / video_url parts (50 a request), as do tool calling (including tool_choice \"required\") and JSON-schema output. Thinking is off unless a request asks for an effort (low, high or max); the chain-of-thought then arrives in reasoning_content. A 1 GiB prompt cache keeps recent prompt states, their KV rows held in place in the shared page pool (two at once)."
 author: "Z.AI + Mia's AI Lab"
 source: "community"
 website: "https://huggingface.co/Mia-AiLab/GLM-5.3-Flash-EXL3-2.5bpw"
-upstream: "https://github.com/MiaAI-Lab/GLM-5.3-Flash-Single-DGX-Spark"
+upstream: "https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark"
 category: llm
 logo: "/logos/zai.svg"
 tags:
@@ -62,22 +62,22 @@ weights:
     revision: bf582e4eacc1810f76656d1811693ff6c6737d2a
 release_date: "2026-08-30"
 requires_hf_token: false
-tokens_per_second: 39.8
-tokens_per_second_editing: 111.4
+tokens_per_second: 44.0
+tokens_per_second_editing: 119.3
 editing_workload: "code-edit"
 benchmarks:
-  prose: 33.55
-  explainer: 36.41
-  code: 54.98
-  code-edit: 111.43
-load_seconds: 108
+  prose: 36.34
+  explainer: 41.79
+  code: 59.59
+  code-edit: 119.27
+load_seconds: 106
 concurrent:
   requests: 4
-  tokens_per_second: 108.9
-  measured: "2026-12-09"
+  tokens_per_second: 118.6
+  measured: "2026-12-10"
 tested_on:
   dgx_os: "7.2"
-  date: "2026-12-09"
+  date: "2026-12-10"
 integration:
   api_url: "<HUB>/v1"
   model_id: "Mia-AiLab/GLM-5.3-Flash-EXL3-2.5bpw"

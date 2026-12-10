@@ -1,23 +1,23 @@
 services:
   tensorfold:
     # GLM-5.3-Flash EXL3 2.5bpw + DFlash2 on TensorFold's Zig engine
-    # (tensorfold-native, one Spark, TP=1): Mia's AI Lab single-Spark recipe,
-    # default mode, pinned to commit 0c19ce5 (2026-12-09):
-    #   https://github.com/MiaAI-Lab/GLM-5.3-Flash-Single-DGX-Spark
-    # The engine is their docker/Dockerfile (TensorFold 81de26f6 + their 58
-    # patches, Zig 0.17.0, sm_121, CUDA 13.3.1, xgrammar, libjpeg-turbo,
+    # (tensorfold-native, one Spark, TP=1): Mia's AI Lab's GLM-5.3-Flash 1210
+    # release, default mode, pinned to commit 9d8e256 (2026-12-10):
+    #   https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark
+    # The engine is their docker/Dockerfile (TensorFold 81de26f6 + their 93
+    # patches: dual-path EXL3 mcg + mul1 picked from the checkpoint at
+    # startup, Zig 0.17.0, sm_121, CUDA 13.3.1, xgrammar, libjpeg-turbo,
     # libwebp, FFmpeg for video), built with the pins of their
     # scripts/config.sh and published pre-built (no weights) from
-    # github.com/WaxacaBytes/tensorfold-glm53-spark-ai-hub, tag 9eeccbe5d48b
+    # github.com/WaxacaBytes/tensorfold-glm53-spark-ai-hub, tag aeafabe3aab4
     # (their image tag): Mia publishes no image. Their start.sh defaults with
-    # scripts/config.sh are written out below as plain serve flags and
-    # TF_* / TENSORFOLD_* variables; MEMORY_RESERVE_GIB is 4.5, as their
-    # local.sh example uses for 2.5bpw. Not taken: MEMGUARD (a host script
+    # scripts/config.sh for TP=1 are written out below as plain serve flags
+    # and TF_* / TENSORFOLD_* variables. Not taken: MEMGUARD (a host script
     # that stops the server when MemAvailable stays under 2.5 GiB), the
     # CONTEXT=auto retry (the window is fixed at its 786432 maximum) and the
     # engine's digest cache folder (HOME=/state/home): nothing is kept here
     # between launches. Their NOTICE.md is beside this file.
-    image: ghcr.io/waxacabytes/tensorfold-glm53-spark-ai-hub@sha256:4765753a00312482a837bbd0c91613ac48ee94cb9cab47d8ce183f35faaca66f
+    image: ghcr.io/waxacabytes/tensorfold-glm53-spark-ai-hub@sha256:66799fdfe6e22aec7d6a7a19f8cf6d58bb068a063c7da845bef2182baf9a53db
     container_name: spark-ai-hub-tensorfold-glm53-flash-exl3-dflash2
     networks:
       - spark-ai-hub-net
@@ -70,6 +70,11 @@ services:
       - TF_GLM_HOST_CACHE_GIB=0
       # The prompt cache is set aside before the KV pages are counted.
       - TF_PROMPT_CACHE_FIRST=1
+      # Kept prompt states hold their KV rows as pages in the shared pool
+      # instead of copies in the 1 GiB prompt cache, which keeps only each
+      # state's ~438 MiB recurrent snapshot: two states at once, and no
+      # ~91.5K-token limit on what can be kept (their KV_SHARE=2 on TP=1).
+      - TF_KV_SHARE=2
       # L2 prefetch of the router + shared experts during decode (site f).
       - TF_GLM_L2PF=1
       - TF_GLM_L2PF_SITES=f
