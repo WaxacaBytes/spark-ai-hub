@@ -1,0 +1,82 @@
+name: "Qwen4-35B-A3B EXL3 2.0bpw"
+slug: exllamav3-qwen4-35b-a3b-exl3-12gb
+version: "1.0.0"
+description: "Alibaba's Qwen4-35B-A3B in Mia's AI Lab EXL3 v2 2.0 bpw quant, the \"12GB\" build: 10.15 GiB of text weights, served by ExLlamaV3 through Mia's OpenAI-compatible server from her one-click kit for 12-32 GB NVIDIA cards. Built to run next to an image or video model: the server hard-caps itself at 15.2 GB, and inside that cap it holds 262K tokens of context (int4 KV), MTP speculative decoding off the checkpoint's own head, the vision tower and tool calling. Mia rates it 'fair' (assistant KL 0.072 vs BF16), so pick the FP8 build when the Spark is free and quality matters most. Requests are served one at a time. Quant and server by Mia's AI Lab (Apache-2.0)."
+author: "Alibaba Cloud + Mia's AI Lab"
+source: "community"
+website: "https://huggingface.co/Mia-AiLab/Qwen4-35B-A3B-EXL3-v2-12GB"
+upstream: "https://github.com/MiaAI-Lab/Qwen4-35B-NVIDIA-GPUs-one-click-install"
+category: llm
+tags:
+  - llm
+  - multimodal
+  - vision
+  - reasoning
+  - coding
+  - tool-use
+  - exllamav3
+  - exl3
+  - trellis
+  - qwen
+  - speculative-decoding
+  - mtp
+  - long-context
+logo: "/logos/qwen.png"
+requirements:
+  min_memory_gb: 16
+  recommended_memory_gb: 24
+  disk_gb: 40
+  cuda_compute: "12.1"
+ui:
+  type: api-only
+  port: 8000
+  proxy: true
+  path: "/v1/models"
+docker:
+  build: true
+  build_time_minutes: 15
+  gpu: true
+status: experimental
+engine: "ExLlamaV3"
+# Effort levels its chat template takes (daemon/models/reasoning.py).
+reasoning: "qwen4"
+params_b: 35
+active_params_b: 3
+arch: moe
+quantization: "EXL3 2.0bpw"
+speculative_method: "mtp"
+artificial_analysis_index: 25
+context_tokens: 262144
+weights_gb: 21.7
+weights:
+  - repo: Mia-AiLab/Qwen4-35B-A3B-EXL3-v2-12GB
+    revision: 9dbd905998147feb5f9ffb3bb1f794cbd6d842a1
+    ignore: ["assets/*"]
+release_date: "2026-12-03"
+requires_hf_token: false
+tested_on:
+  dgx_os: "7.2"
+  date: "2026-12-11"
+tokens_per_second: 79.7
+tokens_per_second_editing: 126.3
+editing_workload: "code-edit"
+benchmarks:
+  prose: 86.19
+  explainer: 93.76
+  code: 65.11
+  code-edit: 126.34
+load_seconds: 59
+keep_for: "262K context with images inside a hard 15.2 GB cap"
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "qwen4-35b-a3b-exl3-v2-12gb"
+  api_key: "<API_KEY>"
+  curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"qwen4-35b-a3b-exl3-v2-12gb\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}], \"max_tokens\": 2048}'"
+
+cover:
+  image: qwen-35b.jpg
+  caption: "The Qwen capybara bench-pressing. Shared by Qwen models of 35B parameters."
+  fit: contain
+  grade: false
+  credit: "cfahlgren1/flux-qwen-capybara — a FLUX.1-dev LoRA recreating the Qwen capybara · FLUX.1-dev non-commercial licence"
+  source: "https://huggingface.co/cfahlgren1/flux-qwen-capybara"

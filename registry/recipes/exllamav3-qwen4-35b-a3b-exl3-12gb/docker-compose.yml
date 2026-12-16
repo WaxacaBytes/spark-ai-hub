@@ -1,0 +1,132 @@
+services:
+  exllamav3:
+    # Qwen4-35B-A3B in Mia's AI Lab EXL3 v2 2.0 bpw quant (the "12GB" build,
+    # 10.15 GiB of text weights), served by ExLlamaV3 through Mia's
+    # OpenAI-compatible server from her one-click kit for 12-32 GB NVIDIA cards:
+    #   https://github.com/MiaAI-Lab/Qwen4-35B-NVIDIA-GPUs-one-click-install
+    #   https://huggingface.co/Mia-AiLab/Qwen4-35B-A3B-EXL3-v2-12GB
+    #
+    # Mia publishes no image; on aarch64 her kit compiles ExLlamaV3 1.7.1 into
+    # a venv. This image does the same once, at install, with the same engine
+    # stage as the Qwen3.8-27B EXL3 recipes. Nothing compiles at launch.
+    #
+    # Kept small on purpose: her planner (tools/profiles.py) puts the 2.0 bpw
+    # quant at 262K context with images, int4 KV and MTP drafting at 14.8 GB
+    # (on a 12 GB card her kit runs it text-only at 33K). The server hard-caps
+    # itself there, so it leaves the rest of the Spark to other apps.
+    image: spark-ai-hub/exllamav3-qwen4-35b-a3b-exl3-12gb:exllamav3-1.7.1-6cc4649
+    build:
+      context: .
+      dockerfile_inline: |
+        # --- server stage ----------------------------------------------------
+        # Mia's server, pinned to one commit: serve_openai.py and the
+        # token_budget.py it imports; nothing else from the kit.
+        # 6cc4649 (2026-12-10, kit v1.5): EXL3 v2 quants, ExLlamaV3 v1.7.1,
+        # the Qwen4 chat encoder, cached_tokens reported in usage.
+        FROM alpine/git:latest AS server
+        RUN git clone https://github.com/MiaAI-Lab/Qwen4-35B-NVIDIA-GPUs-one-click-install /kit \
+         && git -C /kit checkout 6cc46490ccebb77dd3cec79f072d3736ef3da2aa
+
+        # --- engine stage ----------------------------------------------------
+        # ExLlamaV3 v1.7.1 (commit 0ae901b) compiled into a wheel for sm_121,
+        # against the same torch the runtime installs.
+        FROM nvidia/cuda:13.0.3-devel-ubuntu24.04 AS engine
+        ENV DEBIAN_FRONTEND=noninteractive
+        RUN apt-get update && apt-get install -y --no-install-recommends \
+              python3.12 python3.12-venv python3.12-dev python3-pip \
+              build-essential ca-certificates git \
+         && rm -rf /var/lib/apt/lists/*
+        RUN python3.12 -m venv /opt/venv
+        ENV PATH=/opt/venv/bin:/usr/local/cuda/bin:$PATH
+        RUN pip install --no-cache-dir --upgrade pip setuptools wheel ninja \
+         && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cu130 \
+              "torch==2.13.0+cu130"
+        RUN git init -q /exllamav3 && cd /exllamav3 \
+         && git remote add origin https://github.com/turboderp-org/exllamav3 \
+         && git fetch -q --depth 1 origin 0ae901ba08387d3b5d4237af0bd2d798ad75d22c \
+         && git checkout -q --detach FETCH_HEAD
+        RUN cd /exllamav3 && TORCH_CUDA_ARCH_LIST="12.1" MAX_JOBS=8 \
+            pip wheel --no-cache-dir --no-build-isolation --no-deps -w /wheels . \
+         && ls /wheels/exllamav3-1.7.1-*.whl
+
+        # --- runtime stage ---------------------------------------------------
+        # CUDA 13.0 devel: flash-linear-attention's Triton kernels (the Gated
+        # DeltaNet layers) JIT-compile at first use and need a compiler.
+        FROM nvidia/cuda:13.0.3-devel-ubuntu24.04
+        ENV DEBIAN_FRONTEND=noninteractive
+        RUN apt-get update && apt-get install -y --no-install-recommends \
+              python3.12 python3.12-venv python3.12-dev python3-pip \
+              build-essential ca-certificates \
+         && rm -rf /var/lib/apt/lists/*
+        RUN python3.12 -m venv /opt/venv
+        ENV PATH=/opt/venv/bin:/usr/local/cuda/bin:$PATH
+        RUN pip install --no-cache-dir --upgrade pip setuptools wheel ninja \
+         && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cu130 \
+              "torch==2.13.0+cu130"
+        # ExLlamaV3 1.7.1, the version Mia's kit pins.
+        # Its chat template imports transformers, which the engine no longer
+        # pulls in; without it every chat request fails (Mia's changelog).
+        RUN --mount=type=bind,from=engine,source=/wheels,target=/wheels \
+            pip install --no-cache-dir /wheels/exllamav3-1.7.1-*.whl
+        # tiktoken and xgrammar: the Qwen4 tokenizer code shipped in Mia's EXL3
+        # v2 quants (tokenization_qwen4.py) imports both; her kit installs them.
+        RUN pip install --no-cache-dir aiohttp pillow "transformers==5.19.0" "tiktoken==0.14.0" "xgrammar==0.2.9"
+        COPY --from=server /kit/tools/serve_openai.py /kit/tools/token_budget.py /app/
+        RUN python -c "import exllamav3, exllamav3_ext; from exllamav3.version import __version__ as v; print('exllamav3', v)"
+    container_name: spark-ai-hub-exllamav3-qwen4-35b-a3b-exl3-12gb
+    networks:
+      - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revision recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/exllamav3-qwen4-35b-a3b-exl3-12gb/Mia-AiLab/Qwen4-35B-A3B-EXL3-v2-12GB:/models/Qwen4-35B-A3B-EXL3-v2-12GB:ro
+    ipc: host
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+    working_dir: /app
+    command:
+      - python
+      - -u
+      - /app/serve_openai.py
+      - --model
+      - /models/Qwen4-35B-A3B-EXL3-v2-12GB
+      - --model_id
+      - qwen4-35b-a3b-exl3-v2-12gb
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      # Memory budget in GB: autosplit size AND a hard per-process CUDA cap.
+      # Mia's planner puts 2.0 bpw at 262K with images at 14.8 GB and keeps
+      # 0.4 GB of margin on top.
+      - --grid_size
+      - "15.2"
+      # 262K tokens; each further 128K costs about 1 GB more. Must be a
+      # multiple of 256.
+      - --cache_size
+      - "262144"
+      # int4 KV: the cache quant Mia's planner writes on every profile.
+      - --cache_quant
+      - "4"
+      # Speculative decoding off the checkpoint's own MTP head; no extra weights.
+      - --draft_model
+      - mtp
+      - --vision
+      - auto
+      # API only: no landing page for a chat harness this image does not ship.
+      - --ui
+      - "off"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: on-failure:1
+
+networks:
+  spark-ai-hub-net:
+    external: true
