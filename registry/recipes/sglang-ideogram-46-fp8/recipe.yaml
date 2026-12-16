@@ -1,0 +1,74 @@
+name: "Ideogram 4.6"
+slug: sglang-ideogram-46-fp8
+version: "1.0.0"
+description: "Generate and edit images with Ideogram 4.6 dev, Ideogram's December 2026 open model: one 9.3B transformer with a Qwen3-VL 8B text encoder, sampled in 12 steps, with typography-aware text rendering and colour-palette control. Besides text-to-image it edits: give it one or more reference images and say what to change, referring to them as image 1, image 2 and so on. Plain prompts work; a structured JSON caption works better (get_prompt_guide). In Ideogram's own FP8 release, served by SGLang Diffusion on the OpenAI images API; your coding agents reach it through the Hub's image tools (generate_image / edit_image). Ideogram 4.6 Non-Commercial license."
+author: "Ideogram"
+source: "community"
+website: "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-fp8"
+upstream: "https://github.com/ideogram-oss/ideogram4.6"
+category: image-gen
+categories:
+  - image-gen
+tags:
+  - openai-images
+  - text-to-image
+  - image-edit
+  - ideogram
+  - diffusion
+  - sglang
+  - fp8
+icon: "\U0001F5BC️"
+logo: "/logos/ideogram.png"
+requirements:
+  min_memory_gb: 36
+  recommended_memory_gb: 48
+  disk_gb: 40
+  cuda_compute: "12.1"
+ui:
+  # No web page of its own: the Hub's MCP image tools call its API. Proxied so
+  # the Hub reaches it at /run/sglang-ideogram-46-fp8/ with no host port.
+  type: api-only
+  port: 30000
+  proxy: true
+  path: "/v1/models"
+  health_path: "/health"
+docker:
+  build: false
+  build_time_minutes: 20
+  gpu: true
+status: experimental
+release_date: "2026-12"
+engine: "SGLang"
+# Hugging Face's safetensors count for ideogram-ai/Ideogram-4.6-dev: 9,281,661,568.
+params_b: 9.3
+arch: dense
+quantization: "FP8"
+weights_gb: 18.3
+render_seconds: 18.9
+render_workload: "1024x1024, default steps"
+weights:
+  - repo: ideogram-ai/Ideogram-4.6-dev-fp8
+    revision: ba43c51b4e8d93cf5f191205be0aa7b4a4dd4e72
+    # magic_prompt_lora/ (2.9 GB) is the Magic Prompt adapter for a separate
+    # Qwen3-VL server; SGLang's image server never loads it (see the compose).
+    ignore: ["assets/*", "magic_prompt_lora/*"]
+requires_hf_token: true
+# Ideogram 4.6 Non-Commercial license: the token's account accepts it in the
+# Hub's terms dialog before install.
+gated_repos:
+  - "ideogram-ai/Ideogram-4.6-dev-fp8"
+# Plain prompts work (Ideogram's docs/prompting.md), so there is no json_prompt
+# refusal as Ideogram 4 has; the guide teaches the JSON caption for
+# text-to-image and the instruction caption for edits, which work better.
+prompt_guide: "ideogram-4-6"
+# Ideogram 4.6 has one sampler preset; it sets the 12 steps and the schedule,
+# and SGLang refuses steps or guidance set directly.
+image_defaults:
+  preset: "V4_6_TURBO_12"
+  notes: "Ideogram 4.6's only preset: 12 steps, no CFG. An edit with no size asked for comes back the size of the first reference image; unchanged pixels are restored from it (snapback)."
+  source: "https://github.com/ideogram-oss/ideogram4.6/blob/main/docs/inference.md"
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "ideogram-ai/Ideogram-4.6-dev-fp8"
+  api_key: "<API_KEY>"
+  curl_example: "curl <HUB>/v1/images/generations -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"ideogram-ai/Ideogram-4.6-dev-fp8\", \"prompt\": \"A hand-lettered bakery poster that reads SWEET SATURDAY, warm pastel colours\", \"size\": \"1024x1024\"}'"

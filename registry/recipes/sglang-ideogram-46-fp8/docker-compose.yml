@@ -1,0 +1,68 @@
+services:
+  sglang:
+    # Ideogram 4.6 dev (9.3B) in Ideogram's own FP8 release, served by SGLang
+    # Diffusion on the OpenAI images API: POST /v1/images/generations for
+    # text-to-image and POST /v1/images/edits for edits with one or more
+    # ordered reference images. Steps come from the model's one sampler preset
+    # (V4_6_TURBO_12: 12 steps, no CFG); SGLang refuses steps or guidance set
+    # directly for this model.
+    #
+    # Image: lmsysorg/sglang nightly built from main at 285fab5a, the merge of
+    # sgl-project/sglang#56757 (Ideogram 4.6) on 2026-12-10. No numbered
+    # release carries it yet (v1.0.0 is the latest); move to the first release
+    # that does. Stock lmsysorg image, arm64 manifest, pinned by digest.
+    image: lmsysorg/sglang:nightly-dev-cu13-20261211-285fab5a@sha256:6257d00faeeddae74f6f5098981d839c6e0240a01910138af47d6de87f4c4e68
+    container_name: spark-ai-hub-sglang-ideogram-46-fp8
+    # No published port: the Hub reaches this container by name through its
+    # front door at /run/sglang-ideogram-46-fp8/.
+    networks:
+      - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos): before every launch the
+    # Hub links the revision recipe.yaml pins into this app's read-only view.
+    # SGLang picks the 4.6 pipeline from model_index.json (Ideogram46Pipeline),
+    # so the folder name does not matter.
+    volumes:
+      - ../../../data/app-weights/sglang-ideogram-46-fp8/ideogram-ai/Ideogram-4.6-dev-fp8:/models/Ideogram-4.6-dev-fp8:ro
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      # SGLang's FP8 recipe for 4.6: without the dequantization cache the
+      # pictures are pixel-for-pixel the same and peak memory drops from about
+      # 30 to 21 GiB (docs/cookbook/diffusion/Ideogram/Ideogram4.mdx).
+      - SGLANG_DIFFUSION_FP8_WEIGHT_DEQUANT_CACHE=0
+    ipc: host
+    shm_size: 16gb
+    command:
+      - sglang
+      - serve
+      - --model-path
+      - /models/Ideogram-4.6-dev-fp8
+      - --served-model-name
+      - ideogram-ai/Ideogram-4.6-dev-fp8
+      - --host
+      - 0.0.0.0
+      - --port
+      - "30000"
+      - --num-gpus
+      - "1"
+      # Keep the transformer, text encoder and VAE on the GPU. On the Spark CPU
+      # and GPU share the same memory, so offloading only adds copies.
+      - --performance-mode
+      - auto
+      - --component-residency
+      - all=resident
+      - --output-path
+      - /tmp/sglang-outputs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+networks:
+  spark-ai-hub-net:
+    external: true

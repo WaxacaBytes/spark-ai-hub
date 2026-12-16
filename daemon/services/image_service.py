@@ -470,7 +470,9 @@ async def _render(session: aiohttp.ClientSession, backend: Backend, kind: str,
         "response_format": "b64_json", "output_format": "png", "seed": str(seed),
         **{k: str(v) for k, v in _guidance(backend.defaults).items()},
     }
-    if params.steps:
+    if preset := getattr(backend.defaults, "preset", None):
+        fields["preset"] = preset
+    elif params.steps:
         fields["num_inference_steps"] = str(params.steps)
     for key, value in fields.items():
         form.add_field(key, value)
