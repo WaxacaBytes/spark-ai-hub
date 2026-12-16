@@ -15,8 +15,8 @@ services:
     #
     # Recipe shape and every serving setting follow Mia's AI Lab's single-Spark
     # TensorFold recipe in its RERISKED=1 mode (the checkpoint her published
-    # numbers were measured with), pinned to commit 3c1c460 (2026-11-30, v3.5:
-    # patches 0001-0050 on Jürgen Schmied's Inkling 2 Mini CUDA engine,
+    # numbers were measured with), pinned to commit fa47a7e (2026-12-09, v3.5 + patch 0054:
+    # patches 0001-0054 on Jürgen Schmied's Inkling 2 Mini CUDA engine,
     # TensorFold PR #4441 at dc2ca8a1):
     #   https://github.com/MiaAI-Lab/Inkling-2-Mini-DGX-Spark-TensorFold
     #   https://mia-ai.net/models/Inkling-2-Mini-DGX-Spark-TensorFold
@@ -24,7 +24,7 @@ services:
     # The engine is their scripts/prepare.sh build, published pre-built (no
     # weights) at ghcr.io/waxacabytes/tensorfold-inkling2-spark-ai-hub from
     # github.com/WaxacaBytes/tensorfold-inkling2-spark-ai-hub, tagged as their
-    # scripts/config.sh computes it (c4-dc2ca8a, patches 1cc8894236e5): they
+    # scripts/config.sh computes it (c4-dc2ca8a, patches 42ce0e04f267): they
     # publish no image, and the recipe pulls it rather than compiling it on
     # the Spark.
     # Their start.sh / scripts/config.sh defaults are written out as plain
@@ -35,10 +35,14 @@ services:
     # checksums their prepare.sh verifies.
     # The engine is Mia's prepare.sh build of TensorFold's Zig engine:
     # NVIDIA's PyTorch 26.07, Zig 0.17.0, TensorFold PR #4441 (dc2ca8a1) with
-    # Mia's patches 0001-0050 (tf.patches=1cc8894236e5), kernels embedded in
+    # Mia's patches 0001-0054 (tf.patches=42ce0e04f267), kernels embedded in
     # the binary, libtfgrammar.so over xgrammar v0.2.8, and the JPEG/WebP
     # decoders for image input. Run as published: it holds no weights.
-    image: ghcr.io/waxacabytes/tensorfold-inkling2-spark-ai-hub@sha256:0dd8b7d661234545531cd938a3f353dbd5a0ae817a39a8ffee833900a319a119
+    # fa47a7e adds patch 0054 (at most one thinking block before a required
+    # tool call); 0051-0053 are Windows/WSL only. Measured 2026-12-11 against
+    # 3c1c460, same script back to back: same writing, editing, 5 at once,
+    # ready time, picture, tools and json_schema.
+    image: ghcr.io/waxacabytes/tensorfold-inkling2-spark-ai-hub@sha256:f7d09b0ae859e5ca362edc552b8ff56c2e3ffd080c5b570788e85b4e58ee43a4
     container_name: spark-ai-hub-tensorfold-inkling2-mini-derisked
     networks:
       - spark-ai-hub-net
