@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qwen Image Multi-Angles</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%235BBD10'/><path d='M6 7h12v10H6z m1.500 8.500 3.500-3.500 2.500 2.200 2-2 2.500 2.300' fill='none' stroke='%230A2000' stroke-width='1.600' stroke-linejoin='round'/></svg>">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('spark-ai-hub-theme')||'dark'}catch{}</script>
+<link rel="stylesheet" href="common/studio.css">
+</head>
+<body>
+<form id="form">
+ <div><div class="q">Which picture?</div><div class="slots" id="pictures" style="grid-template-columns:1fr"></div></div>
+ <div><div class="q">Where should the camera stand?</div>
+  <div class="dome" id="dome"></div>
+  <div class="seg" id="tilt" style="margin-top:8px"></div>
+  <div class="seg" id="distance" style="margin-top:8px"></div></div>
+ <div><label class="q" for="prompt">Anything else to change?</label><textarea id="prompt" placeholder="Empty: only the camera moves"></textarea></div>
+ <div><div class="q">Shape</div><div class="shapes" id="shape" style="grid-template-columns:repeat(4,1fr)"></div></div>
+ <div><div class="q">Size</div><div class="seg" id="size"></div></div>
+ <details><summary>Fine-tune</summary><div class="grid">
+  <label class="slide"><span>Steps</span><input type="range" id="steps" min="8" max="60" value="30"><output></output></label>
+  <label class="slide"><span>Follow words</span><input type="range" id="guidance" min="1" max="10" step="0.5" value="3"><output></output></label>
+  <label><span class="q">Keep out</span><input class="field" id="avoid" placeholder="Blurry, extra fingers…"></label>
+  <label class="slide" style="grid-template-columns:110px minmax(0,1fr)"><span>Seed</span><input type="number" id="seed" min="0" max="2147483647" placeholder="Random"></label>
+  <div class="slide" style="grid-template-columns:110px minmax(0,1fr) minmax(0,1fr)"><span>Exact pixels</span><input type="number" id="width" min="256" max="2752" step="32" placeholder="Width" aria-label="Width" style="padding-inline:8px"><input type="number" id="height" min="256" max="2752" step="32" placeholder="Height" aria-label="Height" style="padding-inline:8px"></div>
+ </div></details>
+</form>
+<script src="common/studio.js"></script>
+<script>
+const AROUND=['Front','Front right','Right side','Back right','Back','Back left','Left side','Front left']
+const TILT=[-30,0,30,60],HEIGHTS=['Low','Level','Raised','High'],DISTANCES=['Close','Medium','Wide']
+const now={shape:'same',size:'1k',around:1,tilt:1,distance:1}
+const pic=slot('picture',{hint:'Choose or drop a picture',onchange:()=>dome()})
+$('pictures').append(pic.box)
+const view=c=>`${AROUND[c[0]]} · ${HEIGHTS[c[1]]} · ${DISTANCES[c[2]]}`
+
+/* The picture stands in the middle; 8 places around it at 4 heights. */
+const P=(a,t)=>{const A=a*Math.PI/4,E=TILT[t]*Math.PI/180,R=118,v=.42
+ const x=R*Math.cos(E)*Math.sin(A),y=R*Math.sin(E),z=R*Math.cos(E)*Math.cos(A)
+ return {a,t,x,y:-y*Math.cos(v)+z*Math.sin(v),back:z*Math.cos(v)+y*Math.sin(v)<0}}
+const PLACES=TILT.flatMap((_,t)=>AROUND.map((_,a)=>P(a,t)))
+function dome(){
+ const c=P(now.around,now.tilt),url=pic.value?.url,dot=p=>p.t===now.tilt?`<circle class="dot${p.back?' back':''}" cx="${p.x}" cy="${p.y}" r="5"/>`:''
+ const eye=`<line class="${c.back?'back':''}" x1="0" y1="0" x2="${c.x}" y2="${c.y}"/><circle class="eye" cx="${c.x}" cy="${c.y}" r="${[8,11,14][2-now.distance]}"/>`
+ const ring=TILT.map((d,t)=>{const E=d*Math.PI/180;return `<ellipse class="${t===now.tilt?'':'far'}" cx="0" cy="${-118*Math.sin(E)*Math.cos(.42)}" rx="${118*Math.cos(E)}" ry="${118*Math.cos(E)*Math.sin(.42)}"/>`}).join('')
+ const shown=url?`<image href="${esc(url)}" x="-52" y="-42" width="104" height="84"/>`:`<rect x="-42" y="-34" width="84" height="68" rx="8" fill="var(--higher)"/>`
+ $('dome').innerHTML=`<svg viewBox="-160 -128 320 250" aria-hidden="true">${ring}${PLACES.filter(p=>p.back).map(dot).join('')}${c.back?eye:''}${shown}${PLACES.filter(p=>!p.back).map(dot).join('')}${c.back?'':eye}</svg><b>${AROUND[now.around]}</b>`}
+function aim(e){const r=$('dome').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*320-160,y=(e.clientY-r.top)/r.width*320-128
+ const p=PLACES.reduce((b,p)=>{const d=(p.x-x)**2+(p.y-y)**2;return d<b.d?{d,p}:b},{d:1e9}).p
+ if(p.a!==now.around||p.t!==now.tilt){now.around=p.a;now.tilt=p.t;draw()}}
+$('dome').tabIndex=0;$('dome').setAttribute('role','application');$('dome').setAttribute('aria-label','Camera position: arrow keys move it')
+$('dome').onpointerdown=e=>{$('dome').setPointerCapture(e.pointerId);aim(e)}
+$('dome').onpointermove=e=>{if(e.buttons)aim(e)}
+$('dome').onkeydown=e=>{const m={ArrowRight:[1,0],ArrowLeft:[7,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(!m)return
+ e.preventDefault();now.around=(now.around+m[0])%8;now.tilt=Math.min(3,Math.max(0,now.tilt+m[1]));draw()}
+
+function draw(){
+ $('shape').innerHTML=picks('shape',[['same','<i style="width:20px;height:20px;border-style:dashed"></i>Same']],now.shape)+shapes('shape',['1:1','4:3','3:4','3:2','2:3','16:9','9:16'],now.shape)
+ $('size').innerHTML=picks('size',[['512','Draft'],['1k','1K'],['2k','2K']],now.size)
+ $('tilt').innerHTML=picks('tilt',HEIGHTS.map((h,i)=>[i,h]),now.tilt)
+ $('distance').innerHTML=picks('distance',DISTANCES.map((d,i)=>[i,d]),now.distance)
+ dome()}
+studio({name:'Qwen Image Multi-Angles',icon:'cam',like:j=>`${j.size}${j.width*j.height}${j.steps}${j.guidance>1}`,
+ result:r=>`<div class="screen"><img src="files/${r.file}" alt="${view(r.camera)}"></div>
+ <div class="acts">${save(r.file,`${AROUND[r.camera[0]].toLowerCase().replace(' ','-')}-${r.id.slice(0,6)}.png`)}${chip('data-use="1"','cam','Start from this one')}${chip('data-again="1"','again','Try again')}${chip(`data-del="${r.id}"`,'bin','Delete')}</div>${said(r.sent)}`,
+ live:j=>`<div class="from checks"><img src="files/${j.inputs.picture}" alt=""></div>`,
+ tile:r=>({img:`files/${r.id}.jpg`,alt:view(r.camera),tag:AROUND[r.camera[0]]}),
+ act(d,r){
+  if(d.use){pic.set({id:r.id,url:`files/${r.file}`});toForm()}
+  if(d.again){
+   pic.set({id:r.id,role:'picture',url:`files/${r.inputs.picture}`});[now.around,now.tilt,now.distance]=r.camera
+   now.shape=r.shape;now.size=r.size;$('prompt').value=r.prompt;$('avoid').value=r.avoid;$('seed').value=''
+   set('steps',r.steps);set('guidance',r.guidance);draw();toForm()}}})
+$('go').textContent='Move the camera'
+document.addEventListener('click',e=>{const p=e.target.closest('[data-pick]')
+ if(p){const k=p.dataset.pick;now[k]=k==='shape'||k==='size'?p.dataset.value:+p.dataset.value;draw()}})
+$('form').onsubmit=e=>{e.preventDefault()
+ if(!pic.value)return fail('Add a picture first.')
+ const f=new FormData();attach(f,'picture',pic)
+ for(const k of ['shape','size','around','tilt','distance'])f.set(k,now[k])
+ for(const k of ['prompt','avoid','steps','guidance'])f.set(k,$(k).value)
+ for(const k of ['seed','width','height'])if($(k).value)f.set(k,$(k).value)
+ run(f)}
+draw()
+</script>
+</body>
+</html>

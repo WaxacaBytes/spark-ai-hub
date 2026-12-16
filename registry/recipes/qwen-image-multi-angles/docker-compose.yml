@@ -1,0 +1,50 @@
+services:
+  qwen-image-multi-angles:
+    # The Hub's own page for one thing Qwen's official app does not do: the
+    # same scene from another camera position. Qwen-Image-2.1 on stock SGLang
+    # (studio/server.py starts it) with the camera-angles LoRA. studio/, beside
+    # this file, is the page and its server; ../../studio is what the Hub's
+    # own pages share.
+    image: lmsysorg/sglang:v0.5.22-cu130
+    container_name: spark-ai-hub-qwen-image-multi-angles
+    # No published port: the front-door proxy reaches this container
+    # by name on the shared network, so nothing can collide and the
+    # whole Hub stays behind one port.
+    networks:
+      - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ./studio:/studio:ro
+      - ../../studio:/studio-common:ro
+      # Renames the camera LoRA's layers for SGLang, as the Hub does for agents.
+      - ../../../daemon/services/lora_keys.py:/lora_keys.py:ro
+      - ../../../data/app-weights/qwen-image-multi-angles/Qwen/Qwen-Image-2.1:/models/Qwen-Image-2.1:ro
+      - ../../../data/app-weights/qwen-image-multi-angles/gribbliest/qwen-image-2.1-qma-camera-angles:/models/camera:ro
+    environment:
+      - PYTHONPATH=/studio-common
+      - PYTHONDONTWRITEBYTECODE=1
+      - CAMERA_LORA=/models/camera/qwen-image-2.1-qma-camera-angles.safetensors
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+    ipc: host
+    shm_size: 16gb
+    entrypoint:
+      - python3
+    command:
+      - /studio/server.py
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true

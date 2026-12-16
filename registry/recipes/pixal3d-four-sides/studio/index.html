@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixal3D Four Sides</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%235BBD10'/><path d='m12 5 6 3.500v7L12 19l-6-3.500v-7z M6 8.500l6 3.500 6-3.500 M12 12v7' fill='none' stroke='%230A2000' stroke-width='1.600' stroke-linejoin='round'/></svg>">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('spark-ai-hub-theme')||'dark'}catch{}</script>
+<link rel="stylesheet" href="common/studio.css">
+</head>
+<body>
+<form id="form">
+ <div><div class="q">Which sides do you have?</div><div class="slots" id="pictures" style="grid-template-columns:1fr 1fr"></div></div>
+ <div><div class="q">Detail</div><div class="seg" id="detail"></div></div>
+ <div><div class="q">Texture</div><div class="seg" id="texture"></div></div>
+ <details><summary>Fine-tune</summary><div class="grid">
+  <label class="slide" style="grid-template-columns:110px minmax(0,1fr) 76px"><span>Triangles</span><input type="range" id="triangles" min="100000" max="1000000" step="10000" value="1000000"><output></output></label>
+  <label class="slide"><span>Outline steps</span><input type="range" id="steps" min="1" max="50" value="12"><output></output></label>
+  <label class="slide"><span>Follow outline</span><input type="range" id="structure" min="1" max="10" step="0.1" value="7.5"><output></output></label>
+  <label class="slide"><span>Follow shape</span><input type="range" id="shape" min="1" max="10" step="0.1" value="7.5"><output></output></label>
+  <label class="slide" style="grid-template-columns:110px minmax(0,1fr)"><span>Seed</span><input type="number" id="seed" min="0" max="2147483647" placeholder="Random"></label>
+ </div></details>
+</form>
+<script src="common/studio.js"></script>
+<script src="common/meshes.js"></script>
+<script>
+const now={detail:'1024',texture:'2048'}
+const HINTS={front:'Choose or drop the front',left:'Left side: it faces left',back:'Back',right:'Right side: it faces right'}
+const sides=Object.entries(HINTS).map(([k,hint])=>[k,slot(k,{name:k[0].toUpperCase()+k.slice(1),hint})])
+$('pictures').append(...sides.map(([,o])=>o.box))
+function draw(){
+ $('detail').innerHTML=picks('detail',[['1024','Fine'],['1536','Finest']],now.detail)
+ $('texture').innerHTML=picks('texture',[['1024','1K'],['2048','2K'],['4096','4K']],now.texture)}
+studio({...mesh,name:'Pixal3D Four Sides',like:j=>`${j.resolution}${j.texture_size}${j.steps}`,
+ again(r){now.detail=String(r.resolution);now.texture=String(r.texture_size)
+  for(const [k,o] of sides)o.set(r.inputs[k]?{id:r.id,url:`files/${r.inputs[k]}`}:null)
+  set('triangles',r.triangles);set('steps',r.steps);set('structure',r.structure_guidance);set('shape',r.shape_guidance)
+  $('seed').value='';draw();toForm()}})
+$('go').textContent='Make it 3D'
+document.addEventListener('click',e=>{const p=e.target.closest('[data-pick]')
+ if(p){now[p.dataset.pick]=p.dataset.value;draw()}})
+$('form').onsubmit=e=>{e.preventDefault()
+ if(!sides[0][1].value||sides.filter(([,o])=>o.value).length<2)return fail('Add the front and at least one more side.')
+ const f=new FormData()
+ for(const [k,o] of sides)attach(f,k,o)
+ f.set('resolution',now.detail);f.set('texture_size',now.texture);f.set('triangles',$('triangles').value)
+ f.set('steps',$('steps').value);f.set('structure_guidance',$('structure').value);f.set('shape_guidance',$('shape').value)
+ if($('seed').value)f.set('seed',$('seed').value)
+ run(f)}
+draw()
+</script>
+</body>
+</html>

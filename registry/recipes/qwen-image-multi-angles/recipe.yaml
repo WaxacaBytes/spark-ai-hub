@@ -1,0 +1,61 @@
+name: "Qwen Image Multi-Angles"
+slug: qwen-image-multi-angles
+version: "1.0.0"
+description: "See the same scene from another camera position. Drop in a picture, drag the camera around it, and choose its height and distance: 8 places around, 4 heights and 3 distances, 96 views in all. Runs Qwen-Image-2.1 with gribbliest's camera-angles LoRA. What the picture does not show, such as a back, is imagined. Qwen Research License (non-commercial); the LoRA is Apache 2.0."
+author: "Qwen"
+source: "spark-ai-hub"
+website: "https://github.com/QwenLM/Qwen-Image-2.1"
+fork: "https://huggingface.co/Qwen/Qwen-Image-2.1"
+category: image-gen
+categories:
+  - image-gen
+tags:
+  - qwen
+  - image-edit
+  - camera-angle
+  - multi-angle
+  - image
+icon: "\U0001F5BC\uFE0F"
+logo: "/logos/qwen.png"
+requirements:
+  # Measured: 34 GB once loaded, 42 at its highest for a 1K picture.
+  min_memory_gb: 48
+  recommended_memory_gb: 64
+  disk_gb: 80
+  cuda_compute: "12.1"
+ui:
+  type: web
+  # Port inside the container. Nothing is published to the host:
+  # the app is served at /run/qwen-image-multi-angles/ on the Hub's own port.
+  port: 7860
+  proxy: true
+  path: "/"
+  health_path: "/health"
+docker:
+  build: false
+  gpu: true
+status: community-verified
+release_date: "2026-09"
+engine: "SGLang"
+load_seconds: 216
+render_seconds: 80.6
+render_workload: "one 1024x1024 view, 30 steps"
+requires_hf_token: false
+
+cover:
+  image: real-qwen-image.jpg
+  backdrop:
+    image: hero-qwen-image.jpg
+  caption: "An image Qwen-Image 2512 generated, from Alibaba's showcase."
+  grade: false
+  credit: "Qwen-Image 2512 showcase, Alibaba"
+  source: "https://huggingface.co/Qwen/Qwen-Image-2512"
+weights:
+  # The same files as Qwen Image and the model agents use.
+  - repo: Qwen/Qwen-Image-2.1
+    revision: b3179ad355be050328e483a9dfdd9e60cd62adfa
+    ignore: ["*.jpg", "*.png", "*.webp", "assets/*"]
+  # Moves the camera.
+  - repo: gribbliest/qwen-image-2.1-qma-camera-angles
+    revision: "13007eec2648c09529e930164c2ccc9c8c12428c"
+    files: ["qwen-image-2.1-qma-camera-angles.safetensors"]
