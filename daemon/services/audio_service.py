@@ -172,6 +172,8 @@ def music_body(*, lyrics: str, style: str, seconds: int, seed: int, backend: Bac
                extras: dict | None = None) -> dict:
     seconds = max(5, min(int(seconds), _longest(backend) if backend else DEFAULT_MAX_SECONDS))
     body = {"input": lyrics, "instructions": style, "seed": seed, "response_format": "wav"}
+    if extra := getattr(backend and backend.defaults, "extra_params", None):
+        body["extra_params"] = dict(extra)
     if backend and backend.takes:
         return {**body, "seconds": seconds, **(extras or {})}
     # A cap, not a target: the model ends the song when it is done.

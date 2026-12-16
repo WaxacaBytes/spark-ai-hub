@@ -1,0 +1,61 @@
+name: "YuE2-3B"
+slug: vllmomni-yue2-3b
+version: "1.0.0"
+description: "Compose full songs with vocals and accompaniment from lyrics and a style prompt using YuE2-3B from m-a-p. It first writes a score (melody and chords), then sings it, as 48 kHz stereo up to six minutes. Served by vLLM-Omni; your coding agents reach it through the Hub's music tool (generate_music). Non-commercial license (CC BY-NC 4.0)."
+author: "m-a-p (Multimodal Art Projection)"
+source: "community"
+website: "https://huggingface.co/m-a-p/YuE2-3B"
+upstream: "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/m-a-p/YuE2-3B.md"
+category: multi-modal
+categories:
+  - multi-modal
+tags:
+  - openai-music
+  - text-to-music
+  - music
+  - yue
+  - vllm-omni
+  - bf16
+icon: "\U0001F3B5"
+requirements:
+  min_memory_gb: 28
+  recommended_memory_gb: 36
+  disk_gb: 45
+  cuda_compute: "12.1"
+ui:
+  # No web page of its own: the Hub's MCP tools call its API.
+  type: api-only
+  port: 30000
+  proxy: true
+  path: "/v1/models"
+  health_path: "/health"
+docker:
+  build: false
+  build_time_minutes: 10
+  gpu: true
+status: experimental
+release_date: "2026-10"
+engine: "vLLM-Omni"
+params_b: 3.6
+quantization: "BF16"
+weights_gb: 8.0
+render_seconds: 111.7
+render_workload: "one 60 s song with vocals"
+weights:
+  - repo: m-a-p/YuE2-3B
+    revision: 8f24312f187763b9854adeec87e437e2b03bbff1
+    ignore: ["*.whl", "assets/*", "examples/*"]
+  - repo: m-a-p/YuE2-Vae
+    revision: 152733a19ad43aa67e367f9b5503ef8075bb5126
+    ignore: ["assets/*"]
+load_seconds: 86
+requires_hf_token: false
+audio_defaults:
+  seconds: 30
+  max_seconds: 360
+  # m-a-p's own default: plan melody and chords first (cot "full"); vLLM-Omni's
+  # speech adapter would otherwise default to "off".
+  extra_params:
+    cot: full
+  notes: "m-a-p's defaults: full planning (melody + chords) before singing. Song length is the caller's choice up to 6 minutes; 30 s is the Hub's default. Put the tempo and key in the style prompt (YuE2 takes no separate bpm)."
+  source: "https://huggingface.co/m-a-p/YuE2-3B"

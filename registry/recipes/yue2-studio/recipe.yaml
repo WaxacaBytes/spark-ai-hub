@@ -1,0 +1,45 @@
+name: "YuE2 Studio"
+slug: yue2-studio
+version: "1.0.0"
+description: "Write a song and hear it, on one page, with YuE2-3B from m-a-p. Start from an idea and the language model running in your Hub writes the words and the style, or bring your own lyrics. YuE2 plans the melody and chords first, then sings the whole song with its band, up to six minutes of 48 kHz stereo. Download it as MP3 or WAV. Runs the same files as the agents' model. Non-commercial license (CC BY-NC 4.0)."
+author: "m-a-p (Multimodal Art Projection)"
+source: "spark-ai-hub"
+website: "https://huggingface.co/m-a-p/YuE2-3B"
+category: multi-modal
+categories:
+  - multi-modal
+tags:
+  - music
+  - audio
+  - text-to-music
+  - lyrics
+  - yue
+icon: "🎵"
+requirements:
+  min_memory_gb: 28
+  recommended_memory_gb: 36
+  disk_gb: 45
+  cuda_compute: "12.1"
+ui:
+  type: web
+  # Port inside the container. Nothing is published to the host:
+  # the app is served at /run/yue2-studio/ on the Hub's own port.
+  port: 7860
+  proxy: true
+  path: "/"
+  health_path: "/health"
+docker:
+  build: false
+  gpu: true
+status: experimental
+release_date: "2026-10"
+load_seconds: 104
+requires_hf_token: false
+weights:
+  # The same files as vllmomni-yue2-3b, the model agents use.
+  - repo: m-a-p/YuE2-3B
+    revision: 8f24312f187763b9854adeec87e437e2b03bbff1
+    ignore: ["*.whl", "assets/*", "examples/*"]
+  - repo: m-a-p/YuE2-Vae
+    revision: 152733a19ad43aa67e367f9b5503ef8075bb5126
+    ignore: ["assets/*"]

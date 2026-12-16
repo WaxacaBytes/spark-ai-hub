@@ -177,6 +177,9 @@ class RecipeAudioDefaults(BaseModel):
     """Generation settings a music or speech model's documentation recommends."""
     seconds: int | None = None
     max_seconds: int | None = None
+    # Model-specific request options, sent as the server's extra_params JSON
+    # (YuE2 reads its planning mode from extra_params.cot).
+    extra_params: dict | None = None
     notes: str = ""
     source: str = ""
 

@@ -1,0 +1,35 @@
+# vLLM-Omni's own deploy/yue2.yaml (v0.34.0), as vllmomni-yue2-3b runs it:
+# the VAE from the Repos copy, 0.2 of the shared memory, two song slots.
+model_runner: v2
+pipeline: yue2
+async_chunk: false
+dtype: bfloat16
+stages:
+  - stage_id: 0
+    max_num_seqs: 2
+    async_scheduling: false
+    enable_chunked_prefill: false
+    gpu_memory_utilization: 0.2
+    enforce_eager: true
+    enable_prefix_caching: false
+    max_num_batched_tokens: 24576
+    max_model_len: 24576
+    devices: "0"
+    skip_tokenizer_init: true
+    hf_overrides:
+      architectures: ["Yue2ForCausalLM"]
+      yue2_vae_path: /models/YuE2-Vae
+      yue2_nar_batch_size: 1
+      yue2_vae_batch_size: 1
+      yue2_nar_batch_wait_ms: 0
+      yue2_nar_batch_max_tokens: 0
+    default_sampling_params:
+      extra_args:
+        yue2_phase: "semantic"
+        yue2_seed: 831001
+        yue2_max_audio_frames: 200
+        yue2_max_hold_steps: 0
+      detokenize: false
+      stop_token_ids: [151848, 151852]
+      max_tokens: 202
+      temperature: 1.0

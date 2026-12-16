@@ -1,0 +1,39 @@
+services:
+  yue2-studio:
+    # YuE2 Studio: our page (studio/) and the shared studio code
+    # (registry/studio) mounted into the same stock vLLM-Omni image the agents'
+    # YuE2 runs on; server.py starts `vllm serve` as its own child. No build.
+    image: vllm/vllm-omni:v0.34.0-aarch64
+    container_name: spark-ai-hub-yue2-studio
+    networks:
+      - spark-ai-hub-net
+    volumes:
+      - ./studio:/studio:ro
+      - ../../studio:/studio-common:ro
+      - ../../../data/app-weights/yue2-studio/m-a-p/YuE2-3B:/models/YuE2-3B:ro
+      - ../../../data/app-weights/yue2-studio/m-a-p/YuE2-Vae:/models/YuE2-Vae:ro
+    environment:
+      - PYTHONPATH=/studio-common
+      - PYTHONDONTWRITEBYTECODE=1
+      # The Hub's key, so the page can ask the Hub's language model for words.
+      - HUB_KEY=${SAH_API_KEY:-not-needed}
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+    ipc: host
+    shm_size: 8gb
+    entrypoint:
+      - python3
+    command:
+      - /studio/server.py
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+networks:
+  spark-ai-hub-net:
+    external: true

@@ -1,0 +1,95 @@
+services:
+  vllm-omni:
+    # YuE2-3B (m-a-p), lyrics + a style prompt in, a 48 kHz stereo song out,
+    # served by vLLM-Omni on the OpenAI speech API (/v1/audio/speech; lyrics in
+    # `input`, style in `instructions`). The model first writes an editable ABC
+    # score (melody and chords) and then renders it with the vocals.
+    #
+    # Image: vllm/vllm-omni:v0.34.0-aarch64 -- the stock arm64 release the Hub's
+    # other vLLM-Omni apps run, which already carries YuE2. Not 0.35.0rc1: that
+    # build is CUDA 13.2 and its FlashAttention ships only sm_80 PTX, which the
+    # Spark's CUDA 13.0 driver cannot compile ("PTX was compiled with an
+    # unsupported toolchain", measured 2026-12-11).
+    image: vllm/vllm-omni:v0.34.0-aarch64
+    container_name: spark-ai-hub-vllmomni-yue2-3b
+    # No published port: the Hub reaches it by name at /run/vllmomni-yue2-3b/.
+    networks:
+      - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos): the model and its VAE.
+    volumes:
+      - ../../../data/app-weights/vllmomni-yue2-3b/m-a-p/YuE2-3B:/models/YuE2-3B:ro
+      - ../../../data/app-weights/vllmomni-yue2-3b/m-a-p/YuE2-Vae:/models/YuE2-Vae:ro
+    configs:
+      - source: yue2-spark
+        target: /etc/spark-ai-hub/yue2_spark.yaml
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+    ipc: host
+    shm_size: 8gb
+    entrypoint: ["vllm"]
+    command:
+      - serve
+      - /models/YuE2-3B
+      - --omni
+      - --deploy-config
+      - /etc/spark-ai-hub/yue2_spark.yaml
+      - --served-model-name
+      - m-a-p/YuE2-3B
+      - --host
+      - 0.0.0.0
+      - --port
+      - "30000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+# vLLM-Omni's own vllm_omni/deploy/yue2.yaml (v0.34.0) with two Spark
+# changes: the VAE path points at the Repos copy, and the engine budget is
+# 0.2 of the shared memory instead of 0.70 (a 3.6B model; 0.70 would hold
+# ~85 GB). Two AR slots instead of four: the Hub sends one song at a time.
+configs:
+  yue2-spark:
+    content: |
+      model_runner: v2
+      pipeline: yue2
+      async_chunk: false
+      dtype: bfloat16
+      stages:
+        - stage_id: 0
+          max_num_seqs: 2
+          async_scheduling: false
+          enable_chunked_prefill: false
+          gpu_memory_utilization: 0.2
+          enforce_eager: true
+          enable_prefix_caching: false
+          max_num_batched_tokens: 24576
+          max_model_len: 24576
+          devices: "0"
+          skip_tokenizer_init: true
+          hf_overrides:
+            architectures: ["Yue2ForCausalLM"]
+            yue2_vae_path: /models/YuE2-Vae
+            yue2_nar_batch_size: 1
+            yue2_vae_batch_size: 1
+            yue2_nar_batch_wait_ms: 0
+            yue2_nar_batch_max_tokens: 0
+          default_sampling_params:
+            extra_args:
+              yue2_phase: "semantic"
+              yue2_seed: 831001
+              yue2_max_audio_frames: 200
+              yue2_max_hold_steps: 0
+            detokenize: false
+            stop_token_ids: [151848, 151852]
+            max_tokens: 202
+            temperature: 1.0
+
+networks:
+  spark-ai-hub-net:
+    external: true
