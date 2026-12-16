@@ -1,11 +1,50 @@
 services:
   lance:
-    # Everything ByteDance's Lance does, on one page, from the stock arm64
-    # vLLM-Omni image. studio/, beside this file, is the page and its server,
-    # which loads both Lance checkpoints with vLLM-Omni's deploy/lance.yaml;
-    # ../../studio is what the Hub's studio pages share.
-    # v0.34.0 is the first release that runs Lance's video checkpoint.
-    image: vllm/vllm-omni:v0.34.0-aarch64
+    # ByteDance's own Lance app (lance_gradio.py in github.com/bytedance/Lance),
+    # on the PyTorch of the stock vLLM-Omni image. Only their code and the
+    # library versions it asks for are added; the weights are the Hub's one copy.
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM vllm/vllm-omni:v0.34.0-aarch64
+        # decord2 is decord with arm64 wheels. The rest as Lance pins them.
+        RUN pip install --no-cache-dir transformers==4.49.0 tokenizers==0.21.4 huggingface-hub==0.29.1 \
+              gradio==5.31.0 spaces==0.50.2 pydantic==2.11.10 decord2==3.4.0 omegaconf==2.3.0
+        RUN git init -q /app && cd /app && \
+            git fetch -q --depth 1 https://github.com/bytedance/Lance 4baeee086648996f6ab12e673cbe461b0b149997 && \
+            git checkout -q FETCH_HEAD && rm -rf .git && \
+            ln -s /models/Lance downloads   # where its code looks for the weights
+        WORKDIR /app
+        # flash-attn has no build for the Spark's GPU. PyTorch's own attention
+        # gives the same result: each sequence of the pack on its own, and the
+        # vision encoder on its SDPA path.
+        COPY <<'ATTENTION' /app/packed_attention.py
+        import torch
+        import torch.nn.functional as F
+
+
+        def flash_attn_varlen_func(q, k, v, cu_seqlens_q, cu_seqlens_k, max_seqlen_q=None, max_seqlen_k=None, causal=False):
+            repeat = q.shape[1] // k.shape[1]
+            out = []
+            for (a, b), (c, d) in zip(zip(cu_seqlens_q.tolist(), cu_seqlens_q.tolist()[1:]),
+                                      zip(cu_seqlens_k.tolist(), cu_seqlens_k.tolist()[1:])):
+                if b == a:
+                    continue
+                key, value = (t[c:d].transpose(0, 1).repeat_interleave(repeat, 0)[None] for t in (k, v))
+                query = q[a:b].transpose(0, 1)[None]
+                mask = None
+                if causal and b - a != d - c:
+                    # flash-attn lines both up at the end: the last query sees every key.
+                    mask = torch.ones(b - a, d - c, dtype=torch.bool, device=q.device).tril((d - c) - (b - a))
+                out.append(F.scaled_dot_product_attention(query, key, value, attn_mask=mask,
+                                                          is_causal=causal and mask is None)[0].transpose(0, 1))
+            return torch.cat(out)
+        ATTENTION
+        RUN sed -i 's/^from flash_attn import flash_attn_varlen_func/from packed_attention import flash_attn_varlen_func/' \
+              modeling/lance/qwen2_navit.py && grep -q packed_attention modeling/lance/qwen2_navit.py && \
+            sed -i 's/vit_config = Qwen2_5_VLVisionConfig.from_pretrained(model_args.vit_path)$/&\n                vit_config._attn_implementation = "sdpa"/' \
+              lance_gradio.py && grep -q '_attn_implementation = "sdpa"' lance_gradio.py
+    image: spark-ai-hub/lance:v0.34.0-4baeee08
     container_name: spark-ai-hub-lance
     # No published port: the front-door proxy reaches this container
     # by name on the shared network, so nothing can collide and the
@@ -14,28 +53,28 @@ services:
       - spark-ai-hub-net
     # Weights come from the Hub's Repos (data/repos), not the image: before
     # every launch the Hub links the revisions recipe.yaml pins into this
-    # app's own read-only view. Lance-3B-Video, the model agents use, reads the
-    # same files.
+    # app's own read-only view.
     volumes:
       - ../../../data/app-weights/lance/bytedance-research/Lance:/models/Lance:ro
-      - ./studio:/studio:ro
-      - ../../studio:/studio-common:ro
     environment:
-      - PYTHONPATH=/studio-common
-      - LANCE_MODEL=/models/Lance
-      # "Improve" asks whichever language model is running in the Hub, over the
-      # shared network, with the key of the account that launched this app.
-      - HUB_KEY=${SAH_API_KEY:-not-needed}
+      # The image loads a newer cuDNN (9.25) into every process; PyTorch then
+      # pulls parts of its own (9.24) beside it, and the video decoder's 3D
+      # convolutions refuse the mix. Here PyTorch keeps its own throughout.
+      - LD_PRELOAD=
+      - LD_LIBRARY_PATH=/usr/local/nvidia/lib64:/usr/local/cuda/lib64
+      - GRADIO_ROOT_PATH=/run/lance
+      - GRADIO_ANALYTICS_ENABLED=False
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
-      - VLLM_WORKER_MULTIPROC_METHOD=spawn
       - PYTHONDONTWRITEBYTECODE=1
     ipc: host
-    shm_size: 16gb
     entrypoint:
       - python3
     command:
-      - /studio/server.py
+      - lance_gradio.py
+      - --server-name=0.0.0.0
+      - --server-port=7860
+      - --gpus=0
     deploy:
       resources:
         reservations:

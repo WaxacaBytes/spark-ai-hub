@@ -1,10 +1,139 @@
 services:
   hunyuan3d:
-    # Hunyuan3D 2.1's own page, on the stock SGLang image. studio/, beside this
-    # file, is the page and its server; the engine under it is the agents'
-    # Hunyuan3D 2.1 (hy3dgen-hunyuan3d-21/engine), and the weights are the
-    # same files. ../../studio is what the Hub's studio pages share.
-    image: lmsysorg/sglang:v0.5.22-cu130
+    # Tencent's own Hunyuan3D 2.1 app (gradio_app.py in
+    # github.com/Tencent-Hunyuan/Hunyuan3D-2.1), on the stock SGLang image the
+    # agents' Hunyuan3D 2.1 runs on. Only their code and what it needs are
+    # added; the weights are the Hub's one copy.
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM lmsysorg/sglang:v0.5.22-cu130
+        # pymeshlab's file readers need the system's OpenGL library.
+        RUN apt-get update && apt-get install -y --no-install-recommends libopengl0 libglu1-mesa && \
+            rm -rf /var/lib/apt/lists/*
+        RUN pip install --no-cache-dir gradio==5.33.0 pydantic==2.11.10 pymeshlab==2025.7.post1 \
+              pygltflib==1.16.5 pytorch-lightning==2.6.6 torchdiffeq ConfigArgParse && \
+            pip install --no-cache-dir --no-deps --no-build-isolation basicsr==1.4.2 realesrgan==0.3.0 && \
+            pip install --no-cache-dir lmdb addict future yapf && rm -rf /root/.cache/pip && \
+            python3 -c "import pymeshlab, trimesh; trimesh.creation.box().export('/tmp/t.ply'); \
+              m = pymeshlab.MeshSet(); m.load_new_mesh('/tmp/t.ply'); m.save_current_mesh('/tmp/t.obj')" && rm /tmp/t.*
+        RUN git init -q /app && cd /app && \
+            git fetch -q --depth 1 https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1 82920d643c0dc2f7bfd7255f45f62d386edfe60c && \
+            git checkout -q FETCH_HEAD && rm -rf .git
+        # Tencent's rasterizer and texture inpainter, compiled for the Spark.
+        RUN cd /app/hy3dpaint/custom_rasterizer && \
+            TORCH_CUDA_ARCH_LIST="12.1" pip install --no-cache-dir --no-build-isolation --no-deps . && \
+            cd ../DifferentiableRenderer && python3 -m pybind11 --includes && \
+            c++ -O3 -shared -std=c++17 -fPIC $$(python3 -m pybind11 --includes) mesh_inpaint_processor.cpp \
+              -o mesh_inpaint_processor$$(python3 -c "import sysconfig; print(sysconfig.get_config_var('EXT_SUFFIX'))")
+        WORKDIR /app
+        # The 3D viewer comes with the page, not from the internet.
+        RUN curl -fsSL https://cdn.jsdelivr.net/npm/@google/model-viewer@3.1.1/dist/model-viewer.min.js \
+              -o assets/env_maps/model-viewer.min.js
+        # Cuts the object out with BiRefNet, already in the Hub's Repos, where
+        # the app would download another model (u2net) to do it.
+        COPY <<'CUT' /app/hy3dshape/hy3dshape/rembg.py
+        import importlib.util
+        import os
+        import sys
+        import types
+        from pathlib import Path
+
+        import numpy as np
+        import torch
+        from PIL import Image
+        from safetensors.torch import load_file
+
+
+        class BackgroundRemover():
+            def __init__(self):
+                folder = Path(os.environ["BIREFNET"])
+                # Its code imports kornia for a filter only training uses.
+                stub = types.ModuleType("kornia.filters")
+                stub.laplacian = None
+                sys.modules.setdefault("kornia", types.ModuleType("kornia"))
+                sys.modules.setdefault("kornia.filters", stub)
+                package = types.ModuleType("birefnet_repo")
+                package.__path__ = [str(folder)]
+                sys.modules["birefnet_repo"] = package
+                spec = importlib.util.spec_from_file_location("birefnet_repo.birefnet", folder / "birefnet.py")
+                module = importlib.util.module_from_spec(spec)
+                sys.modules[spec.name] = module
+                spec.loader.exec_module(module)
+                net = module.BiRefNet(bb_pretrained=False)
+                net.load_state_dict(load_file(folder / "model.safetensors"))
+                self.net = net.eval().cuda().float()
+
+            @torch.inference_mode()
+            def __call__(self, image):
+                rgb = image.convert("RGB")
+                x = torch.from_numpy(np.array(rgb.resize((1024, 1024), Image.BILINEAR))).permute(2, 0, 1)[None].cuda().float() / 255
+                mean, std = (torch.tensor(v, device="cuda").view(1, 3, 1, 1) for v in ((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)))
+                mask = self.net((x - mean) / std)[-1].sigmoid()[0, 0]
+                alpha = Image.fromarray((mask * 255).byte().cpu().numpy()).resize(rgb.size, Image.BILINEAR)
+                rgb.putalpha(alpha)
+                return rgb
+        CUT
+        RUN python3 - <<'PATCH'
+        import pathlib
+
+        def change(file, *pairs):
+            path = pathlib.Path("/app") / file
+            text = path.read_text()
+            for old, new in pairs:
+                assert old in text, f"{file} changed: {old[:60]}"
+                text = text.replace(old, new)
+            path.write_text(text)
+
+        # Newer transformers renamed DINOv2's attention layers.
+        change("hy3dshape/hy3dshape/pipelines.py", (
+            "conditioner.load_state_dict(ckpt['conditioner'])",
+            "conditioner.load_state_dict({k.replace('attention.attention.query', 'attention.q_proj')"
+            ".replace('attention.attention.key', 'attention.k_proj')"
+            ".replace('attention.attention.value', 'attention.v_proj')"
+            ".replace('attention.output.dense', 'attention.o_proj'): v for k, v in ckpt['conditioner'].items()})"))
+        # The paint model from the Hub's copy. Its text and CLIP encoders are
+        # never run (it learned its own words), so they are not loaded.
+        path = pathlib.Path("/app/hy3dpaint/utils/multiview_utils.py")
+        text = path.read_text()
+        start = text.index("        model_path = huggingface_hub.snapshot_download(")
+        end = text.index("        pipeline.scheduler = UniPCMultistepScheduler")
+        path.write_text(text[:start] + '''        from diffusers import AutoencoderKL
+                from hunyuanpaintpbr.pipeline import HunyuanPaintPipeline
+                from hunyuanpaintpbr.unet.modules import UNet2p5DConditionModel
+                paint = os.path.join(config.multiview_pretrained_path, "hunyuan3d-paintpbr-v2-1")
+                pipeline = HunyuanPaintPipeline(
+                    vae=AutoencoderKL.from_pretrained(paint + "/vae", torch_dtype=torch.float16),
+                    unet=UNet2p5DConditionModel.from_pretrained(paint + "/unet", torch_dtype=torch.float16),
+                    scheduler=DDIMScheduler.from_pretrained(paint + "/scheduler"),
+                    text_encoder=None, tokenizer=None, feature_extractor=None)
+
+        ''' + text[end:])
+        # One picture at a time out of the VAE: 24 GB at the highest, not 53.
+        change("hy3dpaint/hunyuanpaintpbr/pipeline.py", (
+            "image = self.vae.decode(latents / self.vae.config.scaling_factor, return_dict=False, generator=generator)[0]",
+            "image = torch.cat([self.vae.decode(one, return_dict=False, generator=generator)[0] "
+            "for one in (latents / self.vae.config.scaling_factor).split(1)])"))
+        change("hy3dpaint/textureGenPipeline.py",
+               ('"tencent/Hunyuan3D-2.1"', '"/models/tencent/Hunyuan3D-2.1"'),
+               ('"facebook/dinov2-giant"', '"/models/facebook/dinov2-giant"'))
+        # Blender is imported for a converter the app never calls.
+        change("hy3dpaint/DifferentiableRenderer/mesh_utils.py", ("import bpy\n", ""))
+        # The Hub's copy of the upscaler, and the address the Hub serves the app at.
+        root = "/run/hunyuan3d-spark"
+        change("gradio_app.py",
+               ('"hy3dpaint/ckpt/RealESRGAN_x4plus.pth"', '"/models/lllyasviel/Annotators/RealESRGAN_x4plus.pth"'),
+               ('<iframe src="/static/', f'<iframe src="{root}/static/'),
+               # Python 3.12's random wants a whole number.
+               ("MAX_SEED = 1e7", "MAX_SEED = 10_000_000"),
+               ('gr.mount_gradio_app(app, demo, path="/")', f'gr.mount_gradio_app(app, demo, path="/", root_path="{root}")'))
+        for page in ("modelviewer-template.html", "modelviewer-textured-template.html"):
+            change(f"assets/{page}", ("https://cdn.jsdelivr.net/npm/@google/model-viewer@3.1.1/dist/model-viewer.min.js",
+                                      f"{root}/static/env_maps/model-viewer.min.js"))
+        change("assets/modelviewer-template.html", ('"/static/env_maps', f'"{root}/static/env_maps'))
+        change("assets/modelviewer-textured-template.html", ("'/static/env_maps", f"'{root}/static/env_maps"))
+        PATCH
+    image: spark-ai-hub/hunyuan3d-spark:v0.5.22-82920d64
     container_name: spark-ai-hub-hunyuan3d
     # No published port: the front-door proxy reaches this container
     # by name on the shared network, so nothing can collide and the
@@ -15,16 +144,14 @@ services:
     # every launch the Hub links the revisions recipe.yaml pins into this
     # app's own read-only view.
     volumes:
-      - ./studio:/studio:ro
-      - ../../studio:/studio-common:ro
-      - ../hy3dgen-hunyuan3d-21/engine:/engine:ro
       - ../../../data/app-weights/hunyuan3d-spark/tencent/Hunyuan3D-2.1:/models/tencent/Hunyuan3D-2.1:ro
       - ../../../data/app-weights/hunyuan3d-spark/facebook/dinov2-giant:/models/facebook/dinov2-giant:ro
       - ../../../data/app-weights/hunyuan3d-spark/lllyasviel/Annotators:/models/lllyasviel/Annotators:ro
       - ../../../data/app-weights/hunyuan3d-spark/ZhengPeng7/BiRefNet:/models/ZhengPeng7/BiRefNet:ro
     environment:
-      - PYTHONPATH=/studio-common:/engine
-      - MODELS=/models
+      - HY3DGEN_MODELS=/models
+      - BIREFNET=/models/ZhengPeng7/BiRefNet
+      - GRADIO_ANALYTICS_ENABLED=False
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
       - PYTHONDONTWRITEBYTECODE=1
@@ -33,7 +160,10 @@ services:
     entrypoint:
       - python3
     command:
-      - /studio/server.py
+      - gradio_app.py
+      - --host=0.0.0.0
+      - --port=7860
+      - --cache-path=/tmp/gradio_cache
     deploy:
       resources:
         reservations:

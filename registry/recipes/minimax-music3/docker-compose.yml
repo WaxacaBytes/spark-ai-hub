@@ -1,11 +1,99 @@
 services:
   minimax-music3:
-    # MiniMax Music 3's own page, on stock vLLM-Omni and the same weights as
-    # the agents' model (vllmomni-minimax-music3). studio/, beside this file,
-    # is the page, its server and the engine's settings (music3.yaml);
-    # ../../studio is what the Hub's studio pages share. The words are written
-    # by the language model running in the Hub, so none is loaded here.
-    image: vllm/vllm-omni:v0.34.0-aarch64
+    # MiniMax's own two apps, as they run them on Hugging Face: the Studio
+    # (https://huggingface.co/spaces/MiniMaxAI/MiniMax-Music3) at / and the
+    # node canvas (.../MiniMax-Music3-workflow) at /workflow, on the stock
+    # vLLM-Omni image. Only the apps, Gradio and their version of diffusers are
+    # added; the weights are the Hub's one copy.
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM vllm/vllm-omni:v0.34.0-aarch64
+        RUN pip install --no-cache-dir gradio==6.24.0 spaces==0.51.1
+        # The diffusers the app was written against: the image's newer one
+        # changed the functions it calls.
+        RUN pip install --no-cache-dir --no-deps --force-reinstall \
+              https://github.com/huggingface/diffusers/archive/82319140e0456fd58beff0a251c38825bfc310de.tar.gz
+        WORKDIR /app
+        # Both apps at a fixed revision.
+        RUN python3 - <<'FETCH'
+        from huggingface_hub import snapshot_download
+        snapshot_download("MiniMaxAI/MiniMax-Music3", repo_type="space", local_dir="/app",
+                          revision="929e40ed4e425518693ec955ced52aba5ea6c425")
+        snapshot_download("MiniMaxAI/MiniMax-Music3-workflow", repo_type="space", local_dir="/wf",
+                          revision="1866d52ff1d11e0ad453cda752da482b5801fe21")
+        FETCH
+        RUN python3 - <<'PATCH'
+        import pathlib, shutil
+        path = pathlib.Path("/app/app.py")
+        text = path.read_text()
+        # (1) Kernels compiled for Hugging Face's own GPU (sm120) cannot load
+        #     on the Spark's (sm121). The plain path defined below them in the
+        #     same file is used instead.
+        start = text.index("# AoTI-compiled kernels")
+        last = "PIPE._iter_frames = _iter_frames_aoti"
+        text = text[:start] + text[text.index(last) + len(last):]
+        text = text.replace("# eager fallback available as _iter_frames_eager",
+                            "PIPE._iter_frames = _iter_frames_eager")
+        assert "PIPE._iter_frames = _iter_frames_eager" in text
+        # (2) The Hub's copy of the model, by path: a repo name would ask
+        #     Hugging Face about its files.
+        name = 'ModularPipeline.from_pretrained("MiniMaxAI/MiniMax-Music3")'
+        assert name in text
+        text = text.replace(name, 'ModularPipeline.from_pretrained("/models/MiniMax-Music3")')
+        # (3) Lyrics and captions from an idea: upstream asks a hosted model.
+        #     Here the language model running in the Hub writes them, with
+        #     MiniMax's own instructions.
+        start = text.index("def _llm_json(system, user, required=()):")
+        end = text.index("def compose_song(")
+        text = text[:start] + '''def _llm_json(system, user, required=()):
+            import json as _json
+            import httpx
+
+            hub = httpx.Client(base_url=os.environ["HUB_URL"], timeout=600,
+                               headers={"Authorization": "Bearer " + os.environ["HUB_KEY"]})
+            try:
+                running = hub.get("/v1/models").raise_for_status().json()["data"]
+            except (httpx.HTTPError, ValueError, KeyError):
+                running = []
+            if not running:
+                raise gr.Error("No language model is running in the Hub. Launch one to write from an idea, "
+                               "or write the lyrics and structured prompt yourself in the Studio tab.")
+            last_error = None
+            for temperature in (0.3, 0.8):
+                try:
+                    reply = hub.post("/v1/chat/completions", json={
+                        "model": running[0]["id"], "temperature": temperature, "max_tokens": 6000,
+                        "chat_template_kwargs": {"enable_thinking": False},
+                        "messages": [{"role": "system", "content": system},
+                                     {"role": "user", "content": user}]}).raise_for_status().json()
+                    words = (reply["choices"][0]["message"].get("content") or "").rsplit("</think>", 1)[-1]
+                    data = _json.loads(words[words.index("{"):words.rindex("}") + 1], strict=False)
+                    missing = [key for key in required if key not in data]
+                    if missing:
+                        raise ValueError(f"keys missing from the answer: {missing}")
+                    return data
+                except (httpx.HTTPError, ValueError, KeyError) as exc:
+                    print(f"[composer] {type(exc).__name__}: {exc}", flush=True)
+                    last_error = exc
+            raise gr.Error("The language model's draft could not be used. Try again, or write the lyrics "
+                           "and structured prompt yourself in the Studio tab.") from last_error
+
+
+        ''' + text[end:]
+        path.write_text(text)
+        compile(text, "app.py", "exec")
+        # (4) The canvas starts with a copy of the Studio's engine, line for
+        #     line. It takes the Studio's instead, so the model loads once.
+        canvas = pathlib.Path("/wf/app.py").read_text().split("\n")
+        assert canvas[472].startswith("def render_video("), canvas[472]
+        pathlib.Path("/app/app_canvas.py").write_text(
+            "from app import PIPE, _encode_prompt, _stream_windows, _to_int16, gr, np, os, random, spaces, time, torch\n\n"
+            + "\n".join(canvas[472:]))
+        shutil.copy("/wf/workflow.json", "/app/workflow.json")
+        shutil.rmtree("/wf")
+        PATCH
+    image: spark-ai-hub/minimax-music3:v0.34.0-929e40ed
     container_name: spark-ai-hub-minimax-music3
     # No published port: the front-door proxy reaches this container
     # by name on the shared network, so nothing can collide and the
@@ -16,21 +104,41 @@ services:
     # every launch the Hub links the revisions recipe.yaml pins into this
     # app's own read-only view.
     volumes:
-      - ./studio:/studio:ro
-      - ../../studio:/studio-common:ro
       - ../../../data/app-weights/minimax-music3/MiniMaxAI/MiniMax-Music3:/models/MiniMax-Music3:ro
+    # Both apps on one server. GRADIO_ROOT_PATH is only read by launch(), which
+    # mounting skips, so the address the Hub serves this app at is passed by
+    # hand (hence `strip_prefix: false` in recipe.yaml), and so are the theme
+    # and CSS. The canvas is mounted first: "/" matches every path.
+    command:
+      - python3
+      - -c
+      - |
+        import os
+        import gradio as gr, uvicorn
+        from fastapi import FastAPI
+        from fastapi.responses import RedirectResponse
+        import app, app_canvas
+        ROOT = os.environ.get("GRADIO_ROOT_PATH", "")
+        api = FastAPI(root_path=ROOT)
+        api.get("/workflow")(lambda: RedirectResponse(ROOT + "/workflow/"))
+        gr.mount_gradio_app(api, app_canvas.demo, path="/workflow",
+                            root_path=ROOT + "/workflow")
+        gr.mount_gradio_app(api, app.demo, path="/", root_path=ROOT,
+                            theme=gr.themes.Citrus(), css=app.CSS)
+        uvicorn.run(api, host="0.0.0.0", port=7860)
+    entrypoint: []
+    working_dir: /app
     environment:
-      - PYTHONPATH=/studio-common
-      - PYTHONDONTWRITEBYTECODE=1
+      - HUB_URL=http://spark-ai-hub-proxy:9000
       - HUB_KEY=${SAH_API_KEY:-not-needed}
+      - GRADIO_ROOT_PATH=/run/minimax-music3
+      - GRADIO_ANALYTICS_ENABLED=False
+      # 1 = compile the model at launch: several minutes more to start, faster songs.
+      - LM_COMPILE=0
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      - PYTHONDONTWRITEBYTECODE=1
     ipc: host
-    shm_size: 16gb
-    entrypoint:
-      - python3
-    command:
-      - /studio/server.py
     deploy:
       resources:
         reservations:

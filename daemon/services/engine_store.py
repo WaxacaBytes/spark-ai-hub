@@ -92,7 +92,18 @@ _GITHUB = re.compile(r"https://(?:github\.com|raw\.githubusercontent\.com)/([\w.
 def made_from(dockerfile: str) -> list[dict]:
     """The public sources a build starts from: its base images, then the
     GitHub code it downloads, at the commit it pins when the URL names one."""
-    text = "\n".join(line for line in dockerfile.splitlines() if not line.lstrip().startswith("#"))
+    # Neither comments nor the body of a heredoc (a script's own `from x
+    # import y` is not a base image).
+    lines, end = [], None
+    for line in dockerfile.splitlines():
+        if end:
+            end = None if line.strip() == end else end
+            continue
+        if not line.lstrip().startswith("#"):
+            lines.append(line)
+            m = re.search(r"<<-?\s*['\"]?(\w+)['\"]?", line)
+            end = m and m[1]
+    text = "\n".join(lines)
     stages = set(re.findall(r"^\s*FROM\s.*\sAS\s+(\S+)", text, re.M | re.I))
     bases = re.findall(r"^\s*FROM\s+(?:--\S+\s+)?(\S+)", text, re.M | re.I) + \
         re.findall(r"--from=(\S+)", text)

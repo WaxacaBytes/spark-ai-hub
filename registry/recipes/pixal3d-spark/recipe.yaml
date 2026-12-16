@@ -1,11 +1,11 @@
 name: "Pixal3D"
 slug: pixal3d-spark
-version: "2.0.0"
-description: "Turn one picture of an object, or up to four sides of it, into a textured 3D model on one page. Pixal3D follows the pixels of your picture closely, then you turn the model around and download it as GLB, OBJ, STL or PLY. Runs the same files as the agents' models. MIT (Pixal3D); the cut-out model RMBG-2.0 is for non-commercial use."
+version: "3.0.0"
+description: "TencentARC's own app for Pixal3D. Give it one picture of an object and it builds a textured 3D model that follows the picture's pixels closely. Look at it under different lights, set the triangles and texture size, and download the GLB. Runs the same files as the agents' model. MIT (Pixal3D); the cut-out model RMBG-2.0 is for non-commercial use."
 author: "TencentARC"
 source: "spark-ai-hub"
 website: "https://github.com/TencentARC/Pixal3D"
-upstream: "https://github.com/WaxacaBytes/pixal3d-api-spark-ai-hub"
+upstream: "https://github.com/WaxacaBytes/pixal3d-spark-ai-hub"
 fork: "https://github.com/TencentARC/Pixal3D"
 category: 3d-gen
 categories:
@@ -14,7 +14,6 @@ tags:
   - 3d
   - image-to-3d
   - mesh
-  - multi-view
   - pbr
   - pixal3d
   - tencent
@@ -33,15 +32,15 @@ ui:
   port: 7860
   proxy: true
   path: "/"
-  health_path: "/health"
 docker:
-  build: false
+  build: true
+  build_time_minutes: 2
   gpu: true
-load_seconds: 76
-render_seconds: 173
-render_workload: "one 1024x1024 picture, default settings, the first model after a launch; later ones take about two minutes"
 status: official
 release_date: "2026-05"
+load_seconds: 108
+render_seconds: 524
+render_workload: "one picture at 1536 (the page's default): 354 s for the model, 170 s more for its GLB"
 requires_hf_token: true
 # Meta's DINOv3 (manual approval) and BRIA's RMBG-2.0: the token's account
 # must accept both on the web.

@@ -1,10 +1,11 @@
 name: "MiniMax Music 3 Studio"
 slug: minimax-music3
-version: "2.0.0"
-description: "Write a song and hear it, on one page. Start from an idea and the language model running in your Hub writes the words, bring your own lyrics, or make music without singing. Fill in a form, or lay songs out on a canvas and compare versions. Listen while it is being made, then download it or make a video to share. Songs run up to six minutes. Runs the same files as the agents' model."
+version: "3.0.0"
+description: "MiniMax's own apps for Music 3. In the Studio, write lyrics and a caption, or give an idea and let the language model running in your Hub write them, then hear the song while it is being made. The canvas, at /workflow, lays the same steps out as nodes you can rewire. Runs the same files as the agents' model."
 author: "MiniMax AI"
 source: "spark-ai-hub"
 website: "https://huggingface.co/MiniMaxAI/MiniMax-Music3"
+upstream: "https://huggingface.co/spaces/MiniMaxAI/MiniMax-Music3"
 fork: "https://huggingface.co/spaces/MiniMaxAI/MiniMax-Music3-workflow"
 category: multi-modal
 categories:
@@ -30,16 +31,19 @@ ui:
   # the app is served at /run/minimax-music3/ on the Hub's own port.
   port: 7860
   proxy: true
+  # Two Gradio apps on one FastAPI server, which strips the prefix itself,
+  # so the proxy must leave it on the request.
+  strip_prefix: false
   path: "/"
-  health_path: "/health"
 docker:
-  build: false
+  build: true
+  build_time_minutes: 4
   gpu: true
 status: community-verified
 release_date: "2026-08"
-load_seconds: 196
-render_seconds: 336
-render_workload: "one 59 s song with vocals, 30 steps, the first after a launch"
+load_seconds: 108
+render_seconds: 291
+render_workload: "one 60 s song with vocals from a one-line idea, the words written by the Hub's language model"
 requires_hf_token: false
 weights:
   # The same files as vllmomni-minimax-music3, the model agents use.

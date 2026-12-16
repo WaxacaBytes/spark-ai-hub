@@ -1,10 +1,11 @@
 name: "Qwen Image"
 slug: qwen-image-2512
-version: "2.0.0"
-description: "Make and change pictures on one page. Write what you want, or drop in up to ten pictures and say what should change. It also makes see-through pictures, cuts a subject out of its background, and shows the same scene from another camera position. Runs Qwen-Image-2.1, with the same files as the agents' model. Qwen Research License (non-commercial)."
+version: "3.0.0"
+description: "Qwen's own app for Qwen-Image-2.1. Write a prompt, or add up to ten pictures and say what should change. It makes pictures up to 2688 pixels wide, see-through backgrounds included, with seed, negative prompt and size under Advanced settings. The language model running in your Hub can enhance your prompt. Runs the same files as the agents' model. Qwen Research License (non-commercial)."
 author: "Qwen"
 source: "spark-ai-hub"
 website: "https://github.com/QwenLM/Qwen-Image-2.1"
+upstream: "https://huggingface.co/spaces/Qwen/Qwen-Image-2.1"
 fork: "https://huggingface.co/Qwen/Qwen-Image-2.1"
 category: image-gen
 categories:
@@ -14,7 +15,6 @@ tags:
   - text-to-image
   - image-edit
   - transparent
-  - camera-angle
   - image
 icon: "\U0001F5BC\uFE0F"
 logo: "/logos/qwen.png"
@@ -31,16 +31,16 @@ ui:
   port: 7860
   proxy: true
   path: "/"
-  health_path: "/health"
 docker:
-  build: false
+  build: true
+  build_time_minutes: 4
   gpu: true
 status: community-verified
 release_date: "2026-09"
-engine: "SGLang"
-load_seconds: 110
-render_seconds: 41.4
-render_workload: "one 1024x1024 picture, 40 steps"
+engine: "Diffusers"
+load_seconds: 208
+render_seconds: 54.6
+render_workload: "one 1024x1024 picture, prompt as written, 40 steps"
 requires_hf_token: false
 
 cover:
@@ -56,7 +56,7 @@ weights:
   - repo: Qwen/Qwen-Image-2.1
     revision: b3179ad355be050328e483a9dfdd9e60cd62adfa
     ignore: ["*.jpg", "*.png", "*.webp", "assets/*"]
-  # Moves the camera.
-  - repo: gribbliest/qwen-image-2.1-qma-camera-angles
-    revision: "13007eec2648c09529e930164c2ccc9c8c12428c"
-    files: ["qwen-image-2.1-qma-camera-angles.safetensors"]
+  # The app's own check on edit prompts.
+  - repo: hfmlsoc/ncii-guard-v02
+    revision: c5d127955df429a6ad96a1973ce3ff8e5333d0f0
+    files: ["config.json", "tokenizer.json", "tokenizer_config.json", "model.safetensors"]

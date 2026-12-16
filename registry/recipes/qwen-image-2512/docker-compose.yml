@@ -1,11 +1,71 @@
 services:
   qwen-image-2512:
-    # Qwen Image's own page, on the agents' Qwen-Image-2.1: the same SGLang
-    # image (why it is a pinned nightly: sglang-qwen-image-21's compose), the
-    # same command (studio/server.py starts it) and the same weights. studio/,
-    # beside this file, is the page and its server; ../../studio is what the
-    # Hub's studio pages share.
-    image: lmsysorg/sglang@sha256:62162648f5bb518361cc346acc131c1c28515b79aa10e4c19c674665dc13b8cb
+    # Qwen's own Qwen-Image-2.1 app, as they run it on Hugging Face
+    # (https://huggingface.co/spaces/Qwen/Qwen-Image-2.1), on the stock
+    # vLLM-Omni image, whose diffusers carries the model's pipeline. Only the
+    # app and Gradio are added; the weights are the Hub's one copy.
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM vllm/vllm-omni:v0.34.0-aarch64
+        RUN pip install --no-cache-dir gradio==6.28.0 spaces==0.53.0
+        WORKDIR /app
+        # The app at a fixed revision, and the instructions Qwen gives its
+        # prompt-rewriting models (text, not weights).
+        RUN python3 - <<'FETCH'
+        import shutil, urllib.request
+        from huggingface_hub import hf_hub_download, snapshot_download
+        snapshot_download("Qwen/Qwen-Image-2.1", repo_type="space", local_dir="/app",
+                          revision="5694809f4c56a4e8c40787b5392cecac36493c5d")
+        for kind in ("T2I", "I2I"):
+            shutil.copy(hf_hub_download(f"Qwen/Qwen-Image-2.1-PE-{kind}", "system_prompt.txt"),
+                        f"/app/rewrite_{kind.lower()}.txt")
+        shutil.rmtree("/root/.cache/huggingface", ignore_errors=True)
+        FETCH
+        RUN python3 - <<'PATCH'
+        import base64, pathlib, re, urllib.request
+        path = pathlib.Path("/app/app.py")
+        text = path.read_text()
+        # (1) "Enhance prompt" asks another Hugging Face Space. Here the
+        #     language model running in the Hub does it, with Qwen's own
+        #     instructions. With none running, the app says so and uses the
+        #     prompt as written.
+        start = text.index("_pe_client = None")
+        end = text.index("def kv_cache_fits(")
+        text = text[:start] + '''def enhance_prompt(prompt, image_paths):
+            import httpx
+            hub = httpx.Client(base_url=os.environ["HUB_URL"], timeout=600,
+                               headers={"Authorization": "Bearer " + os.environ["HUB_KEY"]})
+            model = hub.get("/v1/models").raise_for_status().json()["data"][0]
+            content = [{"type": "text", "text": prompt}]
+            if "vision" in (model.get("capabilities") or []):
+                for p in image_paths:
+                    small = Image.open(p).convert("RGB")
+                    small.thumbnail((1024, 1024))
+                    buffer = io.BytesIO()
+                    small.save(buffer, "JPEG", quality=90)
+                    content.insert(-1, {"type": "image_url", "image_url": {
+                        "url": "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()}})
+            kind = "i2i" if image_paths else "t2i"
+            reply = hub.post("/v1/chat/completions", json={
+                "model": model["id"], "max_tokens": 6000,
+                "chat_template_kwargs": {"enable_thinking": False},
+                "messages": [{"role": "system", "content": open(f"/app/rewrite_{kind}.txt").read().strip()},
+                             {"role": "user", "content": content}]}).raise_for_status().json()
+            words = (reply["choices"][0]["message"].get("content") or "").rsplit("</think>", 1)[-1]
+            data = json.loads(words[words.index("{"):words.rindex("}") + 1], strict=False)
+            return str(data.get("rewritten_prompt") or "").strip(), str(data.get("wh_ratio") or "").strip()
+
+
+        ''' + text[end:]
+        # (2) The logo comes with the page, not from the internet.
+        logo = re.search(r'https://qianwen-res[^"]+logo[^"]*\.png', text).group(0)
+        image = urllib.request.urlopen(urllib.request.Request(logo, headers={"User-Agent": "curl/8"})).read()
+        text = text.replace(logo, "data:image/png;base64," + base64.b64encode(image).decode())
+        path.write_text(text)
+        compile(text, "app.py", "exec")
+        PATCH
+    image: spark-ai-hub/qwen-image-2512:v0.34.0-5694809f
     container_name: spark-ai-hub-qwen-image-2512
     # No published port: the front-door proxy reaches this container
     # by name on the shared network, so nothing can collide and the
@@ -16,25 +76,27 @@ services:
     # every launch the Hub links the revisions recipe.yaml pins into this
     # app's own read-only view.
     volumes:
-      - ./studio:/studio:ro
-      - ../../studio:/studio-common:ro
-      # Renames the camera LoRA's layers for SGLang, as the Hub does for agents.
-      - ../../../daemon/services/lora_keys.py:/lora_keys.py:ro
       - ../../../data/app-weights/qwen-image-2512/Qwen/Qwen-Image-2.1:/models/Qwen-Image-2.1:ro
-      - ../../../data/app-weights/qwen-image-2512/gribbliest/qwen-image-2.1-qma-camera-angles:/models/camera:ro
+      - ../../../data/app-weights/qwen-image-2512/hub:/models/hub:ro
     environment:
-      - PYTHONPATH=/studio-common
-      - PYTHONDONTWRITEBYTECODE=1
-      - CAMERA_LORA=/models/camera/qwen-image-2.1-qma-camera-angles.safetensors
+      - QWEN_IMAGE_MODEL=/models/Qwen-Image-2.1
+      # Where the app finds its check on edit prompts (hfmlsoc/ncii-guard-v02).
+      - HF_HUB_CACHE=/models/hub
+      # The app writes a copy of every picture here; gone when it stops.
+      - LOG_DIR=/tmp/generation_logs
+      - HUB_URL=http://spark-ai-hub-proxy:9000
       - HUB_KEY=${SAH_API_KEY:-not-needed}
+      - GRADIO_ROOT_PATH=/run/qwen-image-2512
+      - GRADIO_SERVER_PORT=7860
+      - GRADIO_ANALYTICS_ENABLED=False
       - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
       - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      - PYTHONDONTWRITEBYTECODE=1
     ipc: host
-    shm_size: 16gb
     entrypoint:
       - python3
     command:
-      - /studio/server.py
+      - /app/app.py
     deploy:
       resources:
         reservations:

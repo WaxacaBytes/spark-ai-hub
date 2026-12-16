@@ -1,11 +1,19 @@
 services:
   pixal3d:
-    # Pixal3D's own page, on the engine image of the agents' Pixal3D
-    # (pixal3d-api and pixal3d-mv-api), built from
-    # github.com/WaxacaBytes/pixal3d-api-spark-ai-hub, and their weights.
-    # studio/, beside this file, is the page and its server; ../../studio is
-    # what the Hub's studio pages share.
-    image: ghcr.io/waxacabytes/pixal3d-api-spark-ai-hub:latest
+    # TencentARC's own Pixal3D app, their app.py and page, made to work offline
+    # and at the Hub's address in github.com/WaxacaBytes/pixal3d-spark-ai-hub.
+    # It shares all but 0.3 GB with the engine of the agents' Pixal3D
+    # (pixal3d-api), and their weights.
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM ghcr.io/waxacabytes/pixal3d-spark-ai-hub:latest
+        # The small upsampler the app would fetch from GitHub at launch (42 MB
+        # with its code), from the agents' engine.
+        COPY --from=ghcr.io/waxacabytes/pixal3d-api-spark-ai-hub:latest /workspace/cache/torch /workspace/cache/torch
+        # The model repo's current name, the one in the Hub's Repos.
+        RUN sed -i 's#"TencentARC/Pixal3D-T"#"TencentARC/Pixal3D"#' app.py && grep -q '"TencentARC/Pixal3D"' app.py
+    image: spark-ai-hub/pixal3d-spark:app-11fc7e92
     container_name: spark-ai-hub-pixal3d
     # No published port: the front-door proxy reaches this container
     # by name on the shared network, so nothing can collide and the
@@ -16,27 +24,24 @@ services:
     # every launch the Hub links the revisions recipe.yaml pins into this
     # app's own read-only view.
     volumes:
-      - ./studio:/studio:ro
-      - ../../studio:/studio-common:ro
       - ../../../data/app-weights/pixal3d-spark/hub:/workspace/cache/huggingface/hub:ro
     environment:
-      # The engine's own folders first, as its image sets them.
-      - PYTHONPATH=/workspace/Pixal3D:/studio-common
+      - GRADIO_ROOT_PATH=/run/pixal3d-spark
+      - GRADIO_ANALYTICS_ENABLED=False
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
       - PYTHONDONTWRITEBYTECODE=1
-      - HF_HOME=/workspace/cache/huggingface
-      - TORCH_HOME=/workspace/cache/torch
-      - ATTN_BACKEND=flash_attn
       # PyTorch here keeps the memory it loaded the weights through, up to
       # 15 GB of it. This gives it back at once.
       - MIMALLOC_PURGE_DELAY=0
-      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
-      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
     ipc: host
     shm_size: 16gb
+    # The app itself, not the image's start script, which would go online for
+    # the models the Hub already has.
     entrypoint:
-      - python3
+      - python
     command:
-      - /studio/server.py
+      - app.py
     deploy:
       resources:
         reservations:
