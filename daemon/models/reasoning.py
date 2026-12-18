@@ -86,9 +86,10 @@ STYLES: dict[str, tuple[str, dict[str, dict]]] = {
         "high": {"enable_thinking": True, "reasoning_effort": "high"},
         "max": {"enable_thinking": True, "reasoning_effort": "max"},
     }),
-    # DeepSeek-V4.1 (vLLM's deepseek_v41 tokenizer): `thinking` on/off and
-    # reasoning_effort minimal..max (default high), which it turns into a
-    # thinking budget: minimal/low 50, medium/high/xhigh 75, max 100.
+    # DeepSeek-V4.1 (TensorFold's dsv41 encoder, as vLLM's deepseek_v41
+    # tokenizer reads it): `thinking` on/off and reasoning_effort minimal..max
+    # (default high), which it turns into a thinking budget: minimal/low 50,
+    # medium/high/xhigh 75, max 100.
     "deepseek-v4.1": ("high", {
         "none": {"thinking": False},
         "minimal": {"reasoning_effort": "minimal"},

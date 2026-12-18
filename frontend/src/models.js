@@ -39,10 +39,10 @@ const BUILD_TOKENS = new Set([
   'mmap',
   // A prepared package for the Spark GPU is another build of the same model.
   'gb10',
-  // vcruz305's EXL3 packs of DeepSeek-V4.1-Flash-1017: SAGE is the quantizer,
-  // DERISKED its later pack with Blackfrost-AI. Both are quantizations of the
-  // same weights, so both are builds in the DeepSeek-V4.1-Flash-1017 row.
-  'sage', 'derisked',
+  // `derisked` marks Blackfrost-AI's DERISKED (uncensored) weights quantized
+  // the same way as the stock build (Mia's DeepSeek-V4.1-Flash-1214 and
+  // GLM-5.3-Flash packs): another build of the model, in its row.
+  'derisked',
   // `video` marks the Qwen3.8-Flash-Next NVFP4 build kept on TensorFold's
   // previous engine for video input. Same checkpoint, same row.
   'video',

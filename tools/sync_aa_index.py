@@ -28,7 +28,6 @@ AA_INDEX = {
     "anythingllm": None,
     "comet-60b-a12b": None,
     "deepseek-v4-flash": None,
-    "deepseek-v41-flash-1017": 32,
     "diffusiongemma-26b-a4b-it": None,
     "gemma4-12b": None,
     "gemma4-26b-a4b": 4,

@@ -1,0 +1,84 @@
+name: "DeepSeek-V4.1-Flash-1214 DERISKED (EXL3 1.55bpw)"
+slug: tensorfold-deepseek-v41-flash-1214-derisked-dspark
+version: "1.0.0"
+description: "DeepSeek-V4.1-Flash-1214 (DeepSeek, 2026-12-14, MIT) on one DGX Spark, following Mia's AI Lab's single-Spark recipe (commit b08c320, 2026-12-17): TensorFold's Zig engine (tensorfold-dsv41) at commit 83b5b7f1 with Mia's 102 patches for the GB10. Blackfrost-Research's DERISKED weights (DeepSeek-V4.1-Flash-1214 with refusals removed, from their FP8 release), quantized by Mia the same way as her stock pack: 1.55 bits per weight (EXL3 1.7.1, mul1 codebook), 108.5 GiB, KL 0.049 and 93.4% top-1 agreement with the source weights in her test. Three 1.50 bpw DSpark draft layers propose tokens and the model verifies every one. DeepSeek's Engram n-gram tables (189 GiB) are read from disk as the model runs. Four requests at once share one KV pool; with spark-attic installed on the host, one request may hold up to 1,048,576 tokens (1M), otherwise 524,288 (512K). Images work as OpenAI image_url parts (50 a request), as do tool calling and JSON-schema output; video does not. Thinking is on at effort high unless a request asks otherwise; the chain-of-thought arrives in reasoning_content. It needs the whole Spark: about 110 GiB of memory with nothing else running."
+author: "DeepSeek AI + Mia's AI Lab"
+source: "community"
+website: "https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-One-DGX-Spark"
+upstream: "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark"
+category: llm
+logo: "/logos/deepseek.png"
+tags:
+  - llm
+  - moe
+  - deepseek
+  - deepseek-v41
+  - tensorfold
+  - exl3
+  - trellis
+  - multimodal
+  - vision
+  - reasoning
+  - coding
+  - agentic
+  - tool-use
+  - structured-output
+  - speculative-decoding
+  - dspark
+  - long-context
+  - experimental
+  - uncensored
+requirements:
+  # 107.6 GiB loaded weights + DSpark + the KV pool; their start.sh wants
+  # 110 GiB of MemAvailable before it starts. Disk: the pack (116.6 GB) and
+  # the packed Engram tables (202.8 GB), shared by both DeepSeek-V4.1 builds.
+  min_memory_gb: 118
+  recommended_memory_gb: 128
+  disk_gb: 320
+  cuda_compute: "12.1"
+ui:
+  type: api-only
+  port: 8888
+  proxy: true
+  path: "/v1/models"
+docker:
+  build: false
+  gpu: true
+status: experimental
+engine: "TensorFold"
+reasoning: "deepseek-v4.1"
+params_b: 552
+active_params_b: 16
+arch: moe
+quantization: "EXL3 1.55bpw"
+speculative_method: "dspark"
+weights_gb: 319.3
+weights:
+  - repo: Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-One-DGX-Spark
+    revision: 2f1d3c7b0bf13c9bdac6915864c37c87e10e6766
+  - repo: unigilby/DeepSeek-V4.1-Flash-1214-engram
+    revision: 83fe426c928da16ae072b27c7ddbfaab679260d2
+tokens_per_second: 42.6
+tokens_per_second_editing: 133.9
+editing_workload: "code-edit"
+benchmarks:
+  prose: 37.26
+  explainer: 40.96
+  code: 52.18
+  code-edit: 133.89
+load_seconds: 293
+concurrent:
+  requests: 4
+  tokens_per_second: 82.3
+  measured: "2026-12-17"
+tested_on:
+  dgx_os: "7.2"
+  date: "2026-12-17"
+release_date: "2026-12-14"
+requires_hf_token: false
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-One-DGX-Spark"
+  max_context: "1048576"
+  api_key: "<API_KEY>"
+  curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-One-DGX-Spark\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a quicksort in Python.\"}], \"max_tokens\": 8192}'"

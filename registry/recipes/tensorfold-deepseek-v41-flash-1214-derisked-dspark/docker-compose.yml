@@ -1,0 +1,256 @@
+services:
+  tensorfold:
+    # DeepSeek-V4.1-Flash-1214 on one Spark: Mia's AI Lab's single-Spark
+    # recipe, her DERISKED=1 mode (Blackfrost-Research's DERISKED, uncensored,
+    # DeepSeek-V4.1-Flash-1214, quantized the same way), pinned to commit b08c320 (2026-12-17):
+    #   https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark
+    # The engine is their zig/Dockerfile (TensorFold 83b5b7f1 + their 102
+    # patches, Zig 0.17.0, sm_121, NVIDIA PyTorch 26.07, xgrammar,
+    # libjpeg-turbo, libwebp), built with the pins of their scripts/config.sh
+    # and published pre-built (no weights) from
+    # github.com/WaxacaBytes/tensorfold-dsv41-spark-ai-hub, tag 3304323c2bfe
+    # (their image hash): Mia publishes no image. That image also holds what
+    # their scripts/generate_assets.sh fetches and compiles before a first
+    # start (the reference kernel sources and the sm_121 Triton AOT cubins,
+    # for 1M and for 512K), so a launch reads nothing from the internet.
+    # Their start.sh defaults for TP=1 (scripts/config.sh, dsv41_engine_env)
+    # are written out below as TF_* variables, unchanged except:
+    #   - no prepared-weights folder (TF_DSV41_PREPARED/_WRITE, a ~108 GiB
+    #     fast-boot cache): the Hub keeps no caches, so each boot builds the
+    #     layer images from the checkpoint;
+    #   - the prompt-session spill (/sessions, up to 64 GiB) and the draft
+    #     cost tables (/cache) live inside the container and go with it;
+    #   - not taken: their host memguard.sh (the engine's own memory guard,
+    #     TF_DSV41_MEMORY_GUARD=1, stays on) and their vision sidecar (the
+    #     native CUDA vision encoder runs inside the server).
+    # Their NOTICE is beside this file.
+    image: ghcr.io/waxacabytes/tensorfold-dsv41-spark-ai-hub@sha256:80545554192ae350b7bb425d86bc0ed30542153b8be327ebbe9f5d3d542fcd28
+    container_name: spark-ai-hub-tensorfold-deepseek-v41-flash-1214-derisked-dspark
+    networks:
+      - spark-ai-hub-net
+    # Their docker run: --init --ipc=host, pinned memory, a big stack, and
+    # Docker's default seccomp profile plus io_uring, which the Engram
+    # reader uses (their scripts/seccomp-io-uring.json, beside this file).
+    init: true
+    ipc: host
+    cap_add:
+      - IPC_LOCK
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      stack: 67108864
+    security_opt:
+      - seccomp=./seccomp-io-uring.json
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    #   /model   Mia's 1.55 bpw EXL3 (mul1) pack with its 1.50 bpw DSpark
+    #            draft layers and the BF16 vision encoder
+    #   /engram  DeepSeek's Engram n-gram tables (layers 1 and 14, shards 47
+    #            and 48 of deepseek-ai/DeepSeek-V4.1-Flash-1214 @1589ebaa),
+    #            already packed for one GPU the way their prepare-tp1.sh packs
+    #            them (tf-dsv41-engram-pack ... --rank 0 --world 1), from
+    #            unigilby's repo; checked row by row against DeepSeek's.
+    # spark-attic (github.com/bertholomus/spark-attic, a host daemon) lends
+    # the GB10's ~2 GiB display carveout. Mia's 1M context needs it; without
+    # it the server starts at their 512K fallback. Docker creates the two
+    # host folders empty when spark-attic is not installed.
+    volumes:
+      - ../../../data/app-weights/tensorfold-deepseek-v41-flash-1214-derisked-dspark/Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-One-DGX-Spark:/model:ro
+      - ../../../data/app-weights/tensorfold-deepseek-v41-flash-1214-derisked-dspark/unigilby/DeepSeek-V4.1-Flash-1214-engram:/engram:ro
+      - /run/spark-attic:/run/spark-attic
+      - /etc/spark-attic:/etc/spark-attic:ro
+    environment:
+      - TF_EXPERIMENTAL=deepseek
+      - TF_TP_WORLD=1
+      - TF_DSV41_ASSETS=/assets
+      - TF_DSV41_ENGRAM_DIR=/engram
+      - TF_DSV41_SLOTS=4
+      - TF_DSV41_DRAFTS=1
+      - TF_DSV41_SLOT_DRAFTS=1
+      - TF_DSV41_SPEC_DRAFT=1
+      - TF_DSV41_DRAFT_GRAPHS=1
+      - TF_DSV41_GRAPHS=1
+      - TF_DSV41_R1=1
+      - TF_DSV41_OWN_PREFILL=1
+      - TF_DSV41_SAMPLING=1
+      - TF_DSV41_KV_SPLIT=0
+      - TF_DSV41_KV_SPLIT_COMPACT=1
+      - TF_DSV41_KV_SPLIT_DEDUP=1
+      - TF_DSV41_KV_SPLIT_EARLY=1
+      - TF_DSV41_KV_SPLIT_HISTORY=1
+      - TF_DSV41_FORMS_INPLACE=1
+      - TF_DSV41_FLOAT_LINEAR=1
+      - TF_DSV41_IMAGES=native
+      - TF_DSV41_BIAS_VL=1
+      - TF_DSV41_GRAMMAR=1
+      - TENSORFOLD_TOOL_GRAMMAR=0
+      - TF_DSV41_SESSIONS=1
+      - TF_DSV41_PREFILL_PIECES=1
+      - TF_DSV41_PREFILL_DECODE_ROWS=512
+      - TF_SSE_PACE=1
+      - TF_DSV41_SESSION_SLOTS=1
+      - TF_DSV41_SESSION_RAM_MIB=32
+      - TF_DSV41_SESSION_DISK=/sessions
+      - TF_DSV41_SESSION_DISK_GIB=64
+      - TF_DSV41_SESSION_DISK_MIN=1024
+      - TF_DSV41_ENGRAM_GATE=1
+      - TF_DSV41_ENGRAM_WARM=1
+      - TF_DSV41_ENGRAM_REAP_BATCH=1
+      - TF_DSV41_ENGRAM_CACHE=65536
+      - TF_DSV41_L2PF=0
+      - TF_DSV41_L2PF_MB=12
+      - TF_DSV41_L2PF_PACE_GBPS=150
+      - TF_DSV41_PREFETCH_AHEAD=1
+      - TF_DSV41_PREFILL=replay
+      - TF_DSV41_PF_DENSE=fused
+      - TF_DSV41_GM_V2=1
+      - TF_DSV41_GM_V3=1
+      - TF_DSV41_PF_OVERLAP=0
+      - TF_DSV41_PF_OVERLAP_SITE=0
+      - TF_DSV41_INDEX_BUDGET_MIB=64
+      - TF_DSV41_INDEX_BOUND=1
+      - TF_DSV41_SHORT_IDX_SKIP=1
+      - TF_DSV41_STREAM_RB=2
+      - TF_DSV41_KV_NORM_STORE=1
+      - TF_DSV41_KV_SKIP_CLEAN_SYNC=1
+      - TF_DSV41_ROUTER_GROUP_ROT=1
+      - TF_DSV41_X3LD_EPI=1
+      - TF_DSV41_MHC_PFDEC=0
+      - TF_DSV41_COEF_LATE=0
+      - TF_DSV41_LIN2=1
+      - TF_DSV41_LIN2_CLUSTER=0
+      - TF_DSV41_ROUND_GRAPH=1
+      - TF_DSV41_CALIB=zig
+      - TF_DSV41_CALIB_DIR=/cache/calib
+      - TF_DSV41_SAMPLED_CAL=1
+      - TF_DSV41_SAMP_BATCH=1
+      - TF_DSV41_DRAFT_BATCH_PROJ=1
+      - TF_DSV41_DRAFT_CHAIN=1
+      - TF_DSV41_DRAFT_OVERLAP=1
+      - TF_DSV41_SPEC_NUCLEUS=1
+      - TF_DSV41_DRAFT_TEMP_ADAPT=0
+      - TF_DSV41_HYBRID_SPARK=0
+      - TF_DSV41_MARKOV_FP8=1
+      - TF_DSV41_COPY_DRAFTER=1
+      - TF_DSV41_COPY_FIRST=1
+      - TF_DSV41_LOOKUP=1
+      - TF_DSV41_LOOKUP_MIN=4
+      - TF_DSV41_PREDICTION=1
+      - TF_DSV41_PREDICTION_MAX=65536
+      - TF_DSV41_ROWS_CAP=24
+      - TF_DSV41_BRANCHES=1
+      - TF_DSV41_BRANCHES_PRIO=side
+      - TF_DSV41_MHC_DEFER=1
+      - TF_DSV41_GREEDY_GPU=1
+      - TF_DSV41_SCHEMA_PROMPT=1
+      - TF_DSV41_FLOOR_GIB=3.5
+      - TF_DSV41_FLOOR_HARD_GIB=1.5
+      - TF_DSV41_MEMORY_GUARD=1
+      - TF_DSV41_EX_STACKS=1
+      - TF_DSV41_ARENA=pack
+      - TF_DSV41_PREFILL_ROWS=1024
+      - TF_DSV41_STREAM_BUDGET_MIB=64
+      - TF_DSV41_PAGED_ROPE=1
+      - TF_DSV41_PAGED_ROPE_MIB=64
+      - TF_DSV41_DRAFT_GRAPHS_MAX=4
+      - TF_DSV41_PROGRAMS_MAX=24
+      - TF_DSV41_SESSION_STAGING_MIB=16
+      - TF_DSV41_BOOT_TRACE=1
+      - TF_DSV41_SERVE_DIP_GIB=1.0
+      - TF_DSV41_GRAPH_FLOOR_GIB=2.0
+      - TF_DSV41_GRAPHS_MAX=6
+      - TF_DSV41_STALL_EXIT_S=300
+      - TF_DRAIN_S=20
+      - TF_SSE_KEEPALIVE_S=15
+      - HF_HUB_OFFLINE=1
+      - TF_DSV41_VISION_NATIVE=1
+      - TF_DSV41_VISION_MAX_IMAGES=50
+      - TF_DSV41_VISION_MAX_ROWS=40000
+      - TF_DSV41_EXPERT_TOPP=0.85
+      - TF_DSV41_DEPTH_JOINT=2
+      - TF_DSV41_DEPTH_HOST_MS=0.5
+      - TF_DSV41_DEPTH_FAIR=0.0
+      - TF_DSV41_DRAFT_CHAIN_CUDA=1
+      - TF_DSV41_MARGIN_CAL=1
+      - TF_DSV41_NUCLEUS=64
+      - TF_DSV41_DRAFT_CAPTURE=1
+      - TF_DSV41_ADAPT_BYPASS=0
+      - TF_DSV41_L2PF_F2=1
+      - TF_DSV41_L2PF_O_MB=16
+      - TF_DSV41_L2PF_F_MB=11
+      - TF_DSV41_L2PF_X_MB=16
+      - TF_DSV41_L2PF_HEAD_MB=16
+      - TF_DSV41_L2PF_ENGRAM_LATE=1
+      - TF_DSV41_ENGRAM_WKV_SHARD=1
+      - TF_DSV41_ATTN_SPLIT_P2=1
+      - TF_DSV41_DENSE_GB10=1
+      - TF_DSV41_MHC_SITE_ROWS=512
+      - TF_DSV41_DSPARK_WIDTH=5
+      - TF_DSV41_DSPARK_NARROW=3
+      - TF_DSV41_PF_DENSE_FP8=1
+      - TF_DSV41_EMC=0
+      - TF_DSV41_MARKOV_FULL=2
+      - TF_DSV41_DSPARK_W2=0
+      - TF_DSV41_DS_L2PF_MASK=15
+      - TF_DSV41_DS_DRAFT_NUC=1
+      - TF_DSV41_DS_COMPACT=1
+      - TF_DSV41_ENGRAM_KEEPALIVE_MS=25
+      - TF_DSV41_BUCKET_VERIFY=1
+      - TF_DSV41_MHC_PROJ_DEFER=14
+      - TF_DSV41_MHC_PROJ_MIN_ROWS=1
+      - TF_DSV41_DS_NUC_GAMMA=0.5
+      - TF_DSV41_GM_FP8=1
+      - TF_DSV41_RG_NARROW4=15
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        # 1M context with spark-attic (Mia's default), else 512K (her fallback).
+        if [ -S /run/spark-attic/attic.sock ] && [ -s /etc/spark-attic/key ]; then
+          CTX=1048576
+          export TF_CUDA_CARVEOUT=1 TF_CUDA_CARVEOUT_SOURCE=daemon TF_CUDA_CARVEOUT_MIB=2044 \
+                 TF_CUDA_CARVEOUT_SOCKET=/run/spark-attic/attic.sock TF_CUDA_CARVEOUT_KEY_FILE=/etc/spark-attic/key
+          echo "spark-attic found: 1M context, KV pool in the display carveout"
+        else
+          CTX=524288
+          echo "spark-attic not found: 512K context (Mia's fallback)"
+        fi
+        export TF_DSV41_CONTEXT=$$CTX TF_DSV41_POOL_TOKENS=$$CTX
+        # Their start.sh waits up to 120 s for 110 GiB of MemAvailable.
+        for i in $$(seq 60); do
+          avail=$$(awk '/MemAvailable/ {print int($$2/1048576)}' /proc/meminfo)
+          [ "$$avail" -ge 110 ] && break
+          [ "$$i" -lt 60 ] || { echo "only $$avail GiB available, 110 GiB needed: stop other apps first"; exit 1; }
+          sleep 2
+        done
+        # Their generate_assets.sh steps 1 and 3 (seconds, no GPU); steps 2, 4
+        # and 5 were done when the image was built (/opt/dsv41-assets).
+        mkdir -p /assets /sessions /cache/calib
+        cp -a /opt/dsv41-assets/ctx$$CTX/. /assets/
+        tf-dsv41-token-map --tokenizer /model/tokenizer.json --config /model/config.json \
+          --output /assets/engram-token-map.bin
+        PYTHONPATH=/opt/dsv41-ref/src HOME=/tmp python3 /opt/dsv41-tools/dsv41_rope_tables.py \
+          --config /model/config.json --rows $$((CTX + 2048)) --out /assets/rope.bin
+        # Their SERVE line: 4 streams, replies up to 131,072 tokens, thinking
+        # on at effort high unless a request says otherwise.
+        exec tensorfold-dsv41 serve /model --host 0.0.0.0 --port 8888 \
+          --name Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-One-DGX-Spark \
+          --context $$CTX --parallel 4 --max-tokens 131072 --reasoning-effort high
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # NOT unless-stopped: the server takes nearly all unified memory, so a
+    # boot that fails must stop instead of looping.
+    restart: on-failure:1
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true
