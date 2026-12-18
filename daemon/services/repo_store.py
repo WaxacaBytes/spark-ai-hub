@@ -782,9 +782,13 @@ async def _run_clone(repo: str, sha: str, ref: str, files_, ignore) -> None:
 
 # Runs in a child process so a 300 GB download neither blocks the Hub nor
 # dies with it unnoticed; snapshot_download resumes a half-done one.
+# huggingface_hub refuses plain HTTP for a file over 50 GB and wants Xet, which
+# restarts a broken file from zero; Hugging Face serves those files over plain
+# HTTP all the same, so lift the limit and keep the download that resumes.
 _FETCH = """
 import json, sys
-from huggingface_hub import snapshot_download
+from huggingface_hub import constants, snapshot_download
+constants.MAX_HTTP_DOWNLOAD_SIZE = 1 << 62
 a = json.loads(sys.argv[1])
 snapshot_download(a["repo"], revision=a["revision"], cache_dir=a["cache_dir"],
                   allow_patterns=a["allow"], ignore_patterns=a["ignore"], max_workers=8)
