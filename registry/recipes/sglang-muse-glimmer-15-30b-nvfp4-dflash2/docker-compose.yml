@@ -1,0 +1,87 @@
+services:
+  sglang:
+    # Muse Glimmer 1.5 (Meta, released 2026-12-18): dense 30B, 52 layers (13
+    # global attention, 39 sliding-window over 2,048 tokens), 1.8B perception
+    # encoder, 1M+ native context.
+    #
+    # Weights: Meta's own NVFP4 checkpoint (quantization-aware trained, 17.4
+    # GB) and Meta's NVFP4 DFlash2 drafter (1.9 GB).
+    #
+    # Every flag below is Meta's SGLang command for 1.5 unless its comment says
+    # it is ours:
+    #   https://dev.meta.ai/docs/muse-glimmer/deploy
+    #   https://dev.meta.ai/docs/muse-glimmer/spec-decode
+    # Meta's page says images, the NVFP4 checkpoint and the NVFP4 drafter need
+    # its engine patches. The image pinned below is SGLang's own
+    # lmsysorg/sglang:dev-muse-glimmer-15 (arm64 + amd64, 2026-12-18), built by
+    # SGLang's CI from their muse-glimmer-1.5 branch (871b8b40), which carries
+    # that support. Pinned by digest because the tag will move.
+    image: lmsysorg/sglang@sha256:b3bf08e765265b5e5e49a33d1f04e3d335a04dc5b46076f66043c7ab0383e587
+    container_name: spark-ai-hub-sglang-muse-glimmer-15-30b-nvfp4-dflash2
+    networks:
+      - spark-ai-hub-net
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/sglang-muse-glimmer-15-30b-nvfp4-dflash2/hub:/root/.cache/huggingface/hub:ro
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+      # Offline-first: the checkpoint comes from the Hub's Repos.
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
+      # Ours: gives memory back as soon as each weight is on the GPU.
+      - MALLOC_MMAP_THRESHOLD_=262144
+    ipc: host
+    shm_size: 32gb
+    command:
+      - python3
+      - -m
+      - sglang.launch_server
+      - --model-path
+      - meta-models/Muse-Glimmer-1.5-30B-NVFP4
+      - --served-model-name
+      - meta-models/Muse-Glimmer-1.5-30B-NVFP4
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --context-length
+      - "1048576"
+      # Ours: share of all memory taken at start (weights, drafter, cache):
+      # enough for one whole 1M-token conversation. The drafter keeps a
+      # full-length cache of its own (19 KB a token, the model 12 KB).
+      - --mem-fraction-static
+      - "0.52"
+      # Ours: the 39 sliding-window layers only look back 2,048 tokens, so
+      # their cache needs far fewer slots than the 13 global ones. SGLang's
+      # default (0.8 of them) took 15 GB and left the global cache under 500K.
+      - --swa-full-tokens-ratio
+      - "0.1"
+      - --reasoning-parser
+      - muse
+      - --tool-call-parser
+      - muse
+      # DFlash2: the drafter proposes 16 tokens and the model checks them in
+      # one pass, so drafting does not change the answers.
+      - --speculative-algorithm
+      - DFLASH
+      - --speculative-draft-model-path
+      - meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
+      - --speculative-num-draft-tokens
+      - "16"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # NOT unless-stopped: a boot that fails must stop instead of looping.
+    restart: on-failure:1
+
+# Created by the Hub, shared by every app, and never torn down with any
+# single one of them -- hence external.
+networks:
+  spark-ai-hub-net:
+    external: true

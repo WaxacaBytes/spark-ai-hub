@@ -1,0 +1,125 @@
+services:
+  tensorfold:
+    # Blackfrost Research's DERISKED build of Meta's Muse Glimmer 1.5 30B on TensorFold's Zig
+    # engine (tensorfold-native, one GPU): refusals edited out, BF16 embed/head,
+    # FP8 attention, NVFP4 MLP; drafted by Meta's W4A16_NVFP4 DFlash-2 assistant.
+    #   https://huggingface.co/Blackfrost-Research/Muse-Glimmer-1.5-30B-DERISKED-NVFP4
+    #   https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
+    #
+    # Recipe shape and every serving setting follow Mia's AI Lab's single-Spark
+    # TensorFold recipe, DERISKED=1 mode, pinned to commit 85b03b3
+    # (2026-12-20):
+    #   https://github.com/MiaAI-lab/Muse-Glimmer-1.5-DGX-Spark
+    # The engine is their zig/Dockerfile build: upstream TensorFold
+    # (ashhart/TensorFold @ 7436b454) with their patch 0001 (native
+    # muse_glimmer NVFP4 kernels, vision tower, DFlash-2 drafter, split
+    # sliding-window rings + FP8 paged KV), libtfgrammar.so over xgrammar
+    # v0.2.8 (unused by this backend: no structured output or required tool
+    # calls yet), and their chat template. They publish no image; it is built in
+    # CI from github.com/WaxacaBytes/tensorfold-muse-glimmer15-spark-ai-hub and
+    # published at ghcr.io/waxacabytes/tensorfold-muse-glimmer15-spark-ai-hub,
+    # tagged as their scripts/config.sh computes it
+    # (muse-glimmer-1.5-gb10-ba6150c2b3dd), plus libjpeg-turbo 3.1.4.1 and
+    # libwebp 1.6.0's decoder where the engine loads them (her Dockerfile's
+    # Ubuntu packages are not, so JPEG and WebP images fail there). No weights.
+    # Their start.sh / scripts/config.sh defaults are written out below as
+    # plain `tensorfold-native serve` flags and TF_MG_* / TENSORFOLD_*
+    # variables.
+    image: ghcr.io/waxacabytes/tensorfold-muse-glimmer15-spark-ai-hub@sha256:f61fcadba137997e82d640d2054239ba9a9defe47398b8f6cace65b0b3a15b29
+    container_name: spark-ai-hub-tensorfold-muse-glimmer-15-derisked-nvfp4-dflash2
+    networks:
+      - spark-ai-hub-net
+    ipc: host
+    init: true
+    cap_add:
+      - IPC_LOCK
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revisions recipe.yaml pins into this
+    # app's own read-only view.
+    volumes:
+      - ../../../data/app-weights/tensorfold-muse-glimmer-15-derisked-nvfp4-dflash2/Blackfrost-Research/Muse-Glimmer-1.5-30B-DERISKED-NVFP4:/model:ro
+      - ../../../data/app-weights/tensorfold-muse-glimmer-15-derisked-nvfp4-dflash2/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant:/drafter:ro
+    environment:
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+      - TENSORFOLD_NO_UPDATE_CHECK=1
+      - TENSORFOLD_NO_LIVE=1
+      # The Hub's front door does the auth; the engine refuses LAN clients
+      # without a key unless told otherwise.
+      - TENSORFOLD_ALLOW_OPEN_LAN=1
+      # Mia's engine settings (scripts/config.sh):
+      # pre-warms 14 GiB of the CUDA mempool at start, so a long first prompt
+      # does not stall on page faults;
+      - TF_MEMPOOL_WARM_MIB=14336
+      # FP8 E4M3 paged KV (per-32-element scales) for the 13 full-attention
+      # layers; the 39 sliding-window layers keep fixed 12-page rings;
+      - TF_MG_KV_FP8=1
+      - TF_MG_BUCKET_SNAP=1
+      # Programmatic Dependent Launch between the decode kernels;
+      - TF_QMMF_PDL=1
+      # DFlash-2's draft tree: 63 nodes, verified by the model on the GPU, so
+      # replies match undrafted ones;
+      - TF_MG_DF2_NODES=63
+      - TF_MG_DF2_SHARED_CAP=15
+      - TF_MG_DF2_C4_CAP=7
+      - TF_MG_DF2_CHILDREN=6
+      - TF_MG_DF2_TAU=1.6
+      - TF_MG_DF2_GPU_SELECT=1
+      - TF_SSE_PACE=1
+      # glibc arenas kept small (their ENGINE_MALLOC_TUNING=1).
+      - MALLOC_ARENA_MAX=2
+      - MALLOC_MMAP_THRESHOLD_=131072
+      - MALLOC_TRIM_THRESHOLD_=131072
+    command:
+      - tensorfold-native
+      - serve
+      - /model
+      - --drafter
+      - /drafter
+      # Their chat template, baked in the engine image: Meta's, plus
+      # enable_thinking and reasoning_effort "none" to answer without thinking.
+      - --chat-template
+      - /opt/tensorfold/share/muse-glimmer/chat_template.jinja
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8888"
+      # 1M window, the model's full context (Mia's CONTEXT=1048576), eight
+      # streams: 8.39M KV tokens in all.
+      - --context
+      - "1048576"
+      - --name
+      - Blackfrost-Research/Muse-Glimmer-1.5-30B-DERISKED-NVFP4
+      - --parallel
+      - "8"
+      # Reply length for a request without max_tokens (Mia's MAX_TOKENS).
+      - --max-tokens
+      - "262144"
+      # Images (PNG, JPEG, WebP, GIF, BMP, TIFF) as image_url data URLs, up to
+      # 50 a request sharing 65,536 visual tokens, 64 MiB each (Mia's VISION=1
+      # defaults). Remote URLs stay off (VISION_URLS=0).
+      - --vision
+      - --vision-max-images
+      - "50"
+      - --vision-image-tokens
+      - "65536"
+      - --vision-video-tokens
+      - "32768"
+      - --vision-max-image-bytes
+      - "67108864"
+      - --no-update-check
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # NOT unless-stopped: a boot that fails must stop instead of looping.
+    restart: on-failure:1
+
+networks:
+  spark-ai-hub-net:
+    external: true

@@ -47,7 +47,6 @@ AA_INDEX = {
     "ling3-tiny": None,
     "mimo-v25": None,
     "minicpm-v47-35b-a3b": None,
-    "muse-glimmer-30b": 6,
     "nemotron-cascade2-30b-a3b": None,
     "nemotron3-elastic-30b-a3b": None,
     "nemotron3-nano": None,
