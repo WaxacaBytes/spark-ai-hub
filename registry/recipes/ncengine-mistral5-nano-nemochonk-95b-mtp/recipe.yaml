@@ -1,0 +1,79 @@
+name: "Mistral 5 Nano Preview 95B-A7B"
+slug: ncengine-mistral5-nano-nemochonk-95b-mtp
+version: "1.0.0"
+description: "Mistral 5 Nano Preview (NemoChonk-Nano-95B-A7B, Mistral AI, pretrained jointly with NVIDIA, released 2026-12-17): 95.2B parameters with 6.7B active per token, a 1,048,576-token context, text and images in, tool calling, and reasoning at effort low, high or max (it always reasons). Mistral's own checkpoint (63.3 GB) on Mia's AI Lab's nemochonk-engine (v1.03), a C++/CUDA engine written for this model on the DGX Spark: it quantizes the trunk to MXFP8 at start, skips the experts' dead ReLU² activations, and drafts 3 tokens with the checkpoint's MTP layer through a small PCA head. Up to 32 requests at once. Tool calls are automatic; tool_choice required or a named tool are accepted but not reliable yet (HTTP 502 when the model does not finish a valid call), and there is no JSON-schema output. Engine Apache-2.0 by MiaAI-Lab; weights under the Mistral 5 Ecosystem Open-Weight License (a modified MIT; a Model-as-a-Service business or over $1B yearly revenue needs Mistral's commercial license)."
+author: "Mistral AI"
+source: "community"
+website: "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview"
+upstream: "https://github.com/MiaAI-Lab/NemoChonk-Nano-Mistral-5-Nano-DGX-RTX-Spark"
+category: llm
+logo: "/logos/mistral.png"
+tags:
+  - llm
+  - moe
+  - mistral
+  - multimodal
+  - vision
+  - reasoning
+  - coding
+  - agentic
+  - tool-use
+  - mia
+  - mxfp4
+  - mxfp8
+  - speculative-decoding
+  - mtp
+  - long-context
+  - experimental
+requirements:
+  # 82.2 GiB resident at ready (55.2 GiB weights, 23.2 GiB KV pool for
+  # 4,194,304 tokens, 32 slots, scratch).
+  min_memory_gb: 96
+  recommended_memory_gb: 128
+  disk_gb: 90
+  cuda_compute: "12.1"
+ui:
+  type: api-only
+  port: 8888
+  proxy: true
+  path: "/v1/models"
+docker:
+  build: false
+  gpu: true
+status: experimental
+engine: "nemochonk-engine"
+# Effort levels it takes (daemon/models/reasoning.py).
+reasoning: "mistral"
+params_b: 95
+active_params_b: 7
+arch: moe
+quantization: "MXFP4 experts + MXFP8 trunk"
+speculative_method: "mtp"
+weights_gb: 63.3
+weights:
+  - repo: mistralai/NemoChonk-Nano-95B-A7B-Preview
+    revision: 734979ee6f2e51b194a223139ce58b00f7a6dde2
+tokens_per_second: 62.3
+tokens_per_second_editing: 106.8
+editing_workload: "code-edit"
+benchmarks:
+  prose: 57.14
+  explainer: 57.9
+  code: 74.49
+  code-edit: 106.77
+load_seconds: 81
+concurrent:
+  requests: 4
+  tokens_per_second: 135.6
+  measured: "2026-12-23"
+tested_on:
+  dgx_os: "7.2"
+  date: "2026-12-23"
+release_date: "2026-12-17"
+requires_hf_token: false
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "mistralai/NemoChonk-Nano-95B-A7B-Preview"
+  max_context: "1048576"
+  api_key: "<API_KEY>"
+  curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"mistralai/NemoChonk-Nano-95B-A7B-Preview\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a quicksort in Python.\"}], \"reasoning_effort\": \"low\", \"temperature\": 1.0, \"top_p\": 1.0, \"min_p\": 0.005, \"max_tokens\": 8192}'"

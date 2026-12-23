@@ -126,13 +126,38 @@ STYLES: dict[str, tuple[str, dict[str, dict]]] = {
         "low": {"reasoning_effort": "low"},
         "high": {"reasoning_effort": "high"},
     }),
-    # Muse Glimmer: "Reasoning strength: <x>." in the system turn, default high.
-    "muse": ("high", {
-        "low": {"reasoning_strength": "low"},
-        "medium": {"reasoning_strength": "medium"},
-        "high": {"reasoning_strength": "high"},
+    # Mistral 5 (NemoChonk on Mistral's vLLM fork): no chat template, its own
+    # tokenizer takes a top-level reasoning_effort low|high|max; anything else,
+    # none included, is a 400, and so is any chat_template_kwargs at all. It
+    # always reasons; low is the least, and high is its default (tekken.json's
+    # model_settings_builder).
+    "mistral": ("high", {
+        "low": {"reasoning_effort": "low"},
+        "high": {"reasoning_effort": "high"},
+        "max": {"reasoning_effort": "max"},
+    }),
+    # Muse Glimmer 1.5: reasoning_effort in (low, medium, high, xhigh), default
+    # xhigh, anything else raises; there is no way to switch thinking off.
+    "muse1.5": ("xhigh", {
+        "low": {"reasoning_effort": "low"},
+        "medium": {"reasoning_effort": "medium"},
+        "high": {"reasoning_effort": "high"},
+        "xhigh": {"reasoning_effort": "xhigh"},
+    }),
+    # Muse Glimmer 1.5 with Mia's chat template (her TensorFold recipe): the
+    # same four levels, plus enable_thinking false to answer without thinking.
+    "muse1.5-mia": ("xhigh", {
+        "none": {"enable_thinking": False},
+        "low": {"reasoning_effort": "low"},
+        "medium": {"reasoning_effort": "medium"},
+        "high": {"reasoning_effort": "high"},
+        "xhigh": {"reasoning_effort": "xhigh"},
     }),
 }
+
+# Styles whose engine has no chat template: the level's kwargs are top-level
+# request fields, and chat_template_kwargs is refused outright.
+NO_TEMPLATE = {"mistral"}
 
 # Words agents send that are not on the scale.
 _ALIASES = {"off": "none", "disabled": "none", "no_think": "none", "on": "high",

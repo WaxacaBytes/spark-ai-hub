@@ -1,0 +1,80 @@
+name: "Mistral 5 Nano Preview 95B-A7B"
+slug: vllm-mistral5-nano-nemochonk-95b-mtp
+version: "1.0.0"
+description: "Mistral 5 Nano Preview (NemoChonk-Nano-95B-A7B, Mistral AI, pretrained jointly with NVIDIA, released 2026-12-17): 95.2B parameters with 6.7B active per token, a 1,048,576-token context, text and images in, tool calling, and reasoning at effort low, high or max (it always reasons). Mistral's own checkpoint (MXFP4 experts, 63.3 GB) on stock upstream vLLM (its aarch64 nightly, which merged NemoChonk on 2026-12-18), no patches; the checkpoint's MTP layer drafts 3 tokens. Weights under the Mistral 5 Ecosystem Open-Weight License (a modified MIT; a Model-as-a-Service business or over $1B yearly revenue needs Mistral's commercial license)."
+author: "Mistral AI"
+source: "community"
+website: "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview"
+upstream: "https://github.com/vllm-project/vllm"
+category: llm
+logo: "/logos/mistral.png"
+tags:
+  - llm
+  - moe
+  - mistral
+  - multimodal
+  - vision
+  - reasoning
+  - coding
+  - agentic
+  - tool-use
+  - structured-output
+  - vllm
+  - mxfp4
+  - mxfp8
+  - speculative-decoding
+  - mtp
+  - long-context
+  - experimental
+requirements:
+  # vLLM takes 0.75 of the unified memory (gpu-memory-utilization), ~91 GiB:
+  # the weights plus a KV pool for ~4 full 1M-token requests.
+  min_memory_gb: 96
+  recommended_memory_gb: 128
+  disk_gb: 90
+  cuda_compute: "12.1"
+ui:
+  type: api-only
+  port: 8000
+  proxy: true
+  path: "/v1/models"
+docker:
+  build: false
+  gpu: true
+status: experimental
+engine: "vLLM"
+# Effort levels it takes (daemon/models/reasoning.py).
+reasoning: "mistral"
+params_b: 95
+active_params_b: 7
+arch: moe
+quantization: "MXFP4 + BF16/MXFP8"
+speculative_method: "mtp"
+weights_gb: 63.3
+weights:
+  - repo: mistralai/NemoChonk-Nano-95B-A7B-Preview
+    revision: 734979ee6f2e51b194a223139ce58b00f7a6dde2
+tokens_per_second: 21.8
+tokens_per_second_editing: 35.6
+editing_workload: "code-edit"
+benchmarks:
+  prose: 19.74
+  explainer: 20.29
+  code: 26.5
+  code-edit: 35.63
+load_seconds: 222
+concurrent:
+  requests: 4
+  tokens_per_second: 61.2
+  measured: "2026-12-19"
+tested_on:
+  dgx_os: "7.2"
+  date: "2026-12-19"
+release_date: "2026-12-17"
+requires_hf_token: false
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "mistralai/NemoChonk-Nano-95B-A7B-Preview"
+  max_context: "1048576"
+  api_key: "<API_KEY>"
+  curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"mistralai/NemoChonk-Nano-95B-A7B-Preview\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a quicksort in Python.\"}], \"reasoning_effort\": \"low\", \"temperature\": 1.0, \"top_p\": 1.0, \"min_p\": 0.005, \"max_tokens\": 8192}'"

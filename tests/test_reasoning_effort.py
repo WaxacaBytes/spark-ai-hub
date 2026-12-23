@@ -32,6 +32,14 @@ class NearestLevelTests(unittest.TestCase):
 
 
 class ApplyEffortTests(unittest.TestCase):
+    def test_muse_mia_none_switches_thinking_off(self):
+        body = {"model": "m", "reasoning_effort": "none"}
+        self.assertTrue(_apply_effort(body, recipe("muse1.5-mia")))
+        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False})
+
+    def test_muse_without_mia_template_keeps_its_least(self):
+        self.assertEqual(reasoning.nearest("muse1.5", "none"), "low")
+
     def test_qwen38_effort_goes_into_the_template_kwargs(self):
         body = {"model": "m", "reasoning_effort": "high"}
         self.assertTrue(_apply_effort(body, recipe("qwen3.8")))
@@ -63,6 +71,19 @@ class ApplyEffortTests(unittest.TestCase):
         body = {"reasoning_effort": "none"}
         _apply_effort(body, recipe("deepseek-v4.1"))
         self.assertEqual(body["chat_template_kwargs"], {"thinking": False})
+
+    def test_mistral_takes_a_top_level_effort_and_no_template_kwargs(self):
+        body = {"reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}
+        self.assertTrue(_apply_effort(body, recipe("mistral")))
+        self.assertEqual(body, {"reasoning_effort": "low"})
+        body = {"reasoning": {"effort": "xhigh"}}
+        _apply_effort(body, recipe("mistral"))
+        self.assertEqual(body, {"reasoning_effort": "max"})
+
+    def test_mistral_drops_template_kwargs_even_when_no_effort_is_asked(self):
+        body = {"chat_template_kwargs": {"enable_thinking": True}}
+        self.assertTrue(_apply_effort(body, recipe("mistral")))
+        self.assertEqual(body, {})
 
     def test_nothing_asked_nothing_changed(self):
         body = {"messages": []}

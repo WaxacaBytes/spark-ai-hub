@@ -1,0 +1,66 @@
+services:
+  vllm:
+    # Mistral 5 Nano Preview (mistralai/NemoChonk-Nano-95B-A7B-Preview) on
+    # stock upstream vLLM: NemoChonk support was merged into vLLM main on
+    # 2026-12-18 (vllm-project/vllm#75326, from Mistral's fork). This is
+    # vLLM's own aarch64 CUDA 13.5 nightly (cu135-nightly-aarch64, commit
+    # 9192bb29, 2026-12-19), pinned by digest. No patches, no custom build.
+    image: vllm/vllm-openai@sha256:016ec3ceab9c6bb14a07a3d84a92b8d5ada4a6c4712fc6797e2c3022d6c3490d
+    container_name: spark-ai-hub-vllm-mistral5-nano-nemochonk-95b-mtp
+    networks:
+      - spark-ai-hub-net
+    ipc: host
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      stack: 67108864
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revision recipe.yaml pins into this
+    # app's own read-only view. Mistral's own checkpoint as shipped.
+    volumes:
+      - ../../../data/app-weights/vllm-mistral5-nano-nemochonk-95b-mtp/mistralai/NemoChonk-Nano-95B-A7B-Preview:/model:ro
+    environment:
+      - HF_HUB_OFFLINE=1
+      - TRANSFORMERS_OFFLINE=1
+    # The serve flags of the upstream recipe (#75326), plus the full context
+    # and the share of unified memory vLLM may take.
+    command:
+      - /model
+      - --served-model-name
+      - mistralai/NemoChonk-Nano-95B-A7B-Preview
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --tokenizer-mode
+      - mistral
+      - --config-format
+      - mistral
+      - --load-format
+      - mistral
+      - --reasoning-parser
+      - mistral
+      - --tool-call-parser
+      - mistral
+      - --enable-auto-tool-choice
+      - --max-model-len
+      - "1048576"
+      - --max-num-seqs
+      - "16"
+      - --gpu-memory-utilization
+      - "0.75"
+      - --speculative-config
+      - '{"method": "mtp", "num_speculative_tokens": 3}'
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: on-failure:1
+
+networks:
+  spark-ai-hub-net:
+    external: true

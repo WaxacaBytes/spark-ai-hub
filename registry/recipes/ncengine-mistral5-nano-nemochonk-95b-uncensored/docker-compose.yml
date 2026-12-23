@@ -1,0 +1,74 @@
+services:
+  nemochonk:
+    # Mia's AI Lab's nemochonk-engine (v1.03, commit 771f331, 2026-12-23): a
+    # C++/CUDA engine written for NemoChonk Nano on SM120/SM121. Mia publishes
+    # source + a Docker wrapper, no image; WaxacaBytes/nemochonk-nano-spark-ai-hub
+    # builds exactly her docker/Dockerfile (TARGET=spark) once, in CI, pinned
+    # by digest here.
+    image: ghcr.io/waxacabytes/nemochonk-nano-spark-ai-hub@sha256:c28a8b4b223423da3ee430b5b2097c159e3bc76fed0a4f2ed4d304831b0ad18f
+    container_name: spark-ai-hub-ncengine-mistral5-nano-nemochonk-95b-uncensored
+    networks:
+      - spark-ai-hub-net
+    init: true
+    # Her docker/start.sh default: a private /dev/shm big enough for the
+    # engine's ~81 MiB image ring.
+    shm_size: 256m
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    # Weights come from the Hub's Repos (data/repos), not the image: before
+    # every launch the Hub links the revision recipe.yaml pins into this
+    # app's own read-only view. Mistral's own checkpoint as shipped; the
+    # engine quantizes and repacks it in memory at every start.
+    volumes:
+      - ../../../data/app-weights/ncengine-mistral5-nano-nemochonk-95b-uncensored/mistralai/NemoChonk-Nano-95B-A7B-Preview:/model:ro
+    # Her scripts/config.sh settings (the entrypoint reads them).
+    environment:
+      - HF_HUB_OFFLINE=1
+      - MODEL_DIR=/tmp/model-edited
+      - MODEL_NAME=mistralai/NemoChonk-Nano-95B-A7B-Preview
+      - HOST=0.0.0.0
+      - PORT=8888
+      # 8-bit (MXFP8) GDP layers, trunk and LM head: her recommended default.
+      - GDP_QUANT=mxfp8
+      - TRUNK_QUANT=mxfp8
+      - LM_HEAD_QUANT=mxfp8
+      # Up to 1M tokens per request, 32 at once. The paged FP8 KV pool is a
+      # fixed 4,194,304 tokens (23.2 GiB) whatever these are.
+      - MAX_SEQ_LEN=1048576
+      - MAX_SLOTS=32
+      - MTP_STEPS=3
+      - HTTP_WORKERS=4
+      # Seconds the entrypoint waits for the engine to finish loading.
+      - ENGINE_TIMEOUT=3600
+      # The PCA-256 draft head (66.5 MiB) is built from the checkpoint at
+      # start; the weights are read-only, so it goes in the container's /tmp.
+      - PCA_SIDECAR=/tmp/nc_pca256.bin
+      # "Track B" prompt reading, which her start.sh turns on for the DGX
+      # Spark (~22% faster; 26/26 on her QA suite). 0 and 0 = strict Track A.
+      - NC_DENSE_PREFILL_MX8=15
+      - NC_MOE_PREFILL_QMMA=1
+    # OpenUncensored's edit, applied before the engine starts: nc_weight_edit.py
+    # (in the image, ours) writes the 72 edited writers to
+    # /tmp/model-edited/0-weight-edit.safetensors beside links to every file of
+    # /model; the engine keeps the first copy of each tensor name in file-name
+    # order, so it loads the edited ones (MODEL_DIR above).
+    command:
+      - bash
+      - -c
+      - >-
+        python3 -I /opt/nemochonk/scripts/nc_weight_edit.py /model /model/abliteration_edit.safetensors /tmp/model-edited
+        && exec /usr/local/bin/nemochonk-entrypoint serve
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: on-failure:1
+
+networks:
+  spark-ai-hub-net:
+    external: true

@@ -1,0 +1,87 @@
+name: "Mistral 5 Nano Preview 95B-A7B Uncensored"
+slug: ncengine-mistral5-nano-nemochonk-95b-uncensored
+version: "1.0.0"
+description: "Mistral 5 Nano Preview (NemoChonk-Nano-95B-A7B, Mistral AI, pretrained jointly with NVIDIA, released 2026-12-17) with its refusals removed by OpenUncensored's edit: a 3-direction refusal basis projected out of the dense residual writers of blocks 8 to 35 (W' = W - B diag(s) B^T W, s = 1.15). This recipe takes Mistral's own checkpoint (shared with the stock recipes) plus only OpenUncensored's 1 MB edit file; at every start a small script writes the 72 edited writers (~1 GB) beside the checkpoint and the engine loads those in place of Mistral's. Every other tensor, including all routed experts, the vision encoder and the MTP drafter, is Mistral's. The edit is the same, value for value, as the Hub's vLLM Uncensored build, which was checked tensor by tensor against OpenUncensored's published checkpoint. OpenUncensored measured refusals 98/100 -> 3/100 (effort low) and 99/100 -> 2/100 (effort high), MMLU 88.3% -> 86.7% (not significant, p = 0.36) and KL 0.031 on harmless prompts. Served on Mia's AI Lab's nemochonk-engine (v1.03), a C++/CUDA engine written for this model on the DGX Spark: MXFP8 trunk, activation-sparse experts, 3 MTP draft tokens through a small PCA head, up to 32 requests at once. 1,048,576-token context, images in, tool calling (automatic; tool_choice required or a named tool are accepted but not reliable yet: HTTP 502 when the model does not finish a valid call), reasoning at effort low, high or max; no JSON-schema output. Engine Apache-2.0 by MiaAI-Lab; weights under the Mistral 5 Ecosystem Open-Weight License (a modified MIT; a Model-as-a-Service business or over $1B yearly revenue needs Mistral's commercial license)."
+author: "Mistral AI + OpenUncensored + MiaAI-Lab"
+source: "community"
+website: "https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored"
+upstream: "https://github.com/MiaAI-Lab/NemoChonk-Nano-Mistral-5-Nano-DGX-RTX-Spark"
+category: llm
+logo: "/logos/mistral.png"
+tags:
+  - llm
+  - moe
+  - mistral
+  - multimodal
+  - vision
+  - reasoning
+  - coding
+  - agentic
+  - tool-use
+  - mia
+  - mxfp4
+  - mxfp8
+  - speculative-decoding
+  - mtp
+  - long-context
+  - uncensored
+  - abliterated
+  - experimental
+requirements:
+  # 82.2 GiB resident at ready (55.2 GiB weights, 23.2 GiB KV pool for
+  # 4,194,304 tokens, 32 slots, scratch).
+  min_memory_gb: 96
+  recommended_memory_gb: 128
+  disk_gb: 90
+  cuda_compute: "12.1"
+ui:
+  type: api-only
+  port: 8888
+  proxy: true
+  path: "/v1/models"
+docker:
+  build: false
+  gpu: true
+status: experimental
+engine: "nemochonk-engine"
+# Effort levels it takes (daemon/models/reasoning.py).
+reasoning: "mistral"
+params_b: 95
+active_params_b: 7
+arch: moe
+quantization: "MXFP4 experts + MXFP8 trunk"
+speculative_method: "mtp"
+weights_gb: 63.3
+weights:
+  - repo: mistralai/NemoChonk-Nano-95B-A7B-Preview
+    revision: 734979ee6f2e51b194a223139ce58b00f7a6dde2
+  # Only OpenUncensored's 1 MB edit (a refusal direction B and strength s per block),
+  # laid into Mistral's folder; the compose command applies it at start.
+  - repo: OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
+    revision: ebe02149e9b716be26b00563031bbeed35c69ba2
+    files: ["abliteration_edit.safetensors"]
+    into: mistralai/NemoChonk-Nano-95B-A7B-Preview
+tokens_per_second: 63.5
+tokens_per_second_editing: 102.8
+editing_workload: "code-edit"
+benchmarks:
+  prose: 61.56
+  explainer: 58.97
+  code: 71.11
+  code-edit: 102.76
+load_seconds: 81
+concurrent:
+  requests: 4
+  tokens_per_second: 140.0
+  measured: "2026-12-23"
+tested_on:
+  dgx_os: "7.2"
+  date: "2026-12-23"
+release_date: "2026-12-17"
+requires_hf_token: false
+integration:
+  api_url: "<HUB>/v1"
+  model_id: "mistralai/NemoChonk-Nano-95B-A7B-Preview"
+  max_context: "1048576"
+  api_key: "<API_KEY>"
+  curl_example: "curl <HUB>/v1/chat/completions -H 'Authorization: Bearer <API_KEY>' -H 'Content-Type: application/json' -d '{\"model\": \"mistralai/NemoChonk-Nano-95B-A7B-Preview\", \"messages\": [{\"role\": \"user\", \"content\": \"Write a quicksort in Python.\"}], \"reasoning_effort\": \"low\", \"temperature\": 1.0, \"top_p\": 1.0, \"min_p\": 0.005, \"max_tokens\": 8192}'"

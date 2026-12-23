@@ -297,6 +297,16 @@ def _apply_effort(body: dict, recipe) -> bool:
     if asked is None and kwargs.get("enable_thinking") is False:
         asked = "none"
     level = reasoning.nearest(style, asked) if asked is not None else None
+    if style in reasoning.NO_TEMPLATE:
+        # Its engine refuses chat_template_kwargs of any kind, so an agent's
+        # (enable_thinking and the like) goes; the level is a top-level field.
+        changed = body.pop("chat_template_kwargs", None) is not None
+        if level is None:
+            return changed
+        body.update(reasoning.kwargs_for(style, level))
+        if isinstance(effort, dict):
+            body.pop("reasoning", None)
+        return True
     if level is None:
         return False
     body["chat_template_kwargs"] = {**kwargs, **reasoning.kwargs_for(style, level)}
